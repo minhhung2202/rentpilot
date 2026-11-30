@@ -10,7 +10,7 @@ namespace RentPilot\Install;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Handles install state. Database tables are added here in P1.
+ * Handles install state and database migrations.
  */
 final class Installer {
 
@@ -44,7 +44,7 @@ final class Installer {
 	 * Run install when the stored version is older than the code.
 	 */
 	public static function maybe_upgrade(): void {
-		if ( version_compare( (string) get_option( self::VERSION_OPTION, '0' ), RENTPILOT_VERSION, '<' ) ) {
+		if ( Schema::needs_update() || version_compare( (string) get_option( self::VERSION_OPTION, '0' ), RENTPILOT_VERSION, '<' ) ) {
 			self::run_locked();
 		}
 	}
@@ -72,6 +72,7 @@ final class Installer {
 	 * Install / upgrade routine.
 	 */
 	private static function install(): void {
+		Schema::update();
 		update_option( self::VERSION_OPTION, RENTPILOT_VERSION, true );
 	}
 }
