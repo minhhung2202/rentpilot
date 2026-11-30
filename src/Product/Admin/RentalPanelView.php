@@ -189,7 +189,6 @@ final class RentalPanelView {
 		$this->duration( 'rules.max_duration', __( 'Maximum rental', 'rentpilot' ), $rules['max_duration'], $this->unit_labels(), 0, __( '0 means no maximum.', 'rentpilot' ) );
 		$this->duration( 'rules.buffer', __( 'Time between rentals', 'rentpilot' ), $rules['buffer'], $this->short_unit_labels(), 0, __( 'The item stays unavailable this long after each return, for cleaning or checks.', 'rentpilot' ) );
 		$this->duration( 'rules.lead_time', __( 'Minimum notice', 'rentpilot' ), $rules['lead_time'], $this->short_unit_labels(), 0, __( 'How far ahead a rental must be booked.', 'rentpilot' ) );
-		$this->number( 'rules.max_advance_days', __( 'Max days ahead', 'rentpilot' ), $rules['max_advance_days'], __( 'How many days ahead customers can book. 0 means no limit.', 'rentpilot' ) );
 
 		$this->close_group();
 	}

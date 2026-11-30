@@ -18,8 +18,7 @@ defined( 'ABSPATH' ) || exit;
  *                 rates (unit => decimal string, '' = not offered; only the base unit and longer units),
  *                 first_hours (hours int, price decimal string; hourly rentals only),
  *                 tiers (list of min int in base units, discount float)
- *     rules    => min_duration, max_duration, buffer, lead_time (each value int, unit),
- *                 max_advance_days int (0 = no limit)
+ *     rules    => min_duration, max_duration, buffer, lead_time (each value int, unit)
  *     units    => int, how many identical items can be rented at the same time
  *     deposit  => type (none|fixed|percent), amount decimal string
  *     late_fee => type (none|hour|day), amount decimal string, grace_minutes int
@@ -57,6 +56,12 @@ final class RentalSettings {
 	const LATE_FEE_TYPES = array( 'none', 'hour', 'day' );
 
 	/**
+	 * How many days ahead customers can book. Not a product setting, to keep the form short;
+	 * filterable for stores that need another window.
+	 */
+	const MAX_DAYS_AHEAD = 365;
+
+	/**
 	 * Default settings for a new rental product.
 	 *
 	 * @return array<string, mixed>
@@ -78,23 +83,22 @@ final class RentalSettings {
 				'tiers'       => array(),
 			),
 			'rules'    => array(
-				'min_duration'     => array(
+				'min_duration' => array(
 					'value' => 1,
 					'unit'  => 'day',
 				),
-				'max_duration'     => array(
+				'max_duration' => array(
 					'value' => 0,
 					'unit'  => 'day',
 				),
-				'buffer'           => array(
+				'buffer'       => array(
 					'value' => 0,
 					'unit'  => 'hour',
 				),
-				'lead_time'        => array(
+				'lead_time'    => array(
 					'value' => 0,
 					'unit'  => 'hour',
 				),
-				'max_advance_days' => 365,
 			),
 			'units'    => 1,
 			'deposit'  => array(
@@ -155,6 +159,24 @@ final class RentalSettings {
 		$product->set_regular_price( $base_rate );
 		$product->set_sale_price( '' );
 		$product->set_price( $base_rate );
+	}
+
+	/**
+	 * How many days ahead a product can be booked.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return int
+	 */
+	public static function max_days_ahead( \WC_Product $product ): int {
+		/**
+		 * Filters how many days ahead a rental product can be booked.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param int         $days    Days ahead. Default 365.
+		 * @param \WC_Product $product Product.
+		 */
+		return max( 1, (int) apply_filters( 'rentpilot_max_days_ahead', self::MAX_DAYS_AHEAD, $product ) );
 	}
 
 	/**

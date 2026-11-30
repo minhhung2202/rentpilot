@@ -148,21 +148,15 @@ final class RentalSettingsValidator {
 		$units = array_keys( RentalSettings::UNIT_MINUTES );
 
 		$rules = array(
-			'min_duration'     => $this->duration( (array) ( $input['min_duration'] ?? array() ), 'rules.min_duration', $units, 1, $defaults['min_duration']['unit'] ),
-			'max_duration'     => $this->duration( (array) ( $input['max_duration'] ?? array() ), 'rules.max_duration', $units, 0, $defaults['max_duration']['unit'] ),
-			'buffer'           => $this->duration( (array) ( $input['buffer'] ?? array() ), 'rules.buffer', RentalSettings::SHORT_UNITS, 0, $defaults['buffer']['unit'] ),
-			'lead_time'        => $this->duration( (array) ( $input['lead_time'] ?? array() ), 'rules.lead_time', RentalSettings::SHORT_UNITS, 0, $defaults['lead_time']['unit'] ),
-			'max_advance_days' => $this->integer( $input['max_advance_days'] ?? 0, 'rules.max_advance_days', 0, 3650 ),
+			'min_duration' => $this->duration( (array) ( $input['min_duration'] ?? array() ), 'rules.min_duration', $units, 1, $defaults['min_duration']['unit'] ),
+			'max_duration' => $this->duration( (array) ( $input['max_duration'] ?? array() ), 'rules.max_duration', $units, 0, $defaults['max_duration']['unit'] ),
+			'buffer'       => $this->duration( (array) ( $input['buffer'] ?? array() ), 'rules.buffer', RentalSettings::SHORT_UNITS, 0, $defaults['buffer']['unit'] ),
+			'lead_time'    => $this->duration( (array) ( $input['lead_time'] ?? array() ), 'rules.lead_time', RentalSettings::SHORT_UNITS, 0, $defaults['lead_time']['unit'] ),
 		);
 
 		$max_minutes = RentalSettings::to_minutes( $rules['max_duration'] );
 		if ( $max_minutes > 0 && $max_minutes < RentalSettings::to_minutes( $rules['min_duration'] ) && ! isset( $this->errors['rules.max_duration'] ) ) {
 			$this->errors['rules.max_duration'] = __( 'The maximum rental length must be longer than the minimum.', 'rentpilot' );
-		}
-
-		$lead_minutes = RentalSettings::to_minutes( $rules['lead_time'] );
-		if ( $rules['max_advance_days'] > 0 && $rules['max_advance_days'] * 1440 < $lead_minutes && ! isset( $this->errors['rules.max_advance_days'] ) ) {
-			$this->errors['rules.max_advance_days'] = __( 'Customers must be able to book further ahead than the minimum notice.', 'rentpilot' );
 		}
 
 		return $rules;
