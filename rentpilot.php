@@ -4,11 +4,14 @@
  * Plugin URI:           https://woocommerce.com/products/rentpilot/
  * Description:          Rent products by the hour, day, week or month with availability calendar, security deposits and late fees.
  * Version:              0.1.0
- * Author:               Magenest
- * Author URI:           https://magenest.com/
+ * Author:               Minh Hung
+ * Author URI:           https://github.com/minhhung2202
+ * Developer:            Minh Hung
+ * Developer URI:        https://github.com/minhhung2202
  * Text Domain:          rentpilot
  * Domain Path:          /languages
  * Requires at least:    7.0
+ * Tested up to:         7.1
  * Requires PHP:         7.4
  * Requires Plugins:     woocommerce
  * WC requires at least: 11.2
@@ -31,12 +34,12 @@ if ( file_exists( RENTPILOT_PATH . 'vendor/autoload.php' ) ) {
 	require_once RENTPILOT_PATH . 'vendor/autoload.php';
 } else {
 	spl_autoload_register(
-		static function ( $class ) {
+		static function ( $class_name ) {
 			$prefix = 'RentPilot\\';
-			if ( 0 !== strpos( $class, $prefix ) ) {
+			if ( 0 !== strpos( $class_name, $prefix ) ) {
 				return;
 			}
-			$file = RENTPILOT_PATH . 'src/' . str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) ) . '.php';
+			$file = RENTPILOT_PATH . 'src/' . str_replace( '\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';
 			if ( is_readable( $file ) ) {
 				require_once $file;
 			}
@@ -58,4 +61,9 @@ add_action(
 register_activation_hook( RENTPILOT_FILE, array( \RentPilot\Install\Installer::class, 'activate' ) );
 register_deactivation_hook( RENTPILOT_FILE, array( \RentPilot\Install\Installer::class, 'deactivate' ) );
 
-add_action( 'plugins_loaded', array( \RentPilot\Plugin::class, 'instance' ) );
+add_action(
+	'plugins_loaded',
+	static function () {
+		\RentPilot\Plugin::instance();
+	}
+);

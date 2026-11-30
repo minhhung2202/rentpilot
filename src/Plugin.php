@@ -26,7 +26,7 @@ final class Plugin {
 	 *
 	 * @return Plugin
 	 */
-	public static function instance() {
+	public static function instance(): Plugin {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
 			self::$instance->boot();
@@ -37,7 +37,7 @@ final class Plugin {
 	/**
 	 * Register hooks.
 	 */
-	private function boot() {
+	private function boot(): void {
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 
 		if ( ! class_exists( 'WooCommerce' ) ) {
@@ -46,10 +46,11 @@ final class Plugin {
 		}
 
 		Install\Installer::maybe_upgrade();
-		add_filter( 'plugin_action_links_' . plugin_basename( RENTPILOT_FILE ), array( $this, 'action_links' ) );
 
 		/**
 		 * Fires after RentPilot has loaded. Modules (product type, pricing, availability…) hook in here.
+		 *
+		 * @since 0.1.0
 		 *
 		 * @param Plugin $plugin Plugin instance.
 		 */
@@ -59,26 +60,17 @@ final class Plugin {
 	/**
 	 * Load translations.
 	 */
-	public function load_textdomain() {
+	public function load_textdomain(): void {
 		load_plugin_textdomain( 'rentpilot', false, dirname( plugin_basename( RENTPILOT_FILE ) ) . '/languages' );
 	}
 
 	/**
 	 * Admin notice when WooCommerce is not active.
 	 */
-	public function notice_missing_woocommerce() {
+	public function notice_missing_woocommerce(): void {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
 		echo '<div class="notice notice-error"><p>' . esc_html__( 'RentPilot requires WooCommerce to be installed and active.', 'rentpilot' ) . '</p></div>';
-	}
-
-	/**
-	 * Add a Settings link on the Plugins screen.
-	 *
-	 * @param array $links Existing links.
-	 * @return array
-	 */
-	public function action_links( $links ) {
-		$url = admin_url( 'admin.php?page=wc-settings&tab=rentpilot' );
-		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'rentpilot' ) . '</a>' );
-		return $links;
 	}
 }
