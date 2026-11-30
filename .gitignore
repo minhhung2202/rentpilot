@@ -1,0 +1,54 @@
+# Dependencies
+/vendor/
+/node_modules/
+
+# Build output
+/build/
+/dist/
+*.zip
+*.map
+
+# Local planning / assistant files (not plugin code)
+CLAUDE.md
+CLAUDE.local.md
+/.claude/
+/CHECKLIST.md
+/docs/
+/notes/
+
+# Tooling caches & reports
+.phpunit.result.cache
+.phpunit.cache/
+.phpcs-cache
+phpcs-report*
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+/.wp-env/
+.eslintcache
+.stylelintcache
+
+# Local config & secrets
+.env
+.env.*
+!.env.example
+auth.json
+phpcs.local.xml
+phpunit.xml
+phpstan.neon
+.wp-env.override.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# IDE / OS
+.idea/
+.vscode/
+*.code-workspace
+.DS_Store
+Thumbs.db
+*.swp
+*~
