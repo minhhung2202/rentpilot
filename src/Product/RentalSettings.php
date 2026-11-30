@@ -1,0 +1,199 @@
+<?php
+/**
+ * Rental settings stored on a product.
+ *
+ * @package RentPilot
+ */
+
+namespace RentPilot\Product;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Shape, defaults and storage of a product's rental settings.
+ *
+ * Settings are one array in the `_rentpilot_settings` product meta:
+ *
+ *     pricing  => base_unit (hour|day|week|month), rates (unit => decimal string, '' = not offered),
+ *                 first_hours (hours int, price decimal string), tiers (list of min int, discount float)
+ *     rules    => min_duration, max_duration, buffer, lead_time (each value int, unit),
+ *                 max_advance_days int (0 = no limit)
+ *     units    => int, how many identical items can be rented at the same time
+ *     deposit  => type (none|fixed|percent), amount decimal string
+ *     late_fee => type (none|hour|day), amount decimal string, grace_minutes int
+ */
+final class RentalSettings {
+
+	/**
+	 * Product meta key.
+	 */
+	const META_KEY = '_rentpilot_settings';
+
+	/**
+	 * Rental units, shortest first, with their length in minutes (a month counts as 30 days).
+	 */
+	const UNIT_MINUTES = array(
+		'hour'  => 60,
+		'day'   => 1440,
+		'week'  => 10080,
+		'month' => 43200,
+	);
+
+	/**
+	 * Units a buffer or lead time can be expressed in.
+	 */
+	const SHORT_UNITS = array( 'hour', 'day' );
+
+	/**
+	 * Deposit types.
+	 */
+	const DEPOSIT_TYPES = array( 'none', 'fixed', 'percent' );
+
+	/**
+	 * Late fee types: none, per started hour or per started day.
+	 */
+	const LATE_FEE_TYPES = array( 'none', 'hour', 'day' );
+
+	/**
+	 * Default settings for a new rental product.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function defaults(): array {
+		$defaults = array(
+			'pricing'  => array(
+				'base_unit'   => 'day',
+				'rates'       => array(
+					'hour'  => '',
+					'day'   => '',
+					'week'  => '',
+					'month' => '',
+				),
+				'first_hours' => array(
+					'hours' => 0,
+					'price' => '',
+				),
+				'tiers'       => array(),
+			),
+			'rules'    => array(
+				'min_duration'     => array(
+					'value' => 1,
+					'unit'  => 'day',
+				),
+				'max_duration'     => array(
+					'value' => 0,
+					'unit'  => 'day',
+				),
+				'buffer'           => array(
+					'value' => 0,
+					'unit'  => 'hour',
+				),
+				'lead_time'        => array(
+					'value' => 0,
+					'unit'  => 'hour',
+				),
+				'max_advance_days' => 365,
+			),
+			'units'    => 1,
+			'deposit'  => array(
+				'type'   => 'none',
+				'amount' => '',
+			),
+			'late_fee' => array(
+				'type'          => 'none',
+				'amount'        => '',
+				'grace_minutes' => 0,
+			),
+		);
+
+		/**
+		 * Filters the default rental settings of a new rental product.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param array<string, mixed> $defaults Default settings.
+		 */
+		return (array) apply_filters( 'rentpilot_rental_settings_defaults', $defaults );
+	}
+
+	/**
+	 * Settings of a product, merged over the defaults.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array<string, mixed>
+	 */
+	public static function get( \WC_Product $product ): array {
+		$stored = $product->get_meta( self::META_KEY );
+		return self::with_defaults( is_array( $stored ) ? $stored : array() );
+	}
+
+	/**
+	 * Fill missing keys of a (possibly partial) settings array from the defaults.
+	 *
+	 * @param array<string, mixed> $settings Settings.
+	 * @return array<string, mixed>
+	 */
+	public static function with_defaults( array $settings ): array {
+		return self::merge( self::defaults(), $settings );
+	}
+
+	/**
+	 * Store settings on a product. The caller saves the product.
+	 *
+	 * Also sets the product's regular price to the base-unit rate so catalog sorting,
+	 * price filters and structured data show a sensible "from" price.
+	 *
+	 * @param \WC_Product          $product  Product.
+	 * @param array<string, mixed> $settings Validated settings.
+	 */
+	public static function set( \WC_Product $product, array $settings ): void {
+		$product->update_meta_data( self::META_KEY, $settings );
+
+		$base_rate = (string) $settings['pricing']['rates'][ $settings['pricing']['base_unit'] ];
+		$product->set_regular_price( $base_rate );
+		$product->set_sale_price( '' );
+		$product->set_price( $base_rate );
+	}
+
+	/**
+	 * Length of a duration in minutes.
+	 *
+	 * @param array{value: int, unit: string} $duration Duration.
+	 * @return int
+	 */
+	public static function to_minutes( array $duration ): int {
+		return (int) $duration['value'] * ( self::UNIT_MINUTES[ $duration['unit'] ] ?? 0 );
+	}
+
+	/**
+	 * Recursively merge stored values over defaults, keeping only known keys.
+	 * Lists (such as tiers) are taken as stored.
+	 *
+	 * @param array<string, mixed> $defaults Defaults.
+	 * @param array<string, mixed> $stored   Stored values.
+	 * @return array<string, mixed>
+	 */
+	private static function merge( array $defaults, array $stored ): array {
+		foreach ( $defaults as $key => $default ) {
+			if ( ! array_key_exists( $key, $stored ) ) {
+				continue;
+			}
+			if ( is_array( $default ) && is_array( $stored[ $key ] ) && ! self::is_list( $default ) ) {
+				$defaults[ $key ] = self::merge( $default, $stored[ $key ] );
+			} else {
+				$defaults[ $key ] = $stored[ $key ];
+			}
+		}
+		return $defaults;
+	}
+
+	/**
+	 * Whether an array is a list (keys 0..n-1 in order). array_is_list() needs PHP 8.1.
+	 *
+	 * @param array<mixed> $value Array.
+	 * @return bool
+	 */
+	private static function is_list( array $value ): bool {
+		return array_keys( $value ) === range( 0, count( $value ) - 1 ) || array() === $value;
+	}
+}

@@ -49,6 +49,10 @@ final class Plugin {
 
 		( new Product\ProductType() )->register();
 
+		if ( is_admin() ) {
+			( new Product\Admin\ProductPanel() )->register();
+		}
+
 		/**
 		 * Fires after RentPilot has loaded. Modules (product type, pricing, availability…) hook in here.
 		 *

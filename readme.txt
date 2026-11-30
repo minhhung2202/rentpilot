@@ -45,3 +45,5 @@ Rental data is kept unless you enable data removal on uninstall in the settings.
 
 = 0.1.0 =
 * Added - Plugin foundation with HPOS and Cart/Checkout Blocks compatibility.
+* Added - Rental product type with hourly, daily, weekly and monthly prices, first-hours pricing and duration discounts.
+* Added - Booking rules, units available, security deposit and late fee settings per product.

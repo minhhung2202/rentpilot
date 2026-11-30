@@ -1,0 +1,73 @@
+/* Rental tab on the product edit screen. */
+
+#woocommerce-product-data ul.wc-tabs li.rentpilot_options a::before {
+	content: "\f508";
+	font-family: dashicons, sans-serif;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-group__title {
+	margin: 1em 12px 0.5em;
+	font-size: 14px;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-help {
+	margin: 0 0 8px;
+	padding: 0;
+	color: #646970;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-tiers {
+	padding: 0 12px 12px 162px;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-tiers__table {
+	max-width: 420px;
+	margin-bottom: 8px;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-tiers__table input {
+	width: 100%;
+	float: none;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-duration::after {
+	content: "";
+	display: table;
+	clear: both;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-duration input[type="number"] {
+	width: 80px;
+	margin-right: 6px;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-duration select {
+	width: auto;
+	min-width: 110px;
+	float: none;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-error {
+	margin: -6px 0 8px 162px;
+	padding: 0 12px 0 0;
+	color: #d63638;
+	font-weight: 600;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-tiers__table .rentpilot-field-error {
+	margin: 4px 0 0;
+}
+
+#woocommerce-product-data .rentpilot-panel [aria-invalid="true"] {
+	border-color: #d63638;
+	box-shadow: 0 0 0 1px #d63638;
+}
+
+@media only screen and (max-width: 1280px) {
+
+	#woocommerce-product-data .rentpilot-panel .rentpilot-tiers,
+	#woocommerce-product-data .rentpilot-panel .rentpilot-field-error {
+		padding-left: 12px;
+		margin-left: 0;
+	}
+}
