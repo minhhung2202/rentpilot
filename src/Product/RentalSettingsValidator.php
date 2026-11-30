@@ -58,24 +58,27 @@ final class RentalSettingsValidator {
 	private function pricing( array $input ): array {
 		$base_unit = $this->choice( $input['base_unit'] ?? '', array_keys( RentalSettings::UNIT_MINUTES ), 'pricing.base_unit', 'day' );
 
-		$rates = array();
-		foreach ( array_keys( RentalSettings::UNIT_MINUTES ) as $unit ) {
+		// Only the base unit and longer units can have a price; shorter ones are hidden in the form and cleared here.
+		$rates = array_fill_keys( array_keys( RentalSettings::UNIT_MINUTES ), '' );
+		foreach ( RentalSettings::priced_units( $base_unit ) as $unit ) {
 			$rates[ $unit ] = $this->decimal( $input['rates'][ $unit ] ?? '', "pricing.rates.{$unit}" );
 		}
 		if ( '' === $rates[ $base_unit ] && ! isset( $this->errors[ "pricing.rates.{$base_unit}" ] ) ) {
 			$this->errors[ "pricing.rates.{$base_unit}" ] = __( 'Enter a price for the base rental unit.', 'rentpilot' );
 		}
 
+		// "First hours" pricing only applies to hourly rentals, where the hourly price is the base price.
 		$first_hours = array(
-			'hours' => $this->integer( $input['first_hours']['hours'] ?? 0, 'pricing.first_hours.hours', 0, 9999 ),
-			'price' => $this->decimal( $input['first_hours']['price'] ?? '', 'pricing.first_hours.price' ),
+			'hours' => 0,
+			'price' => '',
 		);
-		if ( $first_hours['hours'] > 0 ) {
-			if ( '' === $first_hours['price'] && ! isset( $this->errors['pricing.first_hours.price'] ) ) {
+		if ( 'hour' === $base_unit ) {
+			$first_hours = array(
+				'hours' => $this->integer( $input['first_hours']['hours'] ?? 0, 'pricing.first_hours.hours', 0, 9999 ),
+				'price' => $this->decimal( $input['first_hours']['price'] ?? '', 'pricing.first_hours.price' ),
+			);
+			if ( $first_hours['hours'] > 0 && '' === $first_hours['price'] && ! isset( $this->errors['pricing.first_hours.price'] ) ) {
 				$this->errors['pricing.first_hours.price'] = __( 'Enter the price for the first hours.', 'rentpilot' );
-			}
-			if ( '' === $rates['hour'] && ! isset( $this->errors['pricing.rates.hour'] ) ) {
-				$this->errors['pricing.rates.hour'] = __( 'Enter an hourly price: it is charged for every hour after the first hours.', 'rentpilot' );
 			}
 		}
 

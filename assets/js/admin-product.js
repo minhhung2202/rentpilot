@@ -2,13 +2,15 @@
  * Rental tab on the product edit screen.
  *
  * - Shows the tax fields of the General tab for rental products.
+ * - Shows only the prices that fit the "Rented by" unit: that unit and longer ones,
+ *   plus "first hours" pricing for hourly rentals.
  * - Adds and removes rows of the duration discount table.
  * - Shows the amount fields of a select only when it is not set to "none".
  */
 /* global jQuery */
 
 /**
- * @param {Function} $ jQuery.
+ * @param {Object} $ jQuery.
  */
 ( function ( $ ) {
 	'use strict';
@@ -38,6 +40,33 @@
 	$panel.on( 'change', '[data-rentpilot-toggle]', function () {
 		toggleDependentFields( this );
 	} );
+
+	// Prices that fit the base unit. Same rule as RentalSettings::priced_units() on the server.
+	const units = [ 'hour', 'day', 'week', 'month' ];
+	const $baseUnit = $panel.find( '#rentpilot_pricing_base_unit' );
+	const $tierFrom = $panel.find( '.rentpilot-tiers__from' );
+
+	function showPricesForBaseUnit() {
+		const base = $baseUnit.val();
+		const start = Math.max( units.indexOf( base ), 0 );
+
+		units.forEach( function ( unit, index ) {
+			$panel.find( '.rentpilot-rate-' + unit ).toggle( index >= start );
+			$panel
+				.find( '#rentpilot_pricing_rates_' + unit )
+				.attr(
+					'placeholder',
+					index > start
+						? $baseUnit.data( 'optional-placeholder' )
+						: ''
+				);
+		} );
+		$panel.find( '.rentpilot-first-hours' ).toggle( 'hour' === base );
+		$tierFrom.text( $tierFrom.data( 'label-' + base ) || $tierFrom.text() );
+	}
+
+	showPricesForBaseUnit();
+	$baseUnit.on( 'change', showPricesForBaseUnit );
 
 	// Duration discount rows.
 	const $rows = $panel.find( '.rentpilot-tiers__rows' );

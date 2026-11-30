@@ -67,21 +67,25 @@ final class RentalPanelView {
 			__( 'Rented by', 'rentpilot' ),
 			$pricing['base_unit'],
 			$this->unit_labels(),
-			__( 'The usual rental unit. Its price is shown in the shop as the "from" price.', 'rentpilot' )
+			__( 'The usual rental unit. Its price is shown in the shop as the "from" price.', 'rentpilot' ),
+			'',
+			array( 'data-optional-placeholder' => __( 'Optional', 'rentpilot' ) )
 		);
 
-		$labels = array(
-			'hour'  => __( 'Price per hour', 'rentpilot' ),
-			'day'   => __( 'Price per day', 'rentpilot' ),
-			'week'  => __( 'Price per week', 'rentpilot' ),
-			'month' => __( 'Price per month', 'rentpilot' ),
+		$currency = ' (' . get_woocommerce_currency_symbol() . ')';
+		$rates    = array(
+			'hour'  => array( __( 'Price per hour', 'rentpilot' ), __( 'Charged per started hour.', 'rentpilot' ) ),
+			'day'   => array( __( 'Price per day', 'rentpilot' ), __( 'Price for each full day. Optional unless you rent by the day: leave empty to charge by the hour.', 'rentpilot' ) ),
+			'week'  => array( __( 'Price per week', 'rentpilot' ), __( 'Price for each full week. Optional unless you rent by the week.', 'rentpilot' ) ),
+			'month' => array( __( 'Price per month', 'rentpilot' ), __( 'Price for each full month (30 days). Optional unless you rent by the month.', 'rentpilot' ) ),
 		);
-		foreach ( $labels as $unit => $label ) {
-			$this->price( "pricing.rates.{$unit}", $label . ' (' . get_woocommerce_currency_symbol() . ')', $pricing['rates'][ $unit ], __( 'Leave empty if you do not rent by this unit.', 'rentpilot' ) );
+		// Every field is printed; the script shows only the base unit and longer units (see RentalSettings::priced_units()).
+		foreach ( $rates as $unit => $field ) {
+			$this->price( "pricing.rates.{$unit}", $field[0] . $currency, $pricing['rates'][ $unit ], $field[1], "rentpilot-rate rentpilot-rate-{$unit}" );
 		}
 
-		$this->number( 'pricing.first_hours.hours', __( 'First hours', 'rentpilot' ), $pricing['first_hours']['hours'], __( 'Charge a fixed price for the first hours, then the hourly price for each extra hour. 0 turns this off.', 'rentpilot' ) );
-		$this->price( 'pricing.first_hours.price', __( 'Price for the first hours', 'rentpilot' ) . ' (' . get_woocommerce_currency_symbol() . ')', $pricing['first_hours']['price'] );
+		$this->number( 'pricing.first_hours.hours', __( 'First hours', 'rentpilot' ), $pricing['first_hours']['hours'], __( 'Charge a fixed price for the first hours, then the hourly price for each extra hour. 0 turns this off.', 'rentpilot' ), 0, 'rentpilot-first-hours' );
+		$this->price( 'pricing.first_hours.price', __( 'Price for the first hours', 'rentpilot' ) . $currency, $pricing['first_hours']['price'], '', 'rentpilot-first-hours' );
 
 		$this->close_group();
 	}
@@ -95,9 +99,17 @@ final class RentalPanelView {
 		$this->open_group( __( 'Discounts for longer rentals', 'rentpilot' ) );
 
 		echo '<div class="form-field rentpilot-tiers">';
-		echo '<p class="rentpilot-help">' . esc_html__( 'Give a percentage off when the rental lasts at least a number of base units, for example 10% off from 7 days.', 'rentpilot' ) . '</p>';
+		echo '<p class="rentpilot-help">' . esc_html__( 'Give a percentage off when the rental lasts at least this long, counted in the "Rented by" unit. For example 10% off from 7 days.', 'rentpilot' ) . '</p>';
 		echo '<table class="widefat striped rentpilot-tiers__table"><thead><tr>';
-		echo '<th scope="col">' . esc_html__( 'From (base units)', 'rentpilot' ) . '</th>';
+		$from_labels = $this->tier_from_labels();
+		printf(
+			'<th scope="col" class="rentpilot-tiers__from" data-label-hour="%1$s" data-label-day="%2$s" data-label-week="%3$s" data-label-month="%4$s">%5$s</th>',
+			esc_attr( $from_labels['hour'] ),
+			esc_attr( $from_labels['day'] ),
+			esc_attr( $from_labels['week'] ),
+			esc_attr( $from_labels['month'] ),
+			esc_html( $from_labels[ $pricing['base_unit'] ] ?? $from_labels['day'] )
+		);
 		echo '<th scope="col">' . esc_html__( 'Discount (%)', 'rentpilot' ) . '</th>';
 		echo '<td></td></tr></thead><tbody class="rentpilot-tiers__rows">';
 
@@ -132,7 +144,7 @@ final class RentalPanelView {
 		printf(
 			'<label class="screen-reader-text" for="%1$s">%2$s</label><input type="number" min="2" step="1" id="%1$s" name="%3$s" value="%4$s"%5$s />',
 			esc_attr( $this->id( $min_path ) ),
-			esc_html__( 'From (base units)', 'rentpilot' ),
+			esc_html__( 'Minimum rental length', 'rentpilot' ),
 			esc_attr( $this->name( $min_path ) ),
 			esc_attr( $min ),
 			$this->error_attributes_html( $min_path ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in error_attributes_html().
@@ -304,9 +316,10 @@ final class RentalPanelView {
 	 * @param array<string, string> $options       Options.
 	 * @param string                $description   Help text.
 	 * @param string                $toggles       Class of the fields shown only when this select is not "none".
+	 * @param array<string, string> $attributes    Extra HTML attributes.
 	 */
-	private function select( string $path, string $label, string $value, array $options, string $description = '', string $toggles = '' ): void {
-		$attributes = $this->error_attributes( $path );
+	private function select( string $path, string $label, string $value, array $options, string $description = '', string $toggles = '', array $attributes = array() ): void {
+		$attributes = $this->error_attributes( $path ) + $attributes;
 		if ( '' !== $toggles ) {
 			$attributes['data-rentpilot-toggle'] = $toggles;
 		}
@@ -447,6 +460,20 @@ final class RentalPanelView {
 			'day'   => __( 'Days', 'rentpilot' ),
 			'week'  => __( 'Weeks', 'rentpilot' ),
 			'month' => __( 'Months', 'rentpilot' ),
+		);
+	}
+
+	/**
+	 * Header of the discount table's first column, per base unit.
+	 *
+	 * @return array<string, string>
+	 */
+	private function tier_from_labels(): array {
+		return array(
+			'hour'  => __( 'From (hours)', 'rentpilot' ),
+			'day'   => __( 'From (days)', 'rentpilot' ),
+			'week'  => __( 'From (weeks)', 'rentpilot' ),
+			'month' => __( 'From (months)', 'rentpilot' ),
 		);
 	}
 

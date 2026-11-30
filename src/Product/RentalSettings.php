@@ -14,8 +14,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * Settings are one array in the `_rentpilot_settings` product meta:
  *
- *     pricing  => base_unit (hour|day|week|month), rates (unit => decimal string, '' = not offered),
- *                 first_hours (hours int, price decimal string), tiers (list of min int, discount float)
+ *     pricing  => base_unit (hour|day|week|month),
+ *                 rates (unit => decimal string, '' = not offered; only the base unit and longer units),
+ *                 first_hours (hours int, price decimal string; hourly rentals only),
+ *                 tiers (list of min int in base units, discount float)
  *     rules    => min_duration, max_duration, buffer, lead_time (each value int, unit),
  *                 max_advance_days int (0 = no limit)
  *     units    => int, how many identical items can be rented at the same time
@@ -153,6 +155,18 @@ final class RentalSettings {
 		$product->set_regular_price( $base_rate );
 		$product->set_sale_price( '' );
 		$product->set_price( $base_rate );
+	}
+
+	/**
+	 * Units that can have a price when renting by a base unit: the base unit and every longer one.
+	 *
+	 * @param string $base_unit Base rental unit.
+	 * @return string[]
+	 */
+	public static function priced_units( string $base_unit ): array {
+		$units = array_keys( self::UNIT_MINUTES );
+		$start = array_search( $base_unit, $units, true );
+		return false === $start ? $units : array_slice( $units, (int) $start );
 	}
 
 	/**
