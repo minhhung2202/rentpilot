@@ -55,7 +55,7 @@ final class RentalPanelView {
 	}
 
 	/**
-	 * Base unit, rates and "first hours" pricing.
+	 * Base unit, rates and the starting package for hourly rentals.
 	 *
 	 * @param array<string, mixed> $pricing Pricing settings.
 	 */
@@ -84,8 +84,18 @@ final class RentalPanelView {
 			$this->price( "pricing.rates.{$unit}", $field[0] . $currency, $pricing['rates'][ $unit ], $field[1], "rentpilot-rate rentpilot-rate-{$unit}" );
 		}
 
-		$this->number( 'pricing.first_hours.hours', __( 'First hours', 'rentpilot' ), $pricing['first_hours']['hours'], __( 'Charge a fixed price for the first hours, then the hourly price for each extra hour. 0 turns this off.', 'rentpilot' ), 0, 'rentpilot-first-hours' );
-		$this->price( 'pricing.first_hours.price', __( 'Price for the first hours', 'rentpilot' ) . $currency, $pricing['first_hours']['price'], '', 'rentpilot-first-hours' );
+		$this->number( 'pricing.first_hours.hours', __( 'Starting package (hours)', 'rentpilot' ), $pricing['first_hours']['hours'], __( 'A fixed price covers the first hours; each extra hour is charged at the hourly price. 0 turns this off.', 'rentpilot' ), 0, 'rentpilot-first-hours' );
+		$this->price( 'pricing.first_hours.price', __( 'Starting package price', 'rentpilot' ) . $currency, $pricing['first_hours']['price'], '', 'rentpilot-first-hours' );
+		printf(
+			'<p class="rentpilot-help rentpilot-help--field rentpilot-first-hours">%s</p>',
+			esc_html(
+				sprintf(
+					/* translators: %1$s: currency symbol. */
+					__( 'Example: a 3-hour package for %1$s12 and %1$s5 per hour means 2 hours cost %1$s12, 3 hours %1$s12 and 5 hours %1$s22.', 'rentpilot' ),
+					html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, get_bloginfo( 'charset' ) )
+				)
+			)
+		);
 
 		$this->close_group();
 	}

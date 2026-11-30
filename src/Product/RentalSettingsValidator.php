@@ -67,7 +67,7 @@ final class RentalSettingsValidator {
 			$this->errors[ "pricing.rates.{$base_unit}" ] = __( 'Enter a price for the base rental unit.', 'rentpilot' );
 		}
 
-		// "First hours" pricing only applies to hourly rentals, where the hourly price is the base price.
+		// The starting package ("first hours") only applies to hourly rentals, where the hourly price is the base price.
 		$first_hours = array(
 			'hours' => 0,
 			'price' => '',
@@ -78,7 +78,7 @@ final class RentalSettingsValidator {
 				'price' => $this->decimal( $input['first_hours']['price'] ?? '', 'pricing.first_hours.price' ),
 			);
 			if ( $first_hours['hours'] > 0 && '' === $first_hours['price'] && ! isset( $this->errors['pricing.first_hours.price'] ) ) {
-				$this->errors['pricing.first_hours.price'] = __( 'Enter the price for the first hours.', 'rentpilot' );
+				$this->errors['pricing.first_hours.price'] = __( 'Enter the starting package price.', 'rentpilot' );
 			}
 		}
 
