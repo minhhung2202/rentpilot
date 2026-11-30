@@ -13,6 +13,8 @@ composer.json
 composer.lock
 package.json
 package-lock.json
+webpack.config.js
+eslint.config.cjs
 phpcs.xml
 phpunit.xml.dist
 phpstan.neon.dist

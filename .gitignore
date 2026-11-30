@@ -23,6 +23,10 @@ CLAUDE.local.md
 /phpstan.neon.dist
 /phpunit.xml.dist
 /tests/
+/package.json
+/package-lock.json
+/webpack.config.js
+/eslint.config.cjs
 
 # Tooling caches & reports
 .phpunit.result.cache
