@@ -47,6 +47,8 @@ final class Plugin {
 
 		Install\Installer::maybe_upgrade();
 
+		( new Product\ProductType() )->register();
+
 		/**
 		 * Fires after RentPilot has loaded. Modules (product type, pricing, availability…) hook in here.
 		 *
