@@ -177,7 +177,7 @@ final class BookingController {
 			return new \WP_Error( 'rentpilot_invalid_range', sprintf( __( 'Please ask for a range of 1 to %d days.', 'rentpilot' ), $max_span ), array( 'status' => 400 ) );
 		}
 
-		$step      = $this->slot_step( $product );
+		$step      = $this->slot_step( $product, $settings );
 		$calendar  = new Calendar( $rules );
 		$window    = $calendar->window( $settings, $from, $to, $step );
 		$intervals = $this->availability->intervals( $product->get_id(), $window[0], $window[1], $now );
@@ -220,7 +220,7 @@ final class BookingController {
 		$date      = (string) $request['date'];
 		$rules     = BookingRules::for_product( $product );
 		$now       = $this->now();
-		$step      = $this->slot_step( $product );
+		$step      = $this->slot_step( $product, $settings );
 		$calendar  = new Calendar( $rules );
 		$window    = $calendar->window( $settings, $date, $date, $step );
 		$intervals = $this->availability->intervals( $product->get_id(), $window[0], $window[1], $now );
@@ -322,19 +322,20 @@ final class BookingController {
 	/**
 	 * Length of a time slot in minutes.
 	 *
-	 * @param RentalProduct $product Product.
+	 * @param RentalProduct        $product  Product.
+	 * @param array<string, mixed> $settings Rental settings.
 	 * @return int
 	 */
-	private function slot_step( RentalProduct $product ): int {
+	private function slot_step( RentalProduct $product, array $settings ): int {
 		/**
 		 * Filters the length, in minutes, of the start-time steps of an hourly rental.
 		 *
 		 * @since 0.1.0
 		 *
-		 * @param int           $minutes Minutes. Default 60.
+		 * @param int           $minutes Minutes. Default: the product's "Pickup times every" setting.
 		 * @param RentalProduct $product Product.
 		 */
-		return min( 1440, max( 5, (int) apply_filters( 'rentpilot_time_slot_step', 60, $product ) ) );
+		return min( 1440, max( 5, (int) apply_filters( 'rentpilot_time_slot_step', (int) ( $settings['rules']['pickup_step'] ?? 30 ), $product ) ) );
 	}
 
 	/**

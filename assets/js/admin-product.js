@@ -62,6 +62,7 @@
 				);
 		} );
 		$panel.find( '.rentpilot-first-hours' ).toggle( 'hour' === base );
+		$panel.find( '.rentpilot-hourly-only' ).toggle( 'hour' === base );
 		$tierFrom.text( $tierFrom.data( 'label-' + base ) || $tierFrom.text() );
 	}
 

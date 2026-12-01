@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  *                 rates (unit => decimal string, '' = not offered; only the base unit and longer units),
  *                 first_hours (hours int, price decimal string; hourly rentals only),
  *                 tiers (list of min int in base units, discount float)
- *     rules    => min_duration, max_duration, buffer, lead_time (each value int, unit)
+ *     rules    => min_duration, max_duration, buffer, lead_time (each value int, unit),
+ *                 pickup_step (int minutes between pickup and return times of hourly rentals)
  *     units    => int, how many identical items can be rented at the same time
  *     deposit  => type (none|fixed|percent), amount decimal string
  *     late_fee => type (none|hour|day), amount decimal string, grace_minutes int
@@ -44,6 +45,11 @@ final class RentalSettings {
 	 * Units a buffer or lead time can be expressed in.
 	 */
 	const SHORT_UNITS = array( 'hour', 'day' );
+
+	/**
+	 * Minutes between the pickup and return times customers can choose for hourly rentals.
+	 */
+	const PICKUP_STEPS = array( 15, 30, 60 );
 
 	/**
 	 * Deposit types.
@@ -99,6 +105,7 @@ final class RentalSettings {
 					'value' => 0,
 					'unit'  => 'hour',
 				),
+				'pickup_step'  => 30,
 			),
 			'units'    => 1,
 			'deposit'  => array(

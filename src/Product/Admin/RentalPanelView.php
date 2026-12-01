@@ -189,6 +189,20 @@ final class RentalPanelView {
 		$this->duration( 'rules.max_duration', __( 'Maximum rental', 'rentpilot' ), $rules['max_duration'], $this->unit_labels(), 0, __( '0 means no maximum.', 'rentpilot' ) );
 		$this->duration( 'rules.buffer', __( 'Time between rentals', 'rentpilot' ), $rules['buffer'], $this->short_unit_labels(), 0, __( 'The item stays unavailable this long after each return, for cleaning or checks.', 'rentpilot' ) );
 		$this->duration( 'rules.lead_time', __( 'Minimum notice', 'rentpilot' ), $rules['lead_time'], $this->short_unit_labels(), 0, __( 'How far ahead a rental must be booked.', 'rentpilot' ) );
+		$this->select(
+			'rules.pickup_step',
+			__( 'Pickup times every', 'rentpilot' ),
+			(string) $rules['pickup_step'],
+			array(
+				'15' => __( '15 minutes', 'rentpilot' ),
+				'30' => __( '30 minutes', 'rentpilot' ),
+				'60' => __( '1 hour', 'rentpilot' ),
+			),
+			__( 'Pickup and return times customers can choose, such as 9:00, 9:30, 10:00. Shorter steps let customers start sooner.', 'rentpilot' ),
+			'',
+			array(),
+			'rentpilot-hourly-only'
+		);
 
 		$this->close_group();
 	}
@@ -319,15 +333,16 @@ final class RentalPanelView {
 	/**
 	 * A select field.
 	 *
-	 * @param string                $path          Dotted field path.
-	 * @param string                $label         Label.
-	 * @param string                $value         Selected value.
-	 * @param array<string, string> $options       Options.
-	 * @param string                $description   Help text.
-	 * @param string                $toggles       Class of the fields shown only when this select is not "none".
-	 * @param array<string, string> $attributes    Extra HTML attributes.
+	 * @param string                    $path          Dotted field path.
+	 * @param string                    $label         Label.
+	 * @param string                    $value         Selected value.
+	 * @param array<int|string, string> $options    Options (numeric keys become integers).
+	 * @param string                    $description   Help text.
+	 * @param string                    $toggles       Class of the fields shown only when this select is not "none".
+	 * @param array<string, string>     $attributes    Extra HTML attributes.
+	 * @param string                    $wrapper_class Class of the field wrapper.
 	 */
-	private function select( string $path, string $label, string $value, array $options, string $description = '', string $toggles = '', array $attributes = array() ): void {
+	private function select( string $path, string $label, string $value, array $options, string $description = '', string $toggles = '', array $attributes = array(), string $wrapper_class = '' ): void {
 		$attributes = $this->error_attributes( $path ) + $attributes;
 		if ( '' !== $toggles ) {
 			$attributes['data-rentpilot-toggle'] = $toggles;
@@ -342,6 +357,7 @@ final class RentalPanelView {
 				'options'           => $options,
 				'description'       => $description,
 				'desc_tip'          => '' !== $description,
+				'wrapper_class'     => $wrapper_class,
 				'custom_attributes' => $attributes,
 			)
 		);
