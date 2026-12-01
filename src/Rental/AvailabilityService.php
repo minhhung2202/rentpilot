@@ -48,25 +48,12 @@ final class AvailabilityService {
 	 * @return int
 	 */
 	public function available_units( int $product_id, array $settings, RentalPeriod $period, ?\DateTimeImmutable $now = null, int $exclude_id = 0 ): int {
-		$units  = max( 0, (int) ( $settings['units'] ?? 1 ) );
-		$buffer = $settings['rules']['buffer'] ?? null;
-		$buffer = is_array( $buffer ) && isset( $buffer['value'], $buffer['unit'] ) ? RentalSettings::to_minutes( $buffer ) : 0;
-
 		$from     = $period->start();
-		$to       = $period->blocked_until( $buffer );
+		$to       = $period->blocked_until( self::buffer_minutes( $settings ) );
 		$now      = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		$bookings = $this->bookings->find_blocking( $product_id, $from, $to, $now, $exclude_id );
 
-		$intervals = array();
-		foreach ( $bookings as $booking ) {
-			$intervals[] = array(
-				'start' => $booking->start->getTimestamp(),
-				'end'   => $booking->blocked_until->getTimestamp(),
-				'qty'   => $booking->qty,
-			);
-		}
-
-		$free = $units - self::peak_usage( $intervals, $from->getTimestamp(), $to->getTimestamp() );
+		$free = self::units( $settings ) - self::peak_usage( self::to_intervals( $bookings ), $from->getTimestamp(), $to->getTimestamp() );
 
 		/**
 		 * Filters how many items of a rental product are free for a period.
@@ -92,6 +79,60 @@ final class AvailabilityService {
 	 */
 	public function is_available( int $product_id, array $settings, RentalPeriod $period, int $qty = 1 ): bool {
 		return $qty > 0 && $this->available_units( $product_id, $settings, $period ) >= $qty;
+	}
+
+	/**
+	 * Bookings that block any part of a window, as Unix-timestamp intervals, read with one query.
+	 * Used by the availability calendar, which works out many days or time slots at once.
+	 *
+	 * @param int                     $product_id Product ID.
+	 * @param \DateTimeImmutable      $from       Window start.
+	 * @param \DateTimeImmutable      $to         Window end (exclusive), buffer included.
+	 * @param \DateTimeImmutable|null $now        Current time; defaults to now.
+	 * @return list<array{start: int, end: int, qty: int}>
+	 */
+	public function intervals( int $product_id, \DateTimeImmutable $from, \DateTimeImmutable $to, ?\DateTimeImmutable $now = null ): array {
+		$now = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		return self::to_intervals( $this->bookings->find_blocking( $product_id, $from, $to, $now ) );
+	}
+
+	/**
+	 * Number of identical items a product has.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	public static function units( array $settings ): int {
+		return max( 0, (int) ( $settings['units'] ?? 1 ) );
+	}
+
+	/**
+	 * Preparation buffer after each rental, in minutes.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	public static function buffer_minutes( array $settings ): int {
+		$buffer = $settings['rules']['buffer'] ?? null;
+		return is_array( $buffer ) && isset( $buffer['value'], $buffer['unit'] ) ? max( 0, RentalSettings::to_minutes( $buffer ) ) : 0;
+	}
+
+	/**
+	 * Bookings as intervals from their start until the end of their buffer.
+	 *
+	 * @param Booking[] $bookings Bookings.
+	 * @return list<array{start: int, end: int, qty: int}>
+	 */
+	private static function to_intervals( array $bookings ): array {
+		$intervals = array();
+		foreach ( $bookings as $booking ) {
+			$intervals[] = array(
+				'start' => $booking->start->getTimestamp(),
+				'end'   => $booking->blocked_until->getTimestamp(),
+				'qty'   => $booking->qty,
+			);
+		}
+		return $intervals;
 	}
 
 	/**
