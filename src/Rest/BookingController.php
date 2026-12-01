@@ -239,12 +239,13 @@ final class BookingController {
 		$schedule = $rules->schedule();
 		return $this->response(
 			array(
-				'date'   => $date,
-				'closed' => $schedule->is_closed( new \DateTimeImmutable( $date, $rules->timezone() ) ),
-				'opens'  => $this->clock( $schedule->opens() ),
-				'closes' => $this->clock( $schedule->closes() ),
-				'step'   => $step,
-				'slots'  => $slots,
+				'date'     => $date,
+				'closed'   => $schedule->is_closed( new \DateTimeImmutable( $date, $rules->timezone() ) ),
+				'opens'    => $this->clock( $schedule->opens() ),
+				'closes'   => $this->clock( $schedule->closes() ),
+				'step'     => $step,
+				'earliest' => $rules->earliest_start( $settings, $now )->format( 'Y-m-d H:i' ),
+				'slots'    => $slots,
 			)
 		);
 	}

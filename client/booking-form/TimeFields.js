@@ -92,6 +92,7 @@ export function endTimes( {
  * @param {(value: string) => void} props.onEndTime   Called with an end time.
  * @param {boolean}                 props.loading     Whether slots are loading.
  * @param {string}                  props.idPrefix    Prefix of element IDs, unique per form.
+ * @param {string}                  props.note        Note under the times, such as the minimum notice.
  * @return {Element} Selects.
  */
 export default function TimeFields( {
@@ -103,6 +104,7 @@ export default function TimeFields( {
 	onEndTime,
 	loading,
 	idPrefix,
+	note,
 } ) {
 	return (
 		<div className="rentpilot-times">
@@ -112,6 +114,9 @@ export default function TimeFields( {
 				</label>
 				<select
 					id={ `${ idPrefix }-start-time` }
+					aria-describedby={
+						note ? `${ idPrefix }-time-note` : undefined
+					}
 					value={ startTime }
 					disabled={ loading || ! starts.length }
 					onChange={ ( event ) => onStartTime( event.target.value ) }
@@ -151,6 +156,14 @@ export default function TimeFields( {
 					) ) }
 				</select>
 			</p>
+			{ note && (
+				<p
+					className="rentpilot-times__note"
+					id={ `${ idPrefix }-time-note` }
+				>
+					{ note }
+				</p>
+			) }
 		</div>
 	);
 }

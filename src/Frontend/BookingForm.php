@@ -9,6 +9,7 @@ namespace RentPilot\Frontend;
 
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
+use RentPilot\Product\UnitLabels;
 use RentPilot\Rental\BookingRules;
 use RentPilot\Rental\PeriodFactory;
 use RentPilot\Rental\AvailabilityService;
@@ -175,6 +176,7 @@ final class BookingForm {
 			'units'       => AvailabilityService::units( $settings ),
 			'minMinutes'  => $rules->min_minutes( $settings ),
 			'maxMinutes'  => $rules->max_minutes( $settings ),
+			'notice'      => $this->notice_label( $settings ),
 			'startOfWeek' => (int) get_option( 'start_of_week', 1 ),
 			'locale'      => str_replace( '_', '-', determine_locale() ),
 			'today'       => current_datetime()->format( 'Y-m-d' ),
@@ -198,6 +200,18 @@ final class BookingForm {
 		 * @param RentalProduct        $product Product.
 		 */
 		return (array) apply_filters( 'rentpilot_booking_form_config', $config, $product );
+	}
+
+	/**
+	 * Minimum notice as text, such as "2 hours"; empty when there is none.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return string
+	 */
+	private function notice_label( array $settings ): string {
+		$lead  = (array) ( $settings['rules']['lead_time'] ?? array() );
+		$value = (int) ( $lead['value'] ?? 0 );
+		return $value > 0 ? UnitLabels::count( (string) ( $lead['unit'] ?? 'hour' ), $value ) : '';
 	}
 
 	/**

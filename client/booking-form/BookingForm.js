@@ -290,6 +290,46 @@ export default function BookingForm( { config, form } ) {
 			} )
 		: [];
 
+	// Why today's first pickup is later than opening time: the minimum notice.
+	let timeNote = '';
+	const pickupDay = hourly && start ? slots[ start ] : null;
+	if ( pickupDay && pickupDay.earliest && config.notice ) {
+		const [ earliestDate, earliestTime ] = pickupDay.earliest.split( ' ' );
+		const cut =
+			earliestDate === start &&
+			toMinutes( earliestTime ) > toMinutes( pickupDay.opens );
+		if ( cut && ! starts.length ) {
+			timeNote = sprintf(
+				/* translators: %s: minimum notice, such as "2 hours". */
+				__(
+					'Pickups must be booked at least %s ahead, so no pickup time is left on this day.',
+					'rentpilot'
+				),
+				config.notice
+			);
+		} else if ( cut && start === config.today ) {
+			timeNote = sprintf(
+				/* translators: 1: minimum notice, such as "2 hours", 2: time. */
+				__(
+					'Pickups must be booked at least %1$s ahead. The earliest pickup today is %2$s.',
+					'rentpilot'
+				),
+				config.notice,
+				starts[ 0 ]
+			);
+		} else if ( cut ) {
+			timeNote = sprintf(
+				/* translators: 1: minimum notice, such as "2 hours", 2: time. */
+				__(
+					'Pickups must be booked at least %1$s ahead. The earliest pickup on this day is %2$s.',
+					'rentpilot'
+				),
+				config.notice,
+				starts[ 0 ]
+			);
+		}
+	}
+
 	// What is sent to the server: dates, or local date and time.
 	let request = null;
 	if ( start && end && ! hourly ) {
@@ -441,6 +481,7 @@ export default function BookingForm( { config, form } ) {
 					onEndTime={ setEndTime }
 					loading={ loadingSlots }
 					idPrefix={ idPrefix }
+					note={ timeNote }
 				/>
 			) }
 
