@@ -35,6 +35,26 @@ class RentalProduct extends \WC_Product_Simple {
 	}
 
 	/**
+	 * A rental product the current visitor may see: published (or readable by the user)
+	 * and not password protected.
+	 *
+	 * @param int $product_id Product ID.
+	 * @return self|null
+	 */
+	public static function find_public( int $product_id ): ?self {
+		$product = $product_id > 0 ? wc_get_product( $product_id ) : null;
+		if ( ! $product instanceof self ) {
+			return null;
+		}
+
+		$readable = 'publish' === $product->get_status() || current_user_can( 'read_post', $product_id );
+		if ( ! $readable || post_password_required( $product_id ) ) {
+			return null;
+		}
+		return $product;
+	}
+
+	/**
 	 * Product type slug.
 	 *
 	 * @return string
