@@ -1,0 +1,189 @@
+<?php
+/**
+ * A booking row.
+ *
+ * @package RentPilot
+ */
+
+namespace RentPilot\Rental;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * One rental of one product for one period, stored in the bookings table. Times are UTC.
+ */
+final class Booking {
+
+	/**
+	 * Held while the item is in a cart; released when hold_expires passes.
+	 */
+	const STATUS_HOLD = 'hold';
+
+	/**
+	 * Ordered, not picked up yet.
+	 */
+	const STATUS_RESERVED = 'reserved';
+
+	/**
+	 * With the customer.
+	 */
+	const STATUS_PICKED_UP = 'picked_up';
+
+	/**
+	 * Past its end and not returned.
+	 */
+	const STATUS_OVERDUE = 'overdue';
+
+	/**
+	 * Brought back, not settled yet.
+	 */
+	const STATUS_RETURNED = 'returned';
+
+	/**
+	 * Returned and settled.
+	 */
+	const STATUS_COMPLETED = 'completed';
+
+	/**
+	 * Cancelled; frees the item.
+	 */
+	const STATUS_CANCELLED = 'cancelled';
+
+	/**
+	 * Row ID, 0 before it is saved.
+	 *
+	 * @var int
+	 */
+	public $id = 0;
+
+	/**
+	 * Product ID.
+	 *
+	 * @var int
+	 */
+	public $product_id = 0;
+
+	/**
+	 * Variation ID, 0 for none.
+	 *
+	 * @var int
+	 */
+	public $variation_id = 0;
+
+	/**
+	 * Order ID, 0 while in a cart.
+	 *
+	 * @var int
+	 */
+	public $order_id = 0;
+
+	/**
+	 * Order item ID, 0 while in a cart.
+	 *
+	 * @var int
+	 */
+	public $order_item_id = 0;
+
+	/**
+	 * Specific unit (serial) ID, null when not tracked.
+	 *
+	 * @var int|null
+	 */
+	public $unit_id = null;
+
+	/**
+	 * Number of items.
+	 *
+	 * @var int
+	 */
+	public $qty = 1;
+
+	/**
+	 * Status, one of the STATUS_* constants.
+	 *
+	 * @var string
+	 */
+	public $status = self::STATUS_RESERVED;
+
+	/**
+	 * Start, UTC.
+	 *
+	 * @var \DateTimeImmutable
+	 */
+	public $start;
+
+	/**
+	 * End (exclusive), UTC.
+	 *
+	 * @var \DateTimeImmutable
+	 */
+	public $end;
+
+	/**
+	 * End plus preparation buffer, UTC.
+	 *
+	 * @var \DateTimeImmutable
+	 */
+	public $blocked_until;
+
+	/**
+	 * When a cart hold expires, UTC; null for other statuses.
+	 *
+	 * @var \DateTimeImmutable|null
+	 */
+	public $hold_expires = null;
+
+	/**
+	 * Created, UTC; set on insert.
+	 *
+	 * @var \DateTimeImmutable|null
+	 */
+	public $created = null;
+
+	/**
+	 * Last updated, UTC; set on save.
+	 *
+	 * @var \DateTimeImmutable|null
+	 */
+	public $updated = null;
+
+	/**
+	 * A new booking for a product and period.
+	 *
+	 * @param int          $product_id     Product ID.
+	 * @param RentalPeriod $period         Period.
+	 * @param int          $buffer_minutes Preparation buffer after the rental.
+	 * @param int          $qty            Number of items.
+	 * @param string       $status         Status.
+	 * @return self
+	 */
+	public static function create( int $product_id, RentalPeriod $period, int $buffer_minutes, int $qty = 1, string $status = self::STATUS_RESERVED ): self {
+		$booking                = new self();
+		$booking->product_id    = $product_id;
+		$booking->qty           = max( 1, $qty );
+		$booking->status        = $status;
+		$booking->start         = $period->start();
+		$booking->end           = $period->end();
+		$booking->blocked_until = $period->blocked_until( $buffer_minutes );
+		return $booking;
+	}
+
+	/**
+	 * Statuses during which the item is not available to others.
+	 * A hold only counts until it expires.
+	 *
+	 * @return string[]
+	 */
+	public static function blocking_statuses(): array {
+		$statuses = array( self::STATUS_HOLD, self::STATUS_RESERVED, self::STATUS_PICKED_UP, self::STATUS_OVERDUE );
+
+		/**
+		 * Filters the booking statuses that make an item unavailable for other rentals.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string[] $statuses Statuses.
+		 */
+		return array_values( array_map( 'strval', (array) apply_filters( 'rentpilot_blocking_statuses', $statuses ) ) );
+	}
+}
