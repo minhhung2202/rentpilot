@@ -63,6 +63,68 @@ final class BookingRules {
 	}
 
 	/**
+	 * Store timezone.
+	 *
+	 * @return \DateTimeZone
+	 */
+	public function timezone(): \DateTimeZone {
+		return $this->timezone;
+	}
+
+	/**
+	 * Store schedule.
+	 *
+	 * @return StoreSchedule
+	 */
+	public function schedule(): StoreSchedule {
+		return $this->schedule;
+	}
+
+	/**
+	 * Earliest moment a rental may start (now plus the lead time), in the store timezone.
+	 * Date-only rentals may start on that day.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @param \DateTimeImmutable   $now      Current time.
+	 * @return \DateTimeImmutable
+	 */
+	public function earliest_start( array $settings, \DateTimeImmutable $now ): \DateTimeImmutable {
+		$lead = $this->minutes( $settings['rules']['lead_time'] ?? null );
+		return $now->modify( '+' . $lead . ' minutes' )->setTimezone( $this->timezone );
+	}
+
+	/**
+	 * Last day a rental may start, midnight in the store timezone.
+	 *
+	 * @param \DateTimeImmutable $now Current time.
+	 * @return \DateTimeImmutable
+	 */
+	public function last_start_day( \DateTimeImmutable $now ): \DateTimeImmutable {
+		return $now->setTimezone( $this->timezone )->setTime( 0, 0 )->modify( '+' . $this->max_days_ahead . ' days' );
+	}
+
+	/**
+	 * Longest allowed rental in minutes: the maximum length, or the booking window when there is none.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	public function max_minutes( array $settings ): int {
+		$max = $this->minutes( $settings['rules']['max_duration'] ?? null );
+		return $max > 0 ? $max : $this->max_days_ahead * 1440;
+	}
+
+	/**
+	 * Shortest allowed rental in minutes.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	public function min_minutes( array $settings ): int {
+		return $this->minutes( $settings['rules']['min_duration'] ?? null );
+	}
+
+	/**
 	 * Problems with a requested period, keyed by a short code. Empty when the period is allowed.
 	 *
 	 * @param array<string, mixed> $settings Rental settings.
@@ -72,20 +134,15 @@ final class BookingRules {
 	 */
 	public function check( array $settings, RentalPeriod $period, \DateTimeImmutable $now ): array {
 		$errors   = array();
-		$rules    = (array) ( $settings['rules'] ?? array() );
 		$hourly   = PeriodFactory::uses_time( $settings );
 		$start    = $period->start()->setTimezone( $this->timezone );
 		$end      = $period->end()->setTimezone( $this->timezone );
-		$today    = $now->setTimezone( $this->timezone )->setTime( 0, 0 );
-		$lead     = $this->minutes( $rules['lead_time'] ?? null );
-		$earliest = $now->modify( '+' . $lead . ' minutes' )->setTimezone( $this->timezone );
+		$earliest = $this->earliest_start( $settings, $now );
 
-		$min = $this->minutes( $rules['min_duration'] ?? null );
-		$max = $this->minutes( $rules['max_duration'] ?? null );
-		if ( $period->minutes() < $min ) {
+		if ( $period->minutes() < $this->min_minutes( $settings ) ) {
 			$errors['too_short'] = __( 'The rental period is shorter than the minimum rental length.', 'rentpilot' );
 		}
-		if ( $max > 0 && $period->minutes() > $max ) {
+		if ( $period->minutes() > $this->max_minutes( $settings ) ) {
 			$errors['too_long'] = __( 'The rental period is longer than the maximum rental length.', 'rentpilot' );
 		}
 
@@ -94,12 +151,13 @@ final class BookingRules {
 		if ( $too_soon ) {
 			$errors['too_soon'] = __( 'This start time is too soon. Please choose a later start.', 'rentpilot' );
 		}
-		if ( $start->setTime( 0, 0 ) > $today->modify( '+' . $this->max_days_ahead . ' days' ) ) {
+		if ( $start->setTime( 0, 0 ) > $this->last_start_day( $now ) ) {
 			$errors['too_far'] = __( 'This start date is too far ahead.', 'rentpilot' );
 		}
 
-		// The return day of a date-only rental is its last day; the end is midnight after it.
-		$return = $hourly ? $end : $end->modify( '-1 day' );
+		// The end is exclusive: a date-only rental ends at midnight after its return day, and an
+		// hourly rental ending at midnight is returned on the day before, at closing time 24:00.
+		$return = $end->modify( $hourly ? '-1 minute' : '-1 day' );
 		if ( $this->schedule->is_closed( $start ) ) {
 			$errors['pickup_closed'] = __( 'The store is closed on the pickup day.', 'rentpilot' );
 		}
@@ -109,7 +167,7 @@ final class BookingRules {
 		if ( $hourly && ! $this->schedule->is_within_hours( $start ) ) {
 			$errors['pickup_hours'] = __( 'The pickup time is outside opening hours.', 'rentpilot' );
 		}
-		if ( $hourly && ! $this->schedule->is_within_hours( $end ) ) {
+		if ( $hourly && ! $this->schedule->is_within_hours( $end, true ) ) {
 			$errors['return_hours'] = __( 'The return time is outside opening hours.', 'rentpilot' );
 		}
 
