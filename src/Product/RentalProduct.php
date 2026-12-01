@@ -64,6 +64,32 @@ class RentalProduct extends \WC_Product_Simple {
 	}
 
 	/**
+	 * Price with the rental unit, such as "£10.00 / day".
+	 *
+	 * @param string $deprecated Unused, kept for the parent signature.
+	 * @return string
+	 */
+	public function get_price_html( $deprecated = '' ) {
+		$html = parent::get_price_html( $deprecated );
+		if ( '' === $html ) {
+			return $html;
+		}
+
+		$settings = RentalSettings::get( $this );
+		$html    .= ' <span class="rentpilot-price-unit">' . esc_html( UnitLabels::per( (string) $settings['pricing']['base_unit'] ) ) . '</span>';
+
+		/**
+		 * Filters the price HTML of a rental product.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string        $html    Price HTML, with the rental unit.
+		 * @param RentalProduct $product Product.
+		 */
+		return (string) apply_filters( 'rentpilot_price_html', $html, $this );
+	}
+
+	/**
 	 * Product lists link to the product page, where the customer picks the rental period.
 	 *
 	 * @return string

@@ -57,6 +57,8 @@ final class Plugin {
 		$quotes       = new Rental\QuoteService( $availability, Rental\PriceCalculator::for_store(), Rental\PeriodFactory::for_store() );
 
 		( new Rest\BookingController( $availability, $quotes ) )->register();
+		( new Frontend\Assets() )->register();
+		( new Frontend\BookingForm() )->register();
 
 		/**
 		 * Fires after RentPilot has loaded. Modules (product type, pricing, availability…) hook in here.

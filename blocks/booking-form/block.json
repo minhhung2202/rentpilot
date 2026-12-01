@@ -1,0 +1,28 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "rentpilot/booking-form",
+	"version": "0.1.0",
+	"title": "Rental booking form",
+	"category": "woocommerce",
+	"icon": "calendar-alt",
+	"description": "Lets customers choose rental dates and see the price of a rental product.",
+	"keywords": [ "rental", "booking", "calendar" ],
+	"textdomain": "rentpilot",
+	"usesContext": [ "postId", "postType" ],
+	"attributes": {
+		"productId": {
+			"type": "number",
+			"default": 0
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"spacing": {
+			"margin": true,
+			"padding": true
+		}
+	},
+	"editorScript": "rentpilot-booking-form-editor"
+}
