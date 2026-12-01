@@ -194,35 +194,71 @@ export default function BookingForm( { config, form } ) {
 		);
 	};
 
-	const isSelectable = ( date ) =>
-		! start || end
-			? canPickup( date )
-			: isValidReturn( date ) || canPickup( date );
+	const isSelectable = ( date ) => {
+		// Hourly rentals keep a return day after the first click, so later days stay clickable as return days.
+		const choosingReturn = start && ( hourly || ! end );
+		return choosingReturn
+			? isValidReturn( date ) || canPickup( date )
+			: canPickup( date );
+	};
 
 	const clearTimes = () => {
 		setStartTime( '' );
 		setEndTime( '' );
 	};
 
+	const rangeText = ( from, to ) =>
+		sprintf(
+			/* translators: 1: pickup date, 2: return date. */
+			__( 'Rental from %1$s to %2$s.', 'rentpilot' ),
+			dateText.format( parse( from ) ),
+			dateText.format( parse( to ) )
+		);
+
+	// Hourly rentals: one click picks the day and shows the time fields at once; clicking a
+	// later day makes it the return day, keeping the pickup time.
+	const onSelectHourly = ( date ) => {
+		if ( start && date !== end && date >= start && isValidReturn( date ) ) {
+			setEnd( date );
+			setEndTime( '' );
+			setMessage(
+				date === start
+					? __( 'Choose the pickup and return times.', 'rentpilot' )
+					: rangeText( start, date ) +
+							' ' +
+							__(
+								'Choose the pickup and return times.',
+								'rentpilot'
+							)
+			);
+			return;
+		}
+		setStart( date );
+		setEnd( date );
+		clearTimes();
+		// Only mention a later return day when the maximum length allows one.
+		setMessage(
+			config.maxMinutes >= 1440
+				? __(
+						'Choose the pickup and return times. To return on a later day, click that day.',
+						'rentpilot'
+					)
+				: __( 'Choose the pickup and return times.', 'rentpilot' )
+		);
+	};
+
 	const onSelect = ( date ) => {
-		if ( ! start || end ) {
+		if ( hourly ) {
+			onSelectHourly( date );
+		} else if ( ! start || end ) {
 			setStart( date );
 			setEnd( null );
-			clearTimes();
 			setMessage( __( 'Now choose the return date.', 'rentpilot' ) );
 		} else if ( isValidReturn( date ) ) {
 			setEnd( date );
-			setMessage(
-				sprintf(
-					/* translators: 1: pickup date, 2: return date. */
-					__( 'Rental from %1$s to %2$s.', 'rentpilot' ),
-					dateText.format( parse( start ) ),
-					dateText.format( parse( date ) )
-				)
-			);
+			setMessage( rangeText( start, date ) );
 		} else {
 			setStart( date );
-			clearTimes();
 			setMessage(
 				__(
 					'That return date is not possible, so it is your new pickup date. Now choose the return date.',
@@ -335,10 +371,7 @@ export default function BookingForm( { config, form } ) {
 	}, [ form, config.canSubmit, quote, loadingQuote ] );
 
 	const hint = hourly
-		? __(
-				'Choose the pickup date, then the return date. For a few hours, choose the same day twice.',
-				'rentpilot'
-			)
+		? __( 'Choose the pickup date.', 'rentpilot' )
 		: __( 'Choose the pickup date, then the return date.', 'rentpilot' );
 
 	return (
