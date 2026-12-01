@@ -1,0 +1,229 @@
+// Rental booking form. Colours follow the theme (currentColor) where possible;
+// states never rely on colour alone (strike-through, outline, legend).
+
+.rentpilot-booking-form {
+	margin-bottom: 2em;
+
+	.rentpilot-booking-form__deposit {
+		font-size: 0.9em;
+	}
+}
+
+.rentpilot-booking {
+	max-width: 26rem;
+
+	&__hint {
+		margin-bottom: 0.75em;
+	}
+
+	&__error,
+	.rentpilot-summary__error,
+	.rentpilot-summary__errors {
+		color: #b32d2e;
+	}
+
+	&__selection {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25em 1em;
+		align-items: center;
+	}
+
+	&__clear {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	&__qty input {
+		width: 5em;
+		margin-left: 0.5em;
+	}
+}
+
+.rentpilot-calendar {
+	margin-bottom: 1em;
+
+	&__header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5em;
+	}
+
+	&__title {
+		margin: 0;
+		font-size: 1.1em;
+	}
+
+	&__nav {
+		min-width: 2.5em;
+		min-height: 2.5em;
+		padding: 0.25em 0.5em;
+		line-height: 1;
+
+		&:disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+	}
+
+	&__grid {
+		width: 100%;
+		margin: 0.5em 0;
+		border-collapse: collapse;
+		table-layout: fixed;
+
+		th,
+		td {
+			padding: 2px;
+			border: 0;
+			text-align: center;
+		}
+
+		th {
+			font-size: 0.8em;
+			font-weight: 600;
+		}
+
+		&[aria-busy="true"] {
+			opacity: 0.6;
+		}
+	}
+
+	&__day {
+		width: 100%;
+		min-height: 2.5em;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: 4px;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+
+		&:hover:not(.is-disabled),
+		&:focus-visible {
+			border-color: currentcolor;
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 1px;
+		}
+
+		&.is-available {
+			background: rgba(0, 128, 0, 0.08);
+		}
+
+		&.is-partial {
+			background: rgba(219, 166, 23, 0.15);
+		}
+
+		&.is-booked,
+		&.is-closed,
+		&.is-past {
+			opacity: 0.45;
+			text-decoration: line-through;
+		}
+
+		&.is-disabled {
+			cursor: not-allowed;
+		}
+
+		&.is-in-range,
+		&.is-preview-end {
+			background: rgba(0, 0, 0, 0.12);
+		}
+
+		&.is-start,
+		&.is-end {
+			background: #1e1e1e;
+			color: #fff;
+			opacity: 1;
+			text-decoration: none;
+			font-weight: 600;
+		}
+	}
+
+	&__legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25em 1em;
+		margin: 0;
+		padding: 0;
+		font-size: 0.8em;
+		list-style: none;
+
+		li::before {
+			content: "";
+			display: inline-block;
+			width: 0.9em;
+			height: 0.9em;
+			margin-right: 0.35em;
+			border: 1px solid rgba(0, 0, 0, 0.3);
+			border-radius: 2px;
+			vertical-align: -0.1em;
+		}
+
+		.is-available::before {
+			background: rgba(0, 128, 0, 0.15);
+		}
+
+		.is-partial::before {
+			background: rgba(219, 166, 23, 0.3);
+		}
+
+		.is-booked,
+		.is-closed {
+			text-decoration: line-through;
+		}
+	}
+}
+
+.rentpilot-times {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1em;
+
+	&__field {
+		display: flex;
+		flex-direction: column;
+	}
+}
+
+.rentpilot-summary {
+	margin: 1em 0;
+
+	&.is-loading {
+		opacity: 0.6;
+	}
+
+	&__lines {
+		margin: 0;
+
+		> div {
+			display: flex;
+			justify-content: space-between;
+			gap: 1em;
+			padding: 0.25em 0;
+		}
+
+		dt,
+		dd {
+			margin: 0;
+		}
+	}
+
+	&__total {
+		border-top: 1px solid rgba(0, 0, 0, 0.15);
+		font-weight: 600;
+	}
+
+	&__note {
+		font-size: 0.85em;
+	}
+}
