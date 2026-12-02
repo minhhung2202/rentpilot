@@ -152,6 +152,7 @@ final class RentalSettingsValidator {
 			'max_duration' => $this->duration( (array) ( $input['max_duration'] ?? array() ), 'rules.max_duration', $units, 0, $defaults['max_duration']['unit'] ),
 			'buffer'       => $this->duration( (array) ( $input['buffer'] ?? array() ), 'rules.buffer', RentalSettings::SHORT_UNITS, 0, $defaults['buffer']['unit'] ),
 			'lead_time'    => $this->duration( (array) ( $input['lead_time'] ?? array() ), 'rules.lead_time', RentalSettings::SHORT_UNITS, 0, $defaults['lead_time']['unit'] ),
+			'pickup_step'  => (int) $this->choice( $input['pickup_step'] ?? '', array_map( 'strval', RentalSettings::PICKUP_STEPS ), 'rules.pickup_step', (string) $defaults['pickup_step'] ),
 		);
 
 		$max_minutes = RentalSettings::to_minutes( $rules['max_duration'] );

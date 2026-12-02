@@ -82,6 +82,9 @@ final class RentalPanelView {
 		// Every field is printed; the script shows only the base unit and longer units (see RentalSettings::priced_units()).
 		foreach ( $rates as $unit => $field ) {
 			$this->price( "pricing.rates.{$unit}", $field[0] . $currency, $pricing['rates'][ $unit ], $field[1], "rentpilot-rate rentpilot-rate-{$unit}" );
+			if ( 'hour' !== $unit ) {
+				$this->rate_note( $unit );
+			}
 		}
 
 		$this->number( 'pricing.first_hours.hours', __( 'Starting package (hours)', 'rentpilot' ), $pricing['first_hours']['hours'], __( 'A fixed price covers the first hours; each extra hour is charged at the hourly price. 0 turns this off.', 'rentpilot' ), 0, 'rentpilot-first-hours' );
@@ -98,6 +101,22 @@ final class RentalPanelView {
 		);
 
 		$this->close_group();
+	}
+
+	/**
+	 * Hint under a longer-unit price that the maximum rental makes unusable. Hidden here; the script
+	 * shows one of its two texts when the unit is longer than the "Maximum rental" field.
+	 *
+	 * @param string $unit Unit (day, week, month).
+	 */
+	private function rate_note( string $unit ): void {
+		printf(
+			'<p class="rentpilot-help rentpilot-help--field rentpilot-rate-note" data-unit="%1$s" data-minutes="%2$d" hidden><span class="rentpilot-rate-note__cap">%3$s</span><span class="rentpilot-rate-note__unused">%4$s</span></p>',
+			esc_attr( $unit ),
+			(int) RentalSettings::UNIT_MINUTES[ $unit ],
+			esc_html__( 'Longer than the maximum rental: this price only works as a cap, so no rental costs more than it.', 'rentpilot' ),
+			esc_html__( 'Not used: longer than the maximum rental.', 'rentpilot' )
+		);
 	}
 
 	/**
@@ -189,6 +208,20 @@ final class RentalPanelView {
 		$this->duration( 'rules.max_duration', __( 'Maximum rental', 'rentpilot' ), $rules['max_duration'], $this->unit_labels(), 0, __( '0 means no maximum.', 'rentpilot' ) );
 		$this->duration( 'rules.buffer', __( 'Time between rentals', 'rentpilot' ), $rules['buffer'], $this->short_unit_labels(), 0, __( 'The item stays unavailable this long after each return, for cleaning or checks.', 'rentpilot' ) );
 		$this->duration( 'rules.lead_time', __( 'Minimum notice', 'rentpilot' ), $rules['lead_time'], $this->short_unit_labels(), 0, __( 'How far ahead a rental must be booked.', 'rentpilot' ) );
+		$this->select(
+			'rules.pickup_step',
+			__( 'Pickup times every', 'rentpilot' ),
+			(string) $rules['pickup_step'],
+			array(
+				'15' => __( '15 minutes', 'rentpilot' ),
+				'30' => __( '30 minutes', 'rentpilot' ),
+				'60' => __( '1 hour', 'rentpilot' ),
+			),
+			__( 'Pickup and return times customers can choose, such as 9:00, 9:30, 10:00. Shorter steps let customers start sooner.', 'rentpilot' ),
+			'',
+			array(),
+			'rentpilot-hourly-only'
+		);
 
 		$this->close_group();
 	}
@@ -319,15 +352,16 @@ final class RentalPanelView {
 	/**
 	 * A select field.
 	 *
-	 * @param string                $path          Dotted field path.
-	 * @param string                $label         Label.
-	 * @param string                $value         Selected value.
-	 * @param array<string, string> $options       Options.
-	 * @param string                $description   Help text.
-	 * @param string                $toggles       Class of the fields shown only when this select is not "none".
-	 * @param array<string, string> $attributes    Extra HTML attributes.
+	 * @param string                    $path          Dotted field path.
+	 * @param string                    $label         Label.
+	 * @param string                    $value         Selected value.
+	 * @param array<int|string, string> $options    Options (numeric keys become integers).
+	 * @param string                    $description   Help text.
+	 * @param string                    $toggles       Class of the fields shown only when this select is not "none".
+	 * @param array<string, string>     $attributes    Extra HTML attributes.
+	 * @param string                    $wrapper_class Class of the field wrapper.
 	 */
-	private function select( string $path, string $label, string $value, array $options, string $description = '', string $toggles = '', array $attributes = array() ): void {
+	private function select( string $path, string $label, string $value, array $options, string $description = '', string $toggles = '', array $attributes = array(), string $wrapper_class = '' ): void {
 		$attributes = $this->error_attributes( $path ) + $attributes;
 		if ( '' !== $toggles ) {
 			$attributes['data-rentpilot-toggle'] = $toggles;
@@ -342,6 +376,7 @@ final class RentalPanelView {
 				'options'           => $options,
 				'description'       => $description,
 				'desc_tip'          => '' !== $description,
+				'wrapper_class'     => $wrapper_class,
 				'custom_attributes' => $attributes,
 			)
 		);

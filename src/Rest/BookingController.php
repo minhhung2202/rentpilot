@@ -1,0 +1,420 @@
+<?php
+/**
+ * REST routes of the booking form.
+ *
+ * @package RentPilot
+ */
+
+namespace RentPilot\Rest;
+
+use RentPilot\Frontend\QuoteSummary;
+use RentPilot\Product\RentalProduct;
+use RentPilot\Product\RentalSettings;
+use RentPilot\Product\UnitLabels;
+use RentPilot\Rental\AvailabilityService;
+use RentPilot\Rental\BookingRules;
+use RentPilot\Rental\Calendar;
+use RentPilot\Rental\PeriodFactory;
+use RentPilot\Rental\QuoteService;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Read-only routes the booking form calls: free days, free times and the price of a period.
+ *
+ * They are public like the product page itself, but only for rental products the visitor
+ * may see, and they expose counts of free items, never booking details.
+ */
+final class BookingController {
+
+	/**
+	 * Route namespace.
+	 */
+	const NAMESPACE = 'rentpilot/v1';
+
+	/**
+	 * Days shown when no range is asked for.
+	 */
+	const DEFAULT_DAYS = 42;
+
+	/**
+	 * Availability.
+	 *
+	 * @var AvailabilityService
+	 */
+	private $availability;
+
+	/**
+	 * Quotes.
+	 *
+	 * @var QuoteService
+	 */
+	private $quotes;
+
+	/**
+	 * Create the controller.
+	 *
+	 * @param AvailabilityService $availability Availability.
+	 * @param QuoteService        $quotes       Quotes.
+	 */
+	public function __construct( AvailabilityService $availability, QuoteService $quotes ) {
+		$this->availability = $availability;
+		$this->quotes       = $quotes;
+	}
+
+	/**
+	 * Hook into WordPress.
+	 */
+	public function register(): void {
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+	}
+
+	/**
+	 * Register the routes.
+	 */
+	public function register_routes(): void {
+		$date = array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'validate_callback' => array( Args::class, 'is_date' ),
+		);
+		$time = array(
+			'type'              => 'string',
+			'required'          => true,
+			'sanitize_callback' => 'sanitize_text_field',
+			'validate_callback' => array( Args::class, 'is_date_or_datetime' ),
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/products/(?P<id>\d+)/availability',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_availability' ),
+				'permission_callback' => array( $this, 'can_read_product' ),
+				'args'                => array(
+					'from' => $date,
+					'to'   => $date,
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/products/(?P<id>\d+)/slots',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_slots' ),
+				'permission_callback' => array( $this, 'can_read_product' ),
+				'args'                => array(
+					'date' => array_merge( $date, array( 'required' => true ) ),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/products/(?P<id>\d+)/quote',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_quote' ),
+				'permission_callback' => array( $this, 'can_read_product' ),
+				'args'                => array(
+					'start' => $time,
+					'end'   => $time,
+					'qty'   => array(
+						'type'              => 'integer',
+						'default'           => 1,
+						'minimum'           => 1,
+						'maximum'           => 9999,
+						'sanitize_callback' => 'absint',
+						'validate_callback' => 'rest_validate_request_arg',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Only rental products the visitor may see.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return true|\WP_Error
+	 */
+	public function can_read_product( \WP_REST_Request $request ) {
+		if ( null === RentalProduct::find_public( (int) $request['id'] ) ) {
+			return new \WP_Error( 'rentpilot_invalid_product', __( 'Rental product not found.', 'rentpilot' ), array( 'status' => 404 ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Status and free items of each day in a range.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_availability( \WP_REST_Request $request ) {
+		$product  = $this->product( $request );
+		$settings = RentalSettings::get( $product );
+		$rules    = BookingRules::for_product( $product );
+		$now      = $this->now();
+		$today    = $now->setTimezone( $rules->timezone() )->format( 'Y-m-d' );
+
+		$from = (string) ( $request['from'] ?? $today );
+		$to   = (string) ( $request['to'] ?? gmdate( 'Y-m-d', (int) strtotime( $from . ' +' . ( self::DEFAULT_DAYS - 1 ) . ' days' ) ) );
+
+		/**
+		 * Filters the longest range of days one availability request may ask for.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param int $days Days. Default 93.
+		 */
+		$max_span = max( 1, (int) apply_filters( 'rentpilot_availability_max_span', 93 ) );
+		$span     = Args::days_in_range( $from, $to );
+		if ( 0 === $span || $span > $max_span ) {
+			/* translators: %d: maximum number of days. */
+			return new \WP_Error( 'rentpilot_invalid_range', sprintf( __( 'Please ask for a range of 1 to %d days.', 'rentpilot' ), $max_span ), array( 'status' => 400 ) );
+		}
+
+		$step      = $this->slot_step( $product, $settings );
+		$calendar  = new Calendar( $rules );
+		$window    = $calendar->window( $settings, $from, $to, $step );
+		$intervals = $this->availability->intervals( $product->get_id(), $window[0], $window[1], $now );
+		$days      = $calendar->days( $settings, $from, $to, $intervals, $now, $step );
+
+		/**
+		 * Filters the availability of a rental product by day, as sent to the booking form.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param array<string, array{status: string, free: int}> $days    Days keyed by `Y-m-d`.
+		 * @param RentalProduct                                   $product Product.
+		 */
+		$days = (array) apply_filters( 'rentpilot_availability_days', $days, $product );
+
+		return $this->response(
+			array(
+				'product_id' => $product->get_id(),
+				'mode'       => PeriodFactory::uses_time( $settings ) ? 'time' : 'day',
+				'units'      => AvailabilityService::units( $settings ),
+				'today'      => $today,
+				'days'       => $days,
+			)
+		);
+	}
+
+	/**
+	 * Free start times on a day (hourly rentals).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_slots( \WP_REST_Request $request ) {
+		$product  = $this->product( $request );
+		$settings = RentalSettings::get( $product );
+		if ( ! PeriodFactory::uses_time( $settings ) ) {
+			return new \WP_Error( 'rentpilot_not_hourly', __( 'This product is not rented by the hour.', 'rentpilot' ), array( 'status' => 400 ) );
+		}
+
+		$date      = (string) $request['date'];
+		$rules     = BookingRules::for_product( $product );
+		$now       = $this->now();
+		$step      = $this->slot_step( $product, $settings );
+		$calendar  = new Calendar( $rules );
+		$window    = $calendar->window( $settings, $date, $date, $step );
+		$intervals = $this->availability->intervals( $product->get_id(), $window[0], $window[1], $now );
+
+		/**
+		 * Filters the time slots of an hourly rental product on a day.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param list<array{time: string, free: int, can_start: bool}> $slots   Slots.
+		 * @param RentalProduct                                         $product Product.
+		 * @param string                                                $date    Day, `Y-m-d`.
+		 */
+		$slots = (array) apply_filters( 'rentpilot_time_slots', $calendar->slots( $settings, $date, $intervals, $now, $step ), $product, $date );
+
+		$schedule = $rules->schedule();
+		return $this->response(
+			array(
+				'date'     => $date,
+				'closed'   => $schedule->is_closed( new \DateTimeImmutable( $date, $rules->timezone() ) ),
+				'opens'    => $this->clock( $schedule->opens() ),
+				'closes'   => $this->clock( $schedule->closes() ),
+				'step'     => $step,
+				'earliest' => $rules->earliest_start( $settings, $now )->format( 'Y-m-d H:i' ),
+				'slots'    => $slots,
+			)
+		);
+	}
+
+	/**
+	 * Check and price a rental period.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function get_quote( \WP_REST_Request $request ): \WP_REST_Response {
+		$product  = $this->product( $request );
+		$settings = RentalSettings::get( $product );
+		$result   = $this->quotes->quote(
+			$product->get_id(),
+			$settings,
+			BookingRules::for_product( $product ),
+			(string) $request['start'],
+			(string) $request['end'],
+			(int) $request['qty'],
+			$this->now()
+		);
+
+		$errors = array();
+		foreach ( $result->errors() as $code => $message ) {
+			$errors[] = array(
+				'code'    => $code,
+				'message' => $message,
+			);
+		}
+
+		$data   = array(
+			'bookable' => $result->is_bookable(),
+			'errors'   => $errors,
+		);
+		$quote  = $result->quote();
+		$period = $result->period();
+		if ( null !== $quote && null !== $period ) {
+			$base_unit = (string) $settings['pricing']['base_unit'];
+			$qty       = max( 1, (int) $request['qty'] );
+			$summary   = new QuoteSummary(
+				function ( float $price ) use ( $product ): float {
+					return $this->display_price( $product, $price );
+				},
+				array( $this, 'format_amount' )
+			);
+			$data     += array(
+				'rental_time' => $summary->rental_time( $base_unit, $period->minutes(), $quote->base_units(), $qty ),
+				'lines'       => $summary->lines( $quote, $base_unit, $qty ),
+				'duration'    => UnitLabels::count( $base_unit, $quote->base_units() ),
+				'discount'    => $quote->discount(),
+				'rental'      => $this->money( $product, $quote->rental(), true ),
+				'deposit'     => $this->money( $product, $quote->deposit(), false ),
+				'total'       => $this->money( $product, $this->display_price( $product, $quote->rental() ) + $quote->deposit(), false ),
+			);
+		}
+
+		/**
+		 * Filters the price quote sent to the booking form.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param array<string, mixed>            $data    Response data.
+		 * @param RentalProduct                   $product Product.
+		 * @param \RentPilot\Rental\QuoteResult   $result  Checked and priced request.
+		 */
+		return $this->response( (array) apply_filters( 'rentpilot_quote_response', $data, $product, $result ) );
+	}
+
+	/**
+	 * The product of a request; the permission callback already checked it.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return RentalProduct
+	 * @throws \LogicException When called for a request the permission callback should have refused.
+	 */
+	private function product( \WP_REST_Request $request ): RentalProduct {
+		$product = RentalProduct::find_public( (int) $request['id'] );
+		if ( null === $product ) {
+			throw new \LogicException( 'The permission callback lets only rental products through.' );
+		}
+		return $product;
+	}
+
+	/**
+	 * Length of a time slot in minutes.
+	 *
+	 * @param RentalProduct        $product  Product.
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	private function slot_step( RentalProduct $product, array $settings ): int {
+		/**
+		 * Filters the length, in minutes, of the start-time steps of an hourly rental.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param int           $minutes Minutes. Default: the product's "Pickup times every" setting.
+		 * @param RentalProduct $product Product.
+		 */
+		return min( 1440, max( 5, (int) apply_filters( 'rentpilot_time_slot_step', (int) ( $settings['rules']['pickup_step'] ?? 30 ), $product ) ) );
+	}
+
+	/**
+	 * Price as shown in the shop (with or without tax, as set in WooCommerce).
+	 *
+	 * @param RentalProduct $product Product.
+	 * @param float         $amount  Price.
+	 * @return float
+	 */
+	private function display_price( RentalProduct $product, float $amount ): float {
+		return (float) wc_get_price_to_display( $product, array( 'price' => $amount ) );
+	}
+
+	/**
+	 * An amount and its formatted text.
+	 *
+	 * @param RentalProduct $product Product.
+	 * @param float         $amount  Amount.
+	 * @param bool          $taxable Whether shop tax display applies.
+	 * @return array{amount: float, formatted: string}
+	 */
+	private function money( RentalProduct $product, float $amount, bool $taxable ): array {
+		$amount = $taxable ? $this->display_price( $product, $amount ) : $amount;
+		return array(
+			'amount'    => $amount,
+			'formatted' => $this->format_amount( $amount ),
+		);
+	}
+
+	/**
+	 * An amount as plain text in the store currency, such as "£12" or "-£1".
+	 *
+	 * @param float $amount Amount.
+	 * @return string
+	 */
+	public function format_amount( float $amount ): string {
+		return html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
+	}
+
+	/**
+	 * `H:i` of minutes after midnight; 1440 is `24:00`.
+	 *
+	 * @param int $minutes Minutes.
+	 * @return string
+	 */
+	private function clock( int $minutes ): string {
+		return sprintf( '%02d:%02d', intdiv( $minutes, 60 ), $minutes % 60 );
+	}
+
+	/**
+	 * A response that browsers and proxies must not cache: availability changes all the time.
+	 *
+	 * @param array<string, mixed> $data Data.
+	 * @return \WP_REST_Response
+	 */
+	private function response( array $data ): \WP_REST_Response {
+		$response = new \WP_REST_Response( $data );
+		$response->header( 'Cache-Control', 'no-cache, must-revalidate, max-age=0' );
+		return $response;
+	}
+
+	/**
+	 * Current time, UTC.
+	 *
+	 * @return \DateTimeImmutable
+	 */
+	private function now(): \DateTimeImmutable {
+		return new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+	}
+}

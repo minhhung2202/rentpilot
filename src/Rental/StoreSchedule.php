@@ -122,12 +122,44 @@ final class StoreSchedule {
 	/**
 	 * Whether a time falls within opening hours (opening and closing time included).
 	 *
-	 * @param \DateTimeImmutable $local Time in the store timezone.
+	 * @param \DateTimeImmutable $local  Time in the store timezone.
+	 * @param bool               $as_end Whether the time ends a rental: midnight then counts as 24:00 of the day before.
 	 * @return bool
 	 */
-	public function is_within_hours( \DateTimeImmutable $local ): bool {
-		$minute = (int) $local->format( 'G' ) * 60 + (int) $local->format( 'i' );
+	public function is_within_hours( \DateTimeImmutable $local, bool $as_end = false ): bool {
+		$minute = self::minute_of_day( $local );
+		if ( $as_end && 0 === $minute ) {
+			$minute = 1440;
+		}
 		return $minute >= $this->opens && $minute <= $this->closes;
+	}
+
+	/**
+	 * Opening time in minutes after midnight.
+	 *
+	 * @return int
+	 */
+	public function opens(): int {
+		return $this->opens;
+	}
+
+	/**
+	 * Closing time in minutes after midnight (1440 = midnight at the end of the day).
+	 *
+	 * @return int
+	 */
+	public function closes(): int {
+		return $this->closes;
+	}
+
+	/**
+	 * Minutes after midnight of a local time.
+	 *
+	 * @param \DateTimeImmutable $local Time.
+	 * @return int
+	 */
+	public static function minute_of_day( \DateTimeImmutable $local ): int {
+		return (int) $local->format( 'G' ) * 60 + (int) $local->format( 'i' );
 	}
 
 	/**
