@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 
 	/**
-	 * Hourly WP-Cron hook: deletes expired cart holds.
+	 * Hourly WP-Cron hook: deletes expired cart holds and releases the items of abandoned unpaid orders.
 	 */
 	const CLEANUP_HOOK = 'rentpilot_cleanup_holds';
 
@@ -70,11 +70,14 @@ final class Plugin {
 		( new Frontend\PriceDetails( $calculator ) )->register();
 		( new Cart\CartItems( $holds, $calculator ) )->register();
 		( new Cart\DepositFees( $calculator ) )->register();
+		$orders = new Order\OrderBookings( $holds, $bookings, $calculator );
+		$orders->register();
 
 		add_action(
 			self::CLEANUP_HOOK,
-			static function () use ( $holds ): void {
+			static function () use ( $holds, $orders ): void {
 				$holds->delete_expired();
+				$orders->release_unpaid_orders();
 			},
 			10,
 			0

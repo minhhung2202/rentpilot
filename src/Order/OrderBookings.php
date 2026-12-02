@@ -1,0 +1,529 @@
+<?php
+/**
+ * Bookings of orders.
+ *
+ * @package RentPilot
+ */
+
+namespace RentPilot\Order;
+
+use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
+use RentPilot\Cart\DepositFees;
+use RentPilot\Cart\RentalLine;
+use RentPilot\Frontend\PeriodText;
+use RentPilot\Product\RentalProduct;
+use RentPilot\Product\RentalSettings;
+use RentPilot\Rental\Booking;
+use RentPilot\Rental\BookingRepository;
+use RentPilot\Rental\BookingRules;
+use RentPilot\Rental\HoldService;
+use RentPilot\Rental\PeriodFactory;
+use RentPilot\Rental\PriceCalculator;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Writes the rental period onto order items, reserves the items when the order is placed
+ * (classic checkout and Checkout block) and frees them when the order fails, is cancelled,
+ * refunded, trashed or deleted.
+ *
+ * Orders are only read and written through the WooCommerce CRUD API, so this works with
+ * High-Performance Order Storage.
+ */
+final class OrderBookings {
+
+	/**
+	 * Order item meta: start input.
+	 */
+	const META_START = '_rentpilot_start';
+
+	/**
+	 * Order item meta: end input.
+	 */
+	const META_END = '_rentpilot_end';
+
+	/**
+	 * Order item meta: start, UTC (`Y-m-d H:i:s`).
+	 */
+	const META_START_GMT = '_rentpilot_start_gmt';
+
+	/**
+	 * Order item meta: end (exclusive), UTC (`Y-m-d H:i:s`).
+	 */
+	const META_END_GMT = '_rentpilot_end_gmt';
+
+	/**
+	 * Order item meta: whether the rental is picked by time ("yes"/"no").
+	 */
+	const META_USES_TIME = '_rentpilot_uses_time';
+
+	/**
+	 * Order item meta: the cart hold the item came from.
+	 */
+	const META_HOLD_ID = '_rentpilot_hold_id';
+
+	/**
+	 * Order item meta: the booking reserved for the item.
+	 */
+	const META_BOOKING_ID = '_rentpilot_booking_id';
+
+	/**
+	 * Order item meta: security deposit of the item.
+	 */
+	const META_DEPOSIT = '_rentpilot_deposit';
+
+	/**
+	 * Line and fee item meta: cart item key, linking a deposit fee to its rental line.
+	 */
+	const META_LINE = '_rentpilot_line';
+
+	/**
+	 * Key prefix of the pickup and return rows added to an item's formatted meta.
+	 */
+	const DISPLAY_KEY = 'rentpilot_period_';
+
+	/**
+	 * Order statuses in which an order keeps its rental items.
+	 */
+	const ACTIVE_STATUSES = array( 'pending', 'on-hold', 'processing', 'completed' );
+
+	/**
+	 * Holds and reservations.
+	 *
+	 * @var HoldService
+	 */
+	private $holds;
+
+	/**
+	 * Bookings storage.
+	 *
+	 * @var BookingRepository
+	 */
+	private $bookings;
+
+	/**
+	 * Prices.
+	 *
+	 * @var PriceCalculator
+	 */
+	private $prices;
+
+	/**
+	 * Create the order integration.
+	 *
+	 * @param HoldService       $holds    Holds and reservations.
+	 * @param BookingRepository $bookings Bookings storage.
+	 * @param PriceCalculator   $prices   Prices.
+	 */
+	public function __construct( HoldService $holds, BookingRepository $bookings, PriceCalculator $prices ) {
+		$this->holds    = $holds;
+		$this->bookings = $bookings;
+		$this->prices   = $prices;
+	}
+
+	/**
+	 * Hook into WooCommerce.
+	 */
+	public function register(): void {
+		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'add_line_item_meta' ), 10, 3 );
+		add_action( 'woocommerce_checkout_create_order_fee_item', array( $this, 'add_fee_item_meta' ), 10, 3 );
+
+		add_action( 'woocommerce_checkout_order_processed', array( $this, 'reserve_classic' ), 10, 3 );
+		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'reserve_store_api' ) );
+
+		add_action( 'woocommerce_order_status_cancelled', array( $this, 'release' ), 10, 2 );
+		add_action( 'woocommerce_order_status_failed', array( $this, 'release' ), 10, 2 );
+		add_action( 'woocommerce_order_status_refunded', array( $this, 'release' ), 10, 2 );
+		add_action( 'woocommerce_trash_order', array( $this, 'release' ) );
+		add_action( 'woocommerce_before_delete_order', array( $this, 'release' ), 10, 2 );
+		add_action( 'woocommerce_order_status_changed', array( $this, 'maybe_restore' ), 10, 4 );
+		add_action( 'woocommerce_untrash_order', array( $this, 'restore_untrashed' ) );
+
+		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'formatted_meta' ), 10, 2 );
+		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_meta' ) );
+		add_action( 'woocommerce_after_order_itemmeta', array( $this, 'admin_period' ), 10, 2 );
+	}
+
+	/**
+	 * Copy the rental period of a cart line onto its order item.
+	 *
+	 * @param \WC_Order_Item_Product $item   Order item.
+	 * @param string                 $key    Cart item key.
+	 * @param mixed                  $values Cart item.
+	 */
+	public function add_line_item_meta( $item, $key, $values ): void {
+		$line   = is_array( $values ) ? RentalLine::from_cart_item( $values ) : null;
+		$period = null === $line ? null : $line->period();
+		if ( null === $line || null === $period ) {
+			return;
+		}
+
+		$quote = $this->prices->quote( $line->settings(), $period->minutes(), $line->qty() );
+
+		$item->add_meta_data( self::META_START, $line->start(), true );
+		$item->add_meta_data( self::META_END, $line->end(), true );
+		$item->add_meta_data( self::META_START_GMT, $period->start()->format( BookingRepository::DATETIME ), true );
+		$item->add_meta_data( self::META_END_GMT, $period->end()->format( BookingRepository::DATETIME ), true );
+		$item->add_meta_data( self::META_USES_TIME, $line->uses_time() ? 'yes' : 'no', true );
+		$item->add_meta_data( self::META_HOLD_ID, (string) $line->hold_id(), true );
+		$item->add_meta_data( self::META_DEPOSIT, (string) ( null === $quote ? 0 : $quote->deposit() ), true );
+		$item->add_meta_data( self::META_LINE, (string) $key, true );
+	}
+
+	/**
+	 * Link a deposit fee to its rental line.
+	 *
+	 * @param \WC_Order_Item_Fee $item    Fee item.
+	 * @param string             $fee_key Fee key.
+	 * @param object             $fee     Fee from the cart.
+	 */
+	public function add_fee_item_meta( $item, $fee_key, $fee ): void {
+		$id = (string) ( $fee->id ?? $fee_key );
+		if ( 0 === strpos( $id, DepositFees::FEE_PREFIX ) ) {
+			$item->add_meta_data( self::META_LINE, substr( $id, strlen( DepositFees::FEE_PREFIX ) ), true );
+		}
+	}
+
+	/**
+	 * Classic checkout: reserve the rentals of the new order.
+	 *
+	 * @param int                  $order_id    Order ID.
+	 * @param array<string, mixed> $posted_data Posted data.
+	 * @param mixed                $order       Order.
+	 * @throws \Exception When an item is no longer free; checkout shows the message.
+	 */
+	public function reserve_classic( $order_id, $posted_data, $order ): void {
+		unset( $order_id, $posted_data );
+		$error = $order instanceof \WC_Order ? $this->reserve( $order ) : '';
+		if ( '' !== $error ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WooCommerce shows it with wc_add_notice(), which escapes notices on output.
+			throw new \Exception( $error );
+		}
+	}
+
+	/**
+	 * Checkout block: reserve the rentals of the new order.
+	 *
+	 * @param mixed $order Order.
+	 * @throws RouteException When an item is no longer free; the block shows the message.
+	 */
+	public function reserve_store_api( $order ): void {
+		$error = $order instanceof \WC_Order ? $this->reserve( $order ) : '';
+		if ( '' !== $error ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Sent as JSON; the Checkout block shows it as text.
+			throw new RouteException( 'rentpilot_rental_unavailable', $error, 409 );
+		}
+	}
+
+	/**
+	 * Free the items of an order that failed, was cancelled, refunded, trashed or deleted.
+	 *
+	 * @param int|string $order_id Order ID.
+	 * @param mixed      $order    Order, when the hook passes it.
+	 */
+	public function release( $order_id, $order = null ): void {
+		$order = $order instanceof \WC_Order ? $order : wc_get_order( absint( $order_id ) );
+		if ( ! $order instanceof \WC_Order ) {
+			return;
+		}
+
+		$cancelled = $this->holds->cancel_order( $order->get_id() );
+		foreach ( $cancelled as $booking ) {
+			/**
+			 * Fires when a reserved rental is cancelled because its order failed, was cancelled,
+			 * refunded, trashed or deleted. Its items are free again.
+			 *
+			 * @since 0.1.0
+			 *
+			 * @param Booking   $booking Cancelled booking.
+			 * @param \WC_Order $order   Order.
+			 */
+			do_action( 'rentpilot_booking_cancelled', $booking, $order );
+		}
+		if ( array() !== $cancelled ) {
+			$order->add_order_note( __( 'The rental items of this order were released and can be booked by others.', 'rentpilot' ) );
+		}
+	}
+
+	/**
+	 * An order whose items were released is back in an active status (paid after failing, or
+	 * reopened): reserve its items again when they are still free, otherwise leave a note.
+	 *
+	 * @param int    $order_id Order ID.
+	 * @param string $from     Old status.
+	 * @param string $to       New status.
+	 * @param mixed  $order    Order.
+	 */
+	public function maybe_restore( $order_id, $from, $to, $order ): void {
+		unset( $order_id, $from );
+		if ( $order instanceof \WC_Order && in_array( $to, self::ACTIVE_STATUSES, true ) ) {
+			$this->restore_order( $order );
+		}
+	}
+
+	/**
+	 * An order taken out of the trash: reserve its items again when its status keeps them.
+	 *
+	 * @param int|string $order_id Order ID.
+	 */
+	public function restore_untrashed( $order_id ): void {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( $order instanceof \WC_Order && $order->has_status( self::ACTIVE_STATUSES ) ) {
+			$this->restore_order( $order );
+		}
+	}
+
+	/**
+	 * Release the items of orders left unpaid for longer than the hold time, so an abandoned
+	 * checkout does not block them for good. WooCommerce cancels such orders itself only when
+	 * stock management is on. Runs from WP-Cron; the order itself is not changed.
+	 */
+	public function release_unpaid_orders(): void {
+		$orders = wc_get_orders(
+			array(
+				'status'       => array( 'pending' ),
+				'date_created' => '<' . ( time() - HoldService::hold_minutes() * MINUTE_IN_SECONDS ),
+				'limit'        => 100,
+				'orderby'      => 'date',
+				'order'        => 'ASC',
+			)
+		);
+		foreach ( (array) $orders as $order ) {
+			if ( $order instanceof \WC_Order ) {
+				$this->release( $order->get_id(), $order );
+			}
+		}
+	}
+
+	/**
+	 * Show the pickup and return with the item in orders, emails and My Account.
+	 *
+	 * @param array<int|string, object> $formatted_meta Formatted meta.
+	 * @param mixed                     $item           Order item.
+	 * @return array<int|string, object>
+	 */
+	public function formatted_meta( $formatted_meta, $item ) {
+		if ( ! $item instanceof \WC_Order_Item_Product ) {
+			return $formatted_meta;
+		}
+		$rows = $this->period_rows( $item );
+		if ( array() === $rows ) {
+			return $formatted_meta;
+		}
+
+		$formatted_meta = (array) $formatted_meta;
+		foreach ( $rows as $index => $row ) {
+			$formatted_meta[ self::DISPLAY_KEY . $index ] = (object) array(
+				'key'           => self::DISPLAY_KEY . $index,
+				'value'         => $row['value'],
+				'display_key'   => $row['label'],
+				'display_value' => wpautop( esc_html( $row['value'] ) ),
+			);
+		}
+		return $formatted_meta;
+	}
+
+	/**
+	 * Keep our item meta out of the admin's editable meta list. The pickup and return are shown
+	 * read-only by admin_period() instead, so saving an order never stores them as plain meta.
+	 *
+	 * @param string[] $keys Hidden meta keys.
+	 * @return string[]
+	 */
+	public function hidden_meta( $keys ) {
+		return array_merge(
+			(array) $keys,
+			array(
+				self::META_START,
+				self::META_END,
+				self::META_START_GMT,
+				self::META_END_GMT,
+				self::META_USES_TIME,
+				self::META_HOLD_ID,
+				self::META_BOOKING_ID,
+				self::META_DEPOSIT,
+				self::META_LINE,
+				self::DISPLAY_KEY . '0',
+				self::DISPLAY_KEY . '1',
+			)
+		);
+	}
+
+	/**
+	 * Admin order screen: the pickup and return under the item, read-only.
+	 *
+	 * @param int   $item_id Order item ID.
+	 * @param mixed $item    Order item.
+	 */
+	public function admin_period( $item_id, $item ): void {
+		unset( $item_id );
+		if ( ! $item instanceof \WC_Order_Item_Product ) {
+			return;
+		}
+		$rows = $this->period_rows( $item );
+		if ( array() === $rows ) {
+			return;
+		}
+
+		echo '<table cellspacing="0" class="display_meta rentpilot-order-period">';
+		foreach ( $rows as $row ) {
+			echo '<tr><th>' . esc_html( $row['label'] ) . ':</th><td>' . esc_html( $row['value'] ) . '</td></tr>';
+		}
+		echo '</table>';
+	}
+
+	/**
+	 * Pickup and return rows of an order item; empty for items that are not rentals.
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return list<array{label: string, value: string}>
+	 */
+	private function period_rows( \WC_Order_Item_Product $item ): array {
+		$start = (string) $item->get_meta( self::META_START );
+		$end   = (string) $item->get_meta( self::META_END );
+		if ( '' === $start || '' === $end ) {
+			return array();
+		}
+		return PeriodText::rows( $start, $end, 'yes' === $item->get_meta( self::META_USES_TIME ) );
+	}
+
+	/**
+	 * Reserve again the cancelled bookings of an order whose items still exist, if still free.
+	 *
+	 * @param \WC_Order $order Order.
+	 */
+	private function restore_order( \WC_Order $order ): void {
+		$now = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		foreach ( $this->bookings->find_by_order( $order->get_id() ) as $booking ) {
+			$item = $order->get_item( $booking->order_item_id );
+			if ( Booking::STATUS_CANCELLED !== $booking->status || ! $item instanceof \WC_Order_Item_Product ) {
+				continue;
+			}
+
+			$product  = wc_get_product( $booking->product_id );
+			$restored = false;
+			if ( $product instanceof RentalProduct ) {
+				try {
+					$restored = $this->holds->restore( $booking, RentalSettings::get( $product ), $now );
+				} catch ( \RuntimeException $e ) {
+					$restored = false;
+				}
+			}
+
+			if ( $restored ) {
+				/**
+				 * Fires when a cancelled rental is reserved again because its order became active.
+				 *
+				 * @since 0.1.0
+				 *
+				 * @param Booking   $booking Booking.
+				 * @param \WC_Order $order   Order.
+				 */
+				do_action( 'rentpilot_booking_restored', $booking, $order );
+				continue;
+			}
+
+			$order->add_order_note(
+				sprintf(
+					/* translators: %s: product name. */
+					__( '%s is no longer free for the rental period of this order. Please check the booking.', 'rentpilot' ),
+					$item->get_name()
+				)
+			);
+		}
+	}
+
+	/**
+	 * Reserve every rental item of an order. When one cannot be reserved, the reservations made
+	 * here are undone so the customer can change the cart and try again.
+	 *
+	 * @param \WC_Order $order Order.
+	 * @return string Error message, empty when every item is reserved.
+	 */
+	private function reserve( \WC_Order $order ): string {
+		$now  = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		$made = array();
+
+		foreach ( $order->get_items() as $item ) {
+			if ( ! $item instanceof \WC_Order_Item_Product || '' === (string) $item->get_meta( self::META_START ) ) {
+				continue;
+			}
+
+			$product = $item->get_product();
+			$origin  = null;
+			$booking = $product instanceof RentalProduct ? $this->reserve_item( $order, $item, $product, $now, $origin ) : null;
+
+			if ( null === $booking || null === $origin ) {
+				foreach ( $made as $done ) {
+					$this->holds->undo_reserve( $done['booking'], $done['origin'], $now );
+				}
+				return sprintf(
+					/* translators: %s: product name. */
+					__( 'Sorry, %s is no longer available for the chosen period. Please choose another period.', 'rentpilot' ),
+					$item->get_name()
+				);
+			}
+
+			$made[] = array(
+				'booking' => $booking,
+				'origin'  => $origin,
+			);
+			$item->update_meta_data( self::META_BOOKING_ID, (string) $booking->id );
+			$item->save();
+		}
+
+		foreach ( $made as $done ) {
+			/**
+			 * Fires when a rental is reserved for a placed order.
+			 *
+			 * @since 0.1.0
+			 *
+			 * @param Booking   $booking Reserved booking.
+			 * @param \WC_Order $order   Order.
+			 */
+			do_action( 'rentpilot_booking_reserved', $done['booking'], $order );
+		}
+		return '';
+	}
+
+	/**
+	 * Reserve one order item.
+	 *
+	 * @param \WC_Order              $order   Order.
+	 * @param \WC_Order_Item_Product $item    Order item.
+	 * @param RentalProduct          $product Product.
+	 * @param \DateTimeImmutable     $now     Current time.
+	 * @param string|null            $origin  Set to what the reservation was before (see HoldService::reserve()).
+	 * @return Booking|null
+	 */
+	private function reserve_item( \WC_Order $order, \WC_Order_Item_Product $item, RentalProduct $product, \DateTimeImmutable $now, ?string &$origin ): ?Booking {
+		$settings = RentalSettings::get( $product );
+		try {
+			$period = PeriodFactory::for_store()->from_input( $settings, (string) $item->get_meta( self::META_START ), (string) $item->get_meta( self::META_END ) );
+		} catch ( \InvalidArgumentException $e ) {
+			return null;
+		}
+
+		$booking_id = absint( $item->get_meta( self::META_BOOKING_ID ) );
+		if ( 0 === $booking_id ) {
+			$booking_id = absint( $item->get_meta( self::META_HOLD_ID ) );
+		}
+
+		try {
+			return $this->holds->reserve(
+				$product->get_id(),
+				$settings,
+				BookingRules::for_product( $product ),
+				$period,
+				max( 1, (int) $item->get_quantity() ),
+				$booking_id,
+				$order->get_id(),
+				$item->get_id(),
+				$now,
+				$origin
+			);
+		} catch ( \RuntimeException $e ) {
+			return null;
+		}
+	}
+}
