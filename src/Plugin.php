@@ -59,6 +59,7 @@ final class Plugin {
 		( new Rest\BookingController( $availability, $quotes ) )->register();
 		( new Frontend\Assets() )->register();
 		( new Frontend\BookingForm() )->register();
+		( new Frontend\PriceDetails() )->register();
 
 		/**
 		 * Fires after RentPilot has loaded. Modules (product type, pricing, availability…) hook in here.

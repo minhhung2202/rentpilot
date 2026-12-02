@@ -76,7 +76,23 @@ class RentalProduct extends \WC_Product_Simple {
 		}
 
 		$settings = RentalSettings::get( $this );
-		$html    .= ' <span class="rentpilot-price-unit">' . esc_html( UnitLabels::per( (string) $settings['pricing']['base_unit'] ) ) . '</span>';
+		$pricing  = (array) $settings['pricing'];
+		$unit     = (string) $pricing['base_unit'];
+		$per_unit = ' <span class="rentpilot-price-unit">' . esc_html( UnitLabels::per( $unit ) ) . '</span>';
+		$package  = (array) ( $pricing['first_hours'] ?? array() );
+
+		if ( 'hour' === $unit && (int) ( $package['hours'] ?? 0 ) > 0 && is_numeric( $package['price'] ?? '' ) ) {
+			// "£12 for the first 3 hours, then £5 / hour".
+			$html = sprintf(
+				/* translators: 1: package price, 2: package length, such as "3 hours", 3: price per hour after it. */
+				esc_html__( '%1$s for the first %2$s, then %3$s', 'rentpilot' ),
+				wc_price( (float) wc_get_price_to_display( $this, array( 'price' => (float) $package['price'] ) ) ),
+				esc_html( UnitLabels::count( 'hour', (int) $package['hours'] ) ),
+				wc_price( (float) wc_get_price_to_display( $this ) ) . $per_unit
+			) . $this->get_price_suffix();
+		} else {
+			$html .= $per_unit;
+		}
 
 		/**
 		 * Filters the price HTML of a rental product.
