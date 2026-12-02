@@ -69,6 +69,7 @@ final class Plugin {
 		( new Frontend\BookingForm() )->register();
 		( new Frontend\PriceDetails( $calculator ) )->register();
 		( new Cart\CartItems( $holds, $calculator ) )->register();
+		( new Cart\DepositFees( $calculator ) )->register();
 
 		add_action(
 			self::CLEANUP_HOOK,
