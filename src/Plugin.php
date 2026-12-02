@@ -70,6 +70,7 @@ final class Plugin {
 		( new Frontend\PriceDetails( $calculator ) )->register();
 		( new Cart\CartItems( $holds, $calculator ) )->register();
 		( new Cart\DepositFees( $calculator ) )->register();
+		( new Cart\StoreApi( $quotes ) )->register();
 		$orders = new Order\OrderBookings( $holds, $bookings, $calculator );
 		$orders->register();
 
