@@ -110,9 +110,15 @@ export default function BookingForm( { config, form } ) {
 		};
 	}, [ month, reload, config.productId ] );
 
-	const refreshAvailability = () => {
+	// Reload the calendar days once per requested period. Time slots are kept, so the chosen
+	// times and the server's message stay on screen; the quote stays the final check.
+	const refreshedFor = useRef( '' );
+	const refreshAvailability = ( key ) => {
+		if ( refreshedFor.current === key ) {
+			return;
+		}
+		refreshedFor.current = key;
 		loadedMonths.current.clear();
-		setSlots( {} );
 		setReload( ( value ) => value + 1 );
 	};
 
@@ -376,7 +382,7 @@ export default function BookingForm( { config, form } ) {
 							( item ) => 'unavailable' === item.code
 						)
 					) {
-						refreshAvailability();
+						refreshAvailability( requestKey );
 					}
 				} )
 				.catch( ( error ) => {
@@ -420,9 +426,9 @@ export default function BookingForm( { config, form } ) {
 				{ message || hint }
 			</p>
 			{ availabilityError && (
-				<p className="rentpilot-booking__error" role="alert">
-					{ availabilityError }
-				</p>
+				<ul className="woocommerce-error" role="alert">
+					<li>{ availabilityError }</li>
+				</ul>
 			) }
 
 			<Calendar

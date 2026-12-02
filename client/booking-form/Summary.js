@@ -16,7 +16,9 @@ export default function Summary( { quote, loading, error } ) {
 	if ( error ) {
 		return (
 			<div className="rentpilot-summary" aria-live="polite">
-				<p className="rentpilot-summary__error">{ error }</p>
+				<ul className="woocommerce-error" role="alert">
+					<li>{ error }</li>
+				</ul>
 			</div>
 		);
 	}
@@ -37,7 +39,7 @@ export default function Summary( { quote, loading, error } ) {
 			aria-busy={ loading ? 'true' : 'false' }
 		>
 			{ quote.errors && quote.errors.length > 0 && (
-				<ul className="rentpilot-summary__errors">
+				<ul className="woocommerce-error" role="alert">
 					{ quote.errors.map( ( item ) => (
 						<li key={ item.code }>{ item.message }</li>
 					) ) }
