@@ -6,6 +6,7 @@
  *   plus "first hours" pricing for hourly rentals.
  * - Adds and removes rows of the duration discount table.
  * - Shows the amount fields of a select only when it is not set to "none".
+ * - Notes under longer-unit prices that the maximum rental makes them a cap only, or unused.
  */
 /* global jQuery */
 
@@ -66,8 +67,44 @@
 		$tierFrom.text( $tierFrom.data( 'label-' + base ) || $tierFrom.text() );
 	}
 
+	// Longer-unit prices against the maximum rental. Same rule as Frontend\PriceDetails on the
+	// server: the shortest unit longer than the maximum can still cap a price, longer ones are unused.
+	const unitMinutes = { hour: 60, day: 1440, week: 10080, month: 43200 };
+	const $maxValue = $panel.find( '#rentpilot_rules_max_duration_value' );
+	const $maxUnit = $panel.find( '#rentpilot_rules_max_duration_unit' );
+
+	function showRateNotes() {
+		const start = Math.max( units.indexOf( $baseUnit.val() ), 0 );
+		const max =
+			( parseInt( $maxValue.val(), 10 ) || 0 ) *
+			( unitMinutes[ $maxUnit.val() ] || 0 );
+		let capShown = false;
+
+		$panel.find( '.rentpilot-rate-note' ).each( function () {
+			const $note = $( this );
+			const unit = $note.data( 'unit' );
+			const tooLong =
+				max > 0 &&
+				units.indexOf( unit ) > start &&
+				Number( $note.data( 'minutes' ) ) > max;
+			const isCap = tooLong && ! capShown;
+
+			capShown = capShown || isCap;
+			$note.prop( 'hidden', ! tooLong );
+			$note.find( '.rentpilot-rate-note__cap' ).prop( 'hidden', ! isCap );
+			$note
+				.find( '.rentpilot-rate-note__unused' )
+				.prop( 'hidden', ! tooLong || isCap );
+		} );
+	}
+
 	showPricesForBaseUnit();
-	$baseUnit.on( 'change', showPricesForBaseUnit );
+	showRateNotes();
+	$baseUnit.on( 'change', function () {
+		showPricesForBaseUnit();
+		showRateNotes();
+	} );
+	$maxValue.add( $maxUnit ).on( 'input change', showRateNotes );
 
 	// Duration discount rows.
 	const $rows = $panel.find( '.rentpilot-tiers__rows' );
