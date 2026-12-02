@@ -74,7 +74,7 @@ final class RentalPanelView {
 
 		$currency = ' (' . get_woocommerce_currency_symbol() . ')';
 		$rates    = array(
-			'hour'  => array( __( 'Price per hour', 'rentpilot' ), __( 'Charged per started hour.', 'rentpilot' ) ),
+			'hour'  => array( __( 'Price per hour', 'rentpilot' ), __( 'Charged for the exact time: 2 hours 30 minutes costs 2.5 times this price.', 'rentpilot' ) ),
 			'day'   => array( __( 'Price per day', 'rentpilot' ), __( 'Price for each full day. Optional unless you rent by the day: leave empty to charge by the hour.', 'rentpilot' ) ),
 			'week'  => array( __( 'Price per week', 'rentpilot' ), __( 'Price for each full week. Optional unless you rent by the week.', 'rentpilot' ) ),
 			'month' => array( __( 'Price per month', 'rentpilot' ), __( 'Price for each full month (30 days). Optional unless you rent by the month.', 'rentpilot' ) ),
@@ -87,7 +87,7 @@ final class RentalPanelView {
 			}
 		}
 
-		$this->number( 'pricing.first_hours.hours', __( 'Starting package (hours)', 'rentpilot' ), $pricing['first_hours']['hours'], __( 'A fixed price covers the first hours; each extra hour is charged at the hourly price. 0 turns this off.', 'rentpilot' ), 0, 'rentpilot-first-hours' );
+		$this->number( 'pricing.first_hours.hours', __( 'Starting package (hours)', 'rentpilot' ), $pricing['first_hours']['hours'], __( 'A fixed price covers the first hours; time after them is charged at the hourly price, to the minute. 0 turns this off.', 'rentpilot' ), 0, 'rentpilot-first-hours' );
 		$this->price( 'pricing.first_hours.price', __( 'Starting package price', 'rentpilot' ) . $currency, $pricing['first_hours']['price'], '', 'rentpilot-first-hours' );
 		printf(
 			'<p class="rentpilot-help rentpilot-help--field rentpilot-first-hours">%s</p>',
