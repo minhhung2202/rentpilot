@@ -15,6 +15,11 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 
 	/**
+	 * Hourly WP-Cron hook: deletes expired cart holds.
+	 */
+	const CLEANUP_HOOK = 'rentpilot_cleanup_holds';
+
+	/**
 	 * Single instance.
 	 *
 	 * @var Plugin|null
@@ -53,14 +58,27 @@ final class Plugin {
 			( new Product\Admin\ProductPanel() )->register();
 		}
 
-		$availability = new Rental\AvailabilityService( new Rental\BookingRepository() );
+		$bookings     = new Rental\BookingRepository();
+		$availability = new Rental\AvailabilityService( $bookings );
 		$calculator   = Rental\PriceCalculator::for_store();
 		$quotes       = new Rental\QuoteService( $availability, $calculator, Rental\PeriodFactory::for_store() );
+		$holds        = new Rental\HoldService( $bookings, $quotes );
 
 		( new Rest\BookingController( $availability, $quotes ) )->register();
 		( new Frontend\Assets() )->register();
 		( new Frontend\BookingForm() )->register();
 		( new Frontend\PriceDetails( $calculator ) )->register();
+		( new Cart\CartItems( $holds, $calculator ) )->register();
+
+		add_action(
+			self::CLEANUP_HOOK,
+			static function () use ( $holds ): void {
+				$holds->delete_expired();
+			},
+			10,
+			0
+		);
+		add_action( 'init', array( $this, 'schedule_cleanup' ) );
 
 		/**
 		 * Fires after RentPilot has loaded. Modules (product type, pricing, availability…) hook in here.
@@ -70,6 +88,15 @@ final class Plugin {
 		 * @param Plugin $plugin Plugin instance.
 		 */
 		do_action( 'rentpilot_loaded', $this );
+	}
+
+	/**
+	 * Schedule the hourly cleanup of expired cart holds, once.
+	 */
+	public function schedule_cleanup(): void {
+		if ( false === wp_next_scheduled( self::CLEANUP_HOOK ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::CLEANUP_HOOK );
+		}
 	}
 
 	/**

@@ -38,6 +38,7 @@ final class Installer {
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'rentpilot_check_overdue' );
+		wp_clear_scheduled_hook( 'rentpilot_cleanup_holds' );
 	}
 
 	/**

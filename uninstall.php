@@ -21,6 +21,7 @@ global $wpdb;
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $wpdb->esc_like( '_rentpilot_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.
 
 wp_clear_scheduled_hook( 'rentpilot_check_overdue' );
+wp_clear_scheduled_hook( 'rentpilot_cleanup_holds' );
 
 delete_option( 'rentpilot_version' );
 delete_option( 'rentpilot_db_version' );

@@ -66,7 +66,12 @@ class BookingRepository {
 		}
 		$booking->updated = $this->now();
 
-		return false !== $wpdb->update( Schema::bookings_table(), $this->to_row( $booking ), array( 'id' => $booking->id ), self::FORMATS, array( '%d' ) );
+		$updated = $wpdb->update( Schema::bookings_table(), $this->to_row( $booking ), array( 'id' => $booking->id ), self::FORMATS, array( '%d' ) );
+		if ( false === $updated ) {
+			return false;
+		}
+		// 0 rows: either nothing changed, or the row is gone (deleted by the hold cleanup).
+		return $updated > 0 || null !== $this->get( $booking->id );
 	}
 
 	/**
@@ -125,32 +130,92 @@ class BookingRepository {
 			return array();
 		}
 
+		$args = array_merge(
+			array( Schema::bookings_table(), $product_id, $exclude_id, $this->format( $to ), $this->format( $from ) ),
+			$statuses,
+			array( Booking::STATUS_HOLD, $this->format( $now ) )
+		);
+
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT * FROM %i
 				WHERE product_id = %d AND id <> %d
 				AND start_gmt < %s AND blocked_until_gmt > %s
+				AND status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )
 				AND ( status <> %s OR hold_expires_gmt > %s )',
-				Schema::bookings_table(),
-				$product_id,
-				$exclude_id,
-				$this->format( $to ),
-				$this->format( $from ),
-				Booking::STATUS_HOLD,
-				$this->format( $now )
+				$args
 			),
 			ARRAY_A
 		);
 
-		// Few rows per product and window: filter the statuses here rather than with a variable IN list.
-		$rows = array_filter(
-			(array) $rows,
-			static function ( $row ) use ( $statuses ): bool {
-				return is_array( $row ) && in_array( (string) $row['status'], $statuses, true );
-			}
-		);
+		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );
+	}
 
-		return array_values( array_map( array( $this, 'from_row' ), $rows ) );
+	/**
+	 * Delete cart holds that have expired, or that never had an expiry.
+	 *
+	 * @param \DateTimeImmutable $now   Current time.
+	 * @param int                $limit Most rows to delete in one go.
+	 * @return int Rows deleted.
+	 */
+	public function delete_expired_holds( \DateTimeImmutable $now, int $limit = 500 ): int {
+		global $wpdb;
+
+		$deleted = $wpdb->query(
+			$wpdb->prepare(
+				'DELETE FROM %i WHERE status = %s AND ( hold_expires_gmt IS NULL OR hold_expires_gmt <= %s ) LIMIT %d',
+				Schema::bookings_table(),
+				Booking::STATUS_HOLD,
+				$this->format( $now ),
+				max( 1, $limit )
+			)
+		);
+		return (int) $deleted;
+	}
+
+	/**
+	 * Delete a booking only while it is still a cart hold, so a booking that became part of an
+	 * order is never removed by a cart change.
+	 *
+	 * @param int $id Booking ID.
+	 * @return bool
+	 */
+	public function delete_hold( int $id ): bool {
+		global $wpdb;
+		return (bool) $wpdb->delete(
+			Schema::bookings_table(),
+			array(
+				'id'     => $id,
+				'status' => Booking::STATUS_HOLD,
+			),
+			array( '%d', '%s' )
+		);
+	}
+
+	/**
+	 * Run a callback while holding a database lock on a product's bookings, so two requests
+	 * cannot both see the same free item and book it.
+	 *
+	 * @template T
+	 * @param int           $product_id Product ID.
+	 * @param callable(): T $callback   Work to do under the lock.
+	 * @return T
+	 * @throws \RuntimeException When the lock cannot be taken in time.
+	 */
+	public function with_product_lock( int $product_id, callable $callback ) {
+		global $wpdb;
+
+		// Lock names are server-wide: include the table name so sites on one server do not collide.
+		$name = 'rentpilot_' . md5( Schema::bookings_table() . '|' . $product_id );
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, %d )', $name, 10 ) ) ) {
+			throw new \RuntimeException( 'Could not lock the bookings of this product.' );
+		}
+
+		try {
+			return $callback();
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $name ) );
+		}
 	}
 
 	/**
