@@ -71,14 +71,16 @@ final class PriceCalculator {
 		$package    = $this->package( $pricing, $base_unit );
 
 		$discount     = $this->tier_discount( (array) ( $pricing['tiers'] ?? array() ), $base_units );
-		$base_only    = $this->base_price( $base_units, $rates[ $base_unit ], $package );
-		$discounted   = $base_only * ( 1 - $discount / 100 );
+		$base_only    = $this->base_mix( $base_units, $base_unit, $rates[ $base_unit ], $package );
+		$discounted   = $base_only['price'] * ( 1 - $discount / 100 );
 		$longer_units = $this->cheapest_mix( $minutes, array_reverse( array_keys( $rates ) ), $rates, $package );
 
-		if ( $discount > 0 && $discounted < $longer_units ) {
+		if ( $discount > 0 && $discounted < $longer_units['price'] ) {
 			$price = $discounted;
+			$mix   = $base_only;
 		} else {
-			$price    = $longer_units;
+			$price    = $longer_units['price'];
+			$mix      = $longer_units;
 			$discount = 0.0;
 		}
 
@@ -97,7 +99,19 @@ final class PriceCalculator {
 		$rental  = round( max( 0.0, $price ), $this->decimals );
 		$deposit = round( $this->deposit( (array) ( $settings['deposit'] ?? array() ), $rental, $quantity ), $this->decimals );
 
-		return new Quote( $rental, $deposit, $base_units, $discount );
+		$breakdown = array(
+			'package' => $mix['package'] ? $package : null,
+			'units'   => array(),
+		);
+		foreach ( $mix['units'] as $unit => $count ) {
+			$breakdown['units'][] = array(
+				'unit'  => $unit,
+				'count' => $count,
+				'rate'  => $rates[ $unit ],
+			);
+		}
+
+		return new Quote( $rental, $deposit, $base_units, $discount, $breakdown );
 	}
 
 	/**
@@ -147,20 +161,31 @@ final class PriceCalculator {
 	/**
 	 * Price of a number of base units, with the starting package when given.
 	 *
-	 * @param int                                  $units   Base units.
-	 * @param float                                $rate    Base rate.
-	 * @param array{hours: int, price: float}|null $package Starting package.
-	 * @return float
+	 * @param int                                  $units     Base units.
+	 * @param string                               $base_unit Base unit.
+	 * @param float                                $rate      Base rate.
+	 * @param array{hours: int, price: float}|null $package   Starting package.
+	 * @return array{price: float, package: bool, units: array<string, int>}
 	 */
-	private function base_price( int $units, float $rate, ?array $package ): float {
+	private function base_mix( int $units, string $base_unit, float $rate, ?array $package ): array {
 		if ( null === $package ) {
-			return $units * $rate;
+			return array(
+				'price'   => $units * $rate,
+				'package' => false,
+				'units'   => array( $base_unit => $units ),
+			);
 		}
-		return $package['price'] + max( 0, $units - $package['hours'] ) * $rate;
+
+		$extra = max( 0, $units - $package['hours'] );
+		return array(
+			'price'   => $package['price'] + $extra * $rate,
+			'package' => true,
+			'units'   => $extra > 0 ? array( $base_unit => $extra ) : array(),
+		);
 	}
 
 	/**
-	 * Cheapest price of a length using the offered units, longest unit first.
+	 * Cheapest way to price a length using the offered units, longest unit first.
 	 *
 	 * The starting package only counts when the rental is priced in base units alone; once a
 	 * longer unit is used, leftover hours are charged at the hourly rate.
@@ -169,14 +194,14 @@ final class PriceCalculator {
 	 * @param string[]                             $units   Offered units, longest first; the base unit is last.
 	 * @param array<string, float>                 $rates   Offered rates.
 	 * @param array{hours: int, price: float}|null $package Starting package, or null.
-	 * @return float
+	 * @return array{price: float, package: bool, units: array<string, int>} Price and the units it is made of.
 	 */
-	private function cheapest_mix( int $minutes, array $units, array $rates, ?array $package ): float {
+	private function cheapest_mix( int $minutes, array $units, array $rates, ?array $package ): array {
 		$unit   = $units[0];
 		$length = RentalSettings::UNIT_MINUTES[ $unit ];
 
 		if ( 1 === count( $units ) ) {
-			return $this->base_price( (int) ceil( $minutes / $length ), $rates[ $unit ], $package );
+			return $this->base_mix( (int) ceil( $minutes / $length ), $unit, $rates[ $unit ], $package );
 		}
 
 		$shorter = array_slice( $units, 1 );
@@ -187,18 +212,53 @@ final class PriceCalculator {
 		$best = $this->cheapest_mix( $minutes, $shorter, $rates, $package );
 
 		if ( 0 === $rest ) {
-			return min( $best, $count * $rates[ $unit ] );
+			return $this->cheaper( $best, $this->only( $unit, $count, $rates[ $unit ] ) );
 		}
 
 		// Rounding up to one more of this unit.
-		$best = min( $best, ( $count + 1 ) * $rates[ $unit ] );
+		$best = $this->cheaper( $best, $this->only( $unit, $count + 1, $rates[ $unit ] ) );
 
 		// Whole units of this length, the rest in shorter units.
 		if ( $count > 0 ) {
-			$best = min( $best, $count * $rates[ $unit ] + $this->cheapest_mix( $rest, $shorter, $rates, null ) );
+			$rest_mix = $this->cheapest_mix( $rest, $shorter, $rates, null );
+			$best     = $this->cheaper(
+				$best,
+				array(
+					'price'   => $count * $rates[ $unit ] + $rest_mix['price'],
+					'package' => false,
+					'units'   => array( $unit => $count ) + $rest_mix['units'],
+				)
+			);
 		}
 
 		return $best;
+	}
+
+	/**
+	 * A price made of one unit only.
+	 *
+	 * @param string $unit  Unit.
+	 * @param int    $count Count.
+	 * @param float  $rate  Rate.
+	 * @return array{price: float, package: bool, units: array<string, int>}
+	 */
+	private function only( string $unit, int $count, float $rate ): array {
+		return array(
+			'price'   => $count * $rate,
+			'package' => false,
+			'units'   => array( $unit => $count ),
+		);
+	}
+
+	/**
+	 * The cheaper of two prices; the first one on a tie.
+	 *
+	 * @param array{price: float, package: bool, units: array<string, int>} $current   Current best.
+	 * @param array{price: float, package: bool, units: array<string, int>} $candidate Candidate.
+	 * @return array{price: float, package: bool, units: array<string, int>}
+	 */
+	private function cheaper( array $current, array $candidate ): array {
+		return $candidate['price'] < $current['price'] ? $candidate : $current;
 	}
 
 	/**

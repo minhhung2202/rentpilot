@@ -7,6 +7,7 @@
 
 namespace RentPilot\Rest;
 
+use RentPilot\Frontend\QuoteSummary;
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
 use RentPilot\Product\UnitLabels;
@@ -277,18 +278,29 @@ final class BookingController {
 			);
 		}
 
-		$data  = array(
+		$data   = array(
 			'bookable' => $result->is_bookable(),
 			'errors'   => $errors,
 		);
-		$quote = $result->quote();
-		if ( null !== $quote ) {
-			$data += array(
-				'duration' => UnitLabels::count( (string) $settings['pricing']['base_unit'], $quote->base_units() ),
-				'discount' => $quote->discount(),
-				'rental'   => $this->money( $product, $quote->rental(), true ),
-				'deposit'  => $this->money( $product, $quote->deposit(), false ),
-				'total'    => $this->money( $product, $this->display_price( $product, $quote->rental() ) + $quote->deposit(), false ),
+		$quote  = $result->quote();
+		$period = $result->period();
+		if ( null !== $quote && null !== $period ) {
+			$base_unit = (string) $settings['pricing']['base_unit'];
+			$qty       = max( 1, (int) $request['qty'] );
+			$summary   = new QuoteSummary(
+				function ( float $price ) use ( $product ): float {
+					return $this->display_price( $product, $price );
+				},
+				array( $this, 'format_amount' )
+			);
+			$data     += array(
+				'rental_time' => $summary->rental_time( $base_unit, $period->minutes(), $quote->base_units(), $qty ),
+				'lines'       => $summary->lines( $quote, $base_unit, $qty ),
+				'duration'    => UnitLabels::count( $base_unit, $quote->base_units() ),
+				'discount'    => $quote->discount(),
+				'rental'      => $this->money( $product, $quote->rental(), true ),
+				'deposit'     => $this->money( $product, $quote->deposit(), false ),
+				'total'       => $this->money( $product, $this->display_price( $product, $quote->rental() ) + $quote->deposit(), false ),
 			);
 		}
 
@@ -361,8 +373,18 @@ final class BookingController {
 		$amount = $taxable ? $this->display_price( $product, $amount ) : $amount;
 		return array(
 			'amount'    => $amount,
-			'formatted' => html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' ),
+			'formatted' => $this->format_amount( $amount ),
 		);
+	}
+
+	/**
+	 * An amount as plain text in the store currency, such as "£12" or "-£1".
+	 *
+	 * @param float $amount Amount.
+	 * @return string
+	 */
+	public function format_amount( float $amount ): string {
+		return html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**

@@ -224,12 +224,16 @@
 		}
 	}
 
+	&__time {
+		font-size: 0.9em;
+	}
+
+	&__time dd {
+		text-align: right;
+	}
+
 	&__total {
 		border-top: 1px solid rgba(0, 0, 0, 0.15);
 		font-weight: 600;
-	}
-
-	&__note {
-		font-size: 0.85em;
 	}
 }

@@ -43,18 +43,40 @@ final class Quote {
 	private $discount;
 
 	/**
+	 * What the price per item is made of, before the discount.
+	 *
+	 * @var array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int, rate: float}>}
+	 */
+	private $breakdown;
+
+	/**
 	 * Create a quote.
 	 *
-	 * @param float $rental     Rental price.
-	 * @param float $deposit    Security deposit.
-	 * @param int   $base_units Billed length in base units.
-	 * @param float $discount   Duration discount applied, in percent.
+	 * @param float                                                                                                           $rental     Rental price.
+	 * @param float                                                                                                           $deposit    Security deposit.
+	 * @param int                                                                                                             $base_units Billed length in base units.
+	 * @param float                                                                                                           $discount   Duration discount applied, in percent.
+	 * @param array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int, rate: float}>} $breakdown What the price per item is made of, before the discount.
 	 */
-	public function __construct( float $rental, float $deposit, int $base_units, float $discount ) {
+	public function __construct( float $rental, float $deposit, int $base_units, float $discount, array $breakdown = array(
+		'package' => null,
+		'units'   => array(),
+	) ) {
 		$this->rental     = $rental;
 		$this->deposit    = $deposit;
 		$this->base_units = $base_units;
 		$this->discount   = $discount;
+		$this->breakdown  = $breakdown;
+	}
+
+	/**
+	 * What the price per item is made of, before the discount: the starting package (if used)
+	 * and a count of each unit, such as 1 week and 2 days.
+	 *
+	 * @return array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int, rate: float}>}
+	 */
+	public function breakdown(): array {
+		return $this->breakdown;
 	}
 
 	/**

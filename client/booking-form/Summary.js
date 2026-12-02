@@ -1,7 +1,7 @@
 /**
  * Price summary of the chosen rental.
  */
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 
 /**
  * Rental price, deposit, estimated total and any problems.
@@ -45,30 +45,25 @@ export default function Summary( { quote, loading, error } ) {
 			) }
 			{ quote.rental && (
 				<dl className="rentpilot-summary__lines">
-					<div>
-						<dt>
-							{ sprintf(
-								/* translators: %s: rental length, such as "3 days". */
-								__( 'Rental (%s)', 'rentpilot' ),
-								quote.duration
-							) }
-						</dt>
-						<dd>{ quote.rental.formatted }</dd>
-					</div>
-					{ quote.discount > 0 && (
-						<div className="rentpilot-summary__discount">
-							<dt>
-								{ __( 'Long rental discount', 'rentpilot' ) }
-							</dt>
-							<dd>
-								{ sprintf(
-									/* translators: %s: discount percentage. */
-									__( '%s%% included', 'rentpilot' ),
-									quote.discount
-								) }
-							</dd>
+					{ quote.rental_time && (
+						<div className="rentpilot-summary__time">
+							<dt>{ __( 'Rental time', 'rentpilot' ) }</dt>
+							<dd>{ quote.rental_time }</dd>
 						</div>
 					) }
+					{ ( quote.lines || [] ).map( ( line ) => (
+						<div
+							key={ line.label }
+							className={
+								line.amount.amount < 0
+									? 'rentpilot-summary__discount'
+									: undefined
+							}
+						>
+							<dt>{ line.label }</dt>
+							<dd>{ line.amount.formatted }</dd>
+						</div>
+					) ) }
 					{ hasDeposit && (
 						<div>
 							<dt>{ __( 'Refundable deposit', 'rentpilot' ) }</dt>
