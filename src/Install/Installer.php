@@ -75,5 +75,9 @@ final class Installer {
 	private static function install(): void {
 		Schema::update();
 		update_option( self::VERSION_OPTION, RENTPILOT_VERSION, true );
+
+		// WooCommerce flushes the rewrite rules on the next `init`, so the My Account rentals
+		// endpoint works.
+		update_option( 'woocommerce_queue_flush_rewrite_rules', 'yes' );
 	}
 }
