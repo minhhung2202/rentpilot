@@ -74,6 +74,21 @@ final class Plugin {
 		$orders = new Order\OrderBookings( $holds, $bookings, $calculator );
 		$orders->register();
 
+		$rentals = new Order\RentalActions( $bookings, new Rental\Lifecycle( $bookings, $availability ), Rental\LateFee::for_store() );
+		$rentals->register();
+		( new Order\RefundSync( $rentals ) )->register();
+		if ( is_admin() ) {
+			( new Admin\OrderRentalsBox( $rentals ) )->register();
+		}
+		add_action(
+			Order\RentalActions::OVERDUE_HOOK,
+			static function () use ( $rentals ): void {
+				$rentals->check_overdue();
+			},
+			10,
+			0
+		);
+
 		add_action(
 			self::CLEANUP_HOOK,
 			static function () use ( $holds, $orders ): void {
@@ -96,11 +111,13 @@ final class Plugin {
 	}
 
 	/**
-	 * Schedule the hourly cleanup of expired cart holds, once.
+	 * Schedule the hourly cleanup of expired cart holds and the hourly overdue check, once.
 	 */
 	public function schedule_cleanup(): void {
-		if ( false === wp_next_scheduled( self::CLEANUP_HOOK ) ) {
-			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::CLEANUP_HOOK );
+		foreach ( array( self::CLEANUP_HOOK, Order\RentalActions::OVERDUE_HOOK ) as $hook ) {
+			if ( false === wp_next_scheduled( $hook ) ) {
+				wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', $hook );
+			}
 		}
 	}
 
