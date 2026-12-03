@@ -30,4 +30,7 @@ delete_option( 'rentpilot_closed_weekdays' );
 delete_option( 'rentpilot_closed_dates' );
 delete_option( 'rentpilot_opens' );
 delete_option( 'rentpilot_closes' );
+foreach ( array( 'rentpilot_pickup_reminder', 'rentpilot_return_reminder', 'rentpilot_overdue', 'rentpilot_return_summary' ) as $rentpilot_email_id ) {
+	delete_option( 'woocommerce_' . $rentpilot_email_id . '_settings' );
+}
 delete_option( 'rentpilot_remove_data_on_uninstall' );

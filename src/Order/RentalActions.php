@@ -35,9 +35,17 @@ defined( 'ABSPATH' ) || exit;
 final class RentalActions {
 
 	/**
-	 * Hourly WP-Cron hook that marks rentals not brought back in time as overdue.
+	 * Hourly WP-Cron hook that marks rentals not brought back in time as overdue, then sends
+	 * the rental reminder and overdue emails that are due.
 	 */
 	const OVERDUE_HOOK = 'rentpilot_check_overdue';
+
+	/**
+	 * Whether a deposit refund for a settlement is being created right now.
+	 *
+	 * @var bool
+	 */
+	private static $settling = false;
 
 	/**
 	 * Bookings storage.
@@ -218,23 +226,28 @@ final class RentalActions {
 				$refund     = null;
 
 				if ( $settlement->refund() > 0 ) {
-					$fee    = $rental->deposit_fee();
-					$refund = wc_create_refund(
-						array(
-							'amount'         => $settlement->refund(),
-							'reason'         => self::refund_reason( $rental, $settlement ),
-							'order_id'       => $order->get_id(),
-							'line_items'     => null === $fee ? array() : array(
-								$fee->get_id() => array(
-									'qty'          => 0,
-									'refund_total' => $settlement->refund(),
-									'refund_tax'   => array(),
+					$fee            = $rental->deposit_fee();
+					self::$settling = true;
+					try {
+						$refund = wc_create_refund(
+							array(
+								'amount'         => $settlement->refund(),
+								'reason'         => self::refund_reason( $rental, $settlement ),
+								'order_id'       => $order->get_id(),
+								'line_items'     => null === $fee ? array() : array(
+									$fee->get_id() => array(
+										'qty'          => 0,
+										'refund_total' => $settlement->refund(),
+										'refund_tax'   => array(),
+									),
 								),
-							),
-							'refund_payment' => $via_gateway && self::gateway_refunds( $order ),
-							'restock_items'  => false,
-						)
-					);
+								'refund_payment' => $via_gateway && self::gateway_refunds( $order ),
+								'restock_items'  => false,
+							)
+						);
+					} finally {
+						self::$settling = false;
+					}
 					if ( is_wp_error( $refund ) ) {
 						throw new LifecycleException(
 							/* translators: %s: error message. */
@@ -464,6 +477,16 @@ final class RentalActions {
 		} catch ( \RuntimeException $e ) {
 			throw new LifecycleException( __( 'This rental is being changed by another request. Try again in a moment.', 'rentpilot' ) );
 		}
+	}
+
+	/**
+	 * Whether a settlement is creating its deposit refund right now (so the rental return
+	 * summary email can replace WooCommerce's refund email).
+	 *
+	 * @return bool
+	 */
+	public static function is_settling(): bool {
+		return self::$settling;
 	}
 
 	/**
