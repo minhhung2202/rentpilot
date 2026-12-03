@@ -1,0 +1,193 @@
+/*
+ * WooCommerce › Rentals. The list uses WP_List_Table and Woo's status badges as they are;
+ * only column widths and the calendar timeline (no core component for it, W15) are styled
+ * here, with WordPress core palette colours.
+ */
+
+/* List */
+.rentpilot-rentals .wp-list-table .column-order {
+	width: 22%;
+}
+
+.rentpilot-rentals .wp-list-table .column-quantity {
+	width: 4em;
+}
+
+.rentpilot-rentals .wp-list-table .column-start,
+.rentpilot-rentals .wp-list-table .column-end {
+	width: 15%;
+}
+
+.rentpilot-rentals .wp-list-table .column-status {
+	width: 12em;
+}
+
+.rentpilot-rentals .tablenav input[type="date"] {
+	vertical-align: middle;
+}
+
+.rentpilot-rentals-conflict {
+	margin: 4px 0 0;
+	color: #d63638;
+}
+
+/* Calendar */
+.rentpilot-calendar__toolbar .tablenav {
+	clear: both;
+}
+
+.rentpilot-calendar {
+	overflow-x: auto;
+}
+
+.rentpilot-calendar__table {
+	table-layout: fixed;
+	min-width: 960px;
+}
+
+.rentpilot-calendar__table caption {
+	padding: 0 0 8px;
+	font-size: 14px;
+	font-weight: 600;
+	text-align: left;
+}
+
+.rentpilot-calendar__table th,
+.rentpilot-calendar__table td {
+	padding: 6px 2px;
+	border-left: 1px solid #f0f0f1;
+	text-align: center;
+	vertical-align: middle;
+}
+
+.rentpilot-calendar__table thead th {
+	font-size: 12px;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+
+.rentpilot-calendar__table thead abbr {
+	text-decoration: none;
+}
+
+.rentpilot-calendar__table .rentpilot-calendar__label {
+	width: 160px;
+	padding-left: 10px;
+	overflow: hidden;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.rentpilot-calendar__table .is-today {
+	background: #f0f6fc;
+}
+
+.rentpilot-calendar__table thead .is-today {
+	font-weight: 600;
+}
+
+.rentpilot-calendar__product th {
+	padding: 8px 10px;
+	background: #f6f7f7;
+	font-weight: 600;
+	text-align: left;
+}
+
+.rentpilot-calendar__units {
+	color: #646970;
+	font-weight: 400;
+}
+
+.rentpilot-calendar__booking {
+	padding: 3px 2px;
+}
+
+.rentpilot-calendar__bar,
+.rentpilot-calendar__key {
+	background: #2271b1;
+}
+
+.rentpilot-calendar__bar {
+	display: block;
+	overflow: hidden;
+	padding: 2px 6px;
+	border-radius: 3px;
+	color: #fff;
+	font-size: 12px;
+	line-height: 1.6;
+	text-align: left;
+	text-decoration: none;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+a.rentpilot-calendar__bar:hover,
+a.rentpilot-calendar__bar:focus {
+	color: #fff;
+	filter: brightness(0.9);
+}
+
+a.rentpilot-calendar__bar:focus {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+	box-shadow: none;
+}
+
+.rentpilot-calendar__bar.is-reserved,
+.rentpilot-calendar__key.is-reserved {
+	background: #72aee6;
+	color: #1d2327;
+}
+
+a.rentpilot-calendar__bar.is-reserved:hover,
+a.rentpilot-calendar__bar.is-reserved:focus {
+	color: #1d2327;
+}
+
+.rentpilot-calendar__bar.is-overdue,
+.rentpilot-calendar__bar.has-conflict,
+.rentpilot-calendar__key.is-overdue {
+	background: #d63638;
+}
+
+.rentpilot-calendar__bar.is-returned,
+.rentpilot-calendar__bar.is-completed,
+.rentpilot-calendar__bar.is-buffer,
+.rentpilot-calendar__key.is-returned {
+	background: #dcdcde;
+	color: #50575e;
+}
+
+a.rentpilot-calendar__bar.is-returned:hover,
+a.rentpilot-calendar__bar.is-completed:hover,
+a.rentpilot-calendar__bar.is-buffer:hover {
+	color: #1d2327;
+}
+
+.rentpilot-calendar__bar.is-cut-start {
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+}
+
+.rentpilot-calendar__bar.is-cut-end {
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.rentpilot-calendar__legend {
+	color: #646970;
+}
+
+.rentpilot-calendar__key {
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	margin: 0 4px 0 12px;
+	border-radius: 2px;
+	vertical-align: -1px;
+}
+
+.rentpilot-calendar__key:first-child {
+	margin-left: 0;
+}

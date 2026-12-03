@@ -26,4 +26,8 @@ wp_clear_scheduled_hook( 'rentpilot_cleanup_holds' );
 delete_option( 'rentpilot_version' );
 delete_option( 'rentpilot_db_version' );
 delete_option( 'rentpilot_install_lock' );
+delete_option( 'rentpilot_closed_weekdays' );
+delete_option( 'rentpilot_closed_dates' );
+delete_option( 'rentpilot_opens' );
+delete_option( 'rentpilot_closes' );
 delete_option( 'rentpilot_remove_data_on_uninstall' );

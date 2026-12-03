@@ -157,6 +157,215 @@ class BookingRepository {
 	}
 
 	/**
+	 * Bookings for the admin list: never cart holds. Filters are combined with AND.
+	 *
+	 * Query keys: statuses (string[], empty for all but hold), product_id (int, 0 for all),
+	 * order_ids (int[] or null for all), start_from / start_to (UTC times, from inclusive, to
+	 * exclusive), end_from / end_to (UTC times, from exclusive, to inclusive: a rental booked by
+	 * the day ends at the next midnight, so "ends on a day" means after its first instant and up
+	 * to midnight), orderby (start, end or id), order (ASC or DESC), limit and offset.
+	 *
+	 * @param array<string, mixed> $query Query.
+	 * @return array{items: Booking[], total: int}
+	 */
+	public function search( array $query ): array {
+		global $wpdb;
+
+		$where = array( 'status <> %s' );
+		$args  = array( Booking::STATUS_HOLD );
+
+		$statuses = array_values( array_filter( array_map( 'strval', (array) ( $query['statuses'] ?? array() ) ) ) );
+		if ( array() !== $statuses ) {
+			$where[] = 'status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )';
+			$args    = array_merge( $args, $statuses );
+		}
+		if ( ! empty( $query['product_id'] ) ) {
+			$where[] = 'product_id = %d';
+			$args[]  = (int) $query['product_id'];
+		}
+		if ( isset( $query['order_ids'] ) && is_array( $query['order_ids'] ) ) {
+			$ids = array_values( array_filter( array_map( 'intval', $query['order_ids'] ) ) );
+			if ( array() === $ids ) {
+				return array(
+					'items' => array(),
+					'total' => 0,
+				);
+			}
+			$where[] = 'order_id IN ( ' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ' )';
+			$args    = array_merge( $args, $ids );
+		}
+		$ranges = array(
+			'start_from' => 'start_gmt >= %s',
+			'start_to'   => 'start_gmt < %s',
+			'end_from'   => 'end_gmt > %s',
+			'end_to'     => 'end_gmt <= %s',
+		);
+		foreach ( $ranges as $key => $clause ) {
+			if ( isset( $query[ $key ] ) && $query[ $key ] instanceof \DateTimeImmutable ) {
+				$where[] = $clause;
+				$args[]  = $this->format( $query[ $key ] );
+			}
+		}
+
+		$columns = array(
+			'start' => 'start_gmt',
+			'end'   => 'end_gmt',
+			'id'    => 'id',
+		);
+		$orderby = $columns[ (string) ( $query['orderby'] ?? 'start' ) ] ?? 'start_gmt';
+		$order   = 'DESC' === strtoupper( (string) ( $query['order'] ?? 'ASC' ) ) ? 'DESC' : 'ASC';
+		$limit   = max( 1, min( 100, (int) ( $query['limit'] ?? 20 ) ) );
+		$offset  = max( 0, (int) ( $query['offset'] ?? 0 ) );
+		$sql     = implode( ' AND ', $where );
+
+		// $sql holds only placeholders, matched by $args (the sniff cannot count them in a
+		// built string); $orderby and $order come from the allow-lists above.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$sql}", array_merge( array( Schema::bookings_table() ), $args ) ) );
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM %i WHERE {$sql} ORDER BY {$orderby} {$order}, id {$order} LIMIT %d OFFSET %d",
+				array_merge( array( Schema::bookings_table() ), $args, array( $limit, $offset ) )
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+		return array(
+			'items' => array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) ),
+			'total' => $total,
+		);
+	}
+
+	/**
+	 * Bookings that block items at any time in a window, for every product (or one): the same
+	 * rule as find_blocking(), without cart holds. Ordered by product and start.
+	 *
+	 * @param \DateTimeImmutable $from       Window start.
+	 * @param \DateTimeImmutable $to         Window end (exclusive).
+	 * @param \DateTimeImmutable $now        Current time.
+	 * @param int                $product_id Product, 0 for all.
+	 * @param int                $limit      Most rows.
+	 * @return Booking[]
+	 */
+	public function in_window( \DateTimeImmutable $from, \DateTimeImmutable $to, \DateTimeImmutable $now, int $product_id = 0, int $limit = 2000 ): array {
+		global $wpdb;
+
+		$statuses = array_values( array_diff( Booking::blocking_statuses(), array( Booking::STATUS_HOLD ) ) );
+		if ( array() === $statuses ) {
+			return array();
+		}
+		$out  = Booking::out_statuses();
+		$args = array_merge(
+			array( Schema::bookings_table(), $this->format( $to ), $this->format( $from ) ),
+			$out,
+			array( $this->format( $now ) ),
+			$statuses,
+			array( $product_id, $product_id, max( 1, $limit ) )
+		);
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i
+				WHERE start_gmt < %s
+				AND ( blocked_until_gmt > %s OR ( status IN ( ' . implode( ', ', array_fill( 0, count( $out ), '%s' ) ) . ' ) AND blocked_until_gmt <= %s ) )
+				AND status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )
+				AND ( %d = 0 OR product_id = %d )
+				ORDER BY product_id, start_gmt
+				LIMIT %d',
+				$args
+			),
+			ARRAY_A
+		);
+		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );
+	}
+
+	/**
+	 * Number of bookings in each status, without cart holds.
+	 *
+	 * @return array<string, int>
+	 */
+	public function status_counts(): array {
+		global $wpdb;
+
+		$rows   = $wpdb->get_results(
+			$wpdb->prepare( 'SELECT status, COUNT(*) AS total FROM %i WHERE status <> %s GROUP BY status', Schema::bookings_table(), Booking::STATUS_HOLD ),
+			ARRAY_A
+		);
+		$counts = array();
+		foreach ( (array) $rows as $row ) {
+			if ( is_array( $row ) ) {
+				$counts[ (string) $row['status'] ] = (int) $row['total'];
+			}
+		}
+		return $counts;
+	}
+
+	/**
+	 * Counts for the "today" summary: rentals to hand out (reserved, starting in the window),
+	 * to collect (out, ending in the window; a day rental ends at the next midnight, so the end
+	 * may equal the window end) and overdue.
+	 *
+	 * @param \DateTimeImmutable $from Window start (today's local midnight, UTC).
+	 * @param \DateTimeImmutable $to   Window end (next local midnight, UTC).
+	 * @return array{handout: int, collect: int, overdue: int}
+	 */
+	public function today_counts( \DateTimeImmutable $from, \DateTimeImmutable $to ): array {
+		global $wpdb;
+
+		$from = $this->format( $from );
+		$to   = $this->format( $to );
+		$row  = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT
+					SUM( status = %s AND start_gmt >= %s AND start_gmt < %s ) AS handout,
+					SUM( status IN ( %s, %s ) AND end_gmt > %s AND end_gmt <= %s ) AS collect,
+					SUM( status = %s ) AS overdue
+				FROM %i WHERE status IN ( %s, %s, %s )',
+				Booking::STATUS_RESERVED,
+				$from,
+				$to,
+				Booking::STATUS_PICKED_UP,
+				Booking::STATUS_OVERDUE,
+				$from,
+				$to,
+				Booking::STATUS_OVERDUE,
+				Schema::bookings_table(),
+				Booking::STATUS_RESERVED,
+				Booking::STATUS_PICKED_UP,
+				Booking::STATUS_OVERDUE
+			),
+			ARRAY_A
+		);
+		$row  = is_array( $row ) ? $row : array();
+		return array(
+			'handout' => (int) ( $row['handout'] ?? 0 ),
+			'collect' => (int) ( $row['collect'] ?? 0 ),
+			'overdue' => (int) ( $row['overdue'] ?? 0 ),
+		);
+	}
+
+	/**
+	 * Products that have an item still out after its blocked-until time (it may collide with
+	 * later rentals).
+	 *
+	 * @param \DateTimeImmutable $now Current time.
+	 * @return int[]
+	 */
+	public function products_with_late_items( \DateTimeImmutable $now ): array {
+		global $wpdb;
+
+		$out = Booking::out_statuses();
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT DISTINCT product_id FROM %i WHERE status IN ( ' . implode( ', ', array_fill( 0, count( $out ), '%s' ) ) . ' ) AND blocked_until_gmt <= %s',
+				array_merge( array( Schema::bookings_table() ), $out, array( $this->format( $now ) ) )
+			)
+		);
+		return array_map( 'intval', (array) $ids );
+	}
+
+	/**
 	 * Picked-up bookings whose end has passed, oldest end first: candidates for overdue.
 	 *
 	 * @param \DateTimeImmutable $now   Current time.
