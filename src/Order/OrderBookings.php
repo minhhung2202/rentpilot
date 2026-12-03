@@ -168,6 +168,8 @@ final class OrderBookings {
 		$item->add_meta_data( self::META_HOLD_ID, (string) $line->hold_id(), true );
 		$item->add_meta_data( self::META_DEPOSIT, (string) ( null === $quote ? 0 : $quote->deposit() ), true );
 		$item->add_meta_data( self::META_LINE, (string) $key, true );
+		// The late-fee rule that applies is the one the customer ordered under.
+		$item->add_meta_data( RentalItem::META_LATE_FEE_RULE, (array) ( $line->settings()['late_fee'] ?? array() ), true );
 	}
 
 	/**
@@ -274,9 +276,10 @@ final class OrderBookings {
 	}
 
 	/**
-	 * Release the items of orders left unpaid for longer than the hold time, so an abandoned
-	 * checkout does not block them for good. WooCommerce cancels such orders itself only when
-	 * stock management is on. Runs from WP-Cron; the order itself is not changed.
+	 * Release the items of checkout orders left unpaid for longer than the hold time, so an
+	 * abandoned checkout does not block them for good. WooCommerce cancels such orders itself
+	 * only when stock management is on. Orders created in the admin are left alone, like
+	 * WooCommerce does. Runs from WP-Cron; the order itself is not changed.
 	 */
 	public function release_unpaid_orders(): void {
 		$orders = wc_get_orders(
@@ -289,7 +292,7 @@ final class OrderBookings {
 			)
 		);
 		foreach ( (array) $orders as $order ) {
-			if ( $order instanceof \WC_Order ) {
+			if ( $order instanceof \WC_Order && in_array( $order->get_created_via(), array( 'checkout', 'store-api' ), true ) ) {
 				$this->release( $order->get_id(), $order );
 			}
 		}
@@ -343,6 +346,18 @@ final class OrderBookings {
 				self::META_BOOKING_ID,
 				self::META_DEPOSIT,
 				self::META_LINE,
+				RentalItem::META_LATE_FEE_RULE,
+				RentalItem::META_LATE_FEE_CALCULATED,
+				RentalItem::META_LATE_FEE,
+				RentalItem::META_DAMAGE_FEE,
+				RentalItem::META_DAMAGE_NOTE,
+				RentalItem::META_DEPOSIT_KEPT,
+				RentalItem::META_DEPOSIT_REFUNDED,
+				RentalItem::META_REFUND_ID,
+				RentalItem::META_REFUND_VIA_GATEWAY,
+				RentalItem::META_OWED,
+				RentalItem::META_PAYMENT_ORDER_ID,
+				RentalItem::META_CANCELLED,
 				self::DISPLAY_KEY . '0',
 				self::DISPLAY_KEY . '1',
 			)
@@ -389,6 +404,8 @@ final class OrderBookings {
 
 	/**
 	 * Reserve again the cancelled bookings of an order whose items still exist, if still free.
+	 * Rentals cancelled on their own (by the merchant, or because their line was refunded) stay
+	 * cancelled.
 	 *
 	 * @param \WC_Order $order Order.
 	 */
@@ -396,7 +413,7 @@ final class OrderBookings {
 		$now = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		foreach ( $this->bookings->find_by_order( $order->get_id() ) as $booking ) {
 			$item = $order->get_item( $booking->order_item_id );
-			if ( Booking::STATUS_CANCELLED !== $booking->status || ! $item instanceof \WC_Order_Item_Product ) {
+			if ( Booking::STATUS_CANCELLED !== $booking->status || ! $item instanceof \WC_Order_Item_Product || '' !== (string) $item->get_meta( RentalItem::META_CANCELLED ) ) {
 				continue;
 			}
 

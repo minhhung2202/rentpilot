@@ -60,4 +60,19 @@ final class PeriodText {
 		/* translators: 1: date, 2: time. */
 		return sprintf( _x( '%1$s, %2$s', 'rental date and time', 'rentpilot' ), $day, (string) wp_date( (string) get_option( 'time_format' ), $date->getTimestamp() ) );
 	}
+
+	/**
+	 * A moment in the site's date and time formats and timezone.
+	 *
+	 * @param \DateTimeInterface $time Time.
+	 * @return string
+	 */
+	public static function date_time( \DateTimeInterface $time ): string {
+		return sprintf(
+			/* translators: 1: date, 2: time. */
+			_x( '%1$s, %2$s', 'rental date and time', 'rentpilot' ),
+			(string) wp_date( (string) get_option( 'date_format' ), $time->getTimestamp() ),
+			(string) wp_date( (string) get_option( 'time_format' ), $time->getTimestamp() )
+		);
+	}
 }
