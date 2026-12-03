@@ -83,10 +83,16 @@ final class Plugin {
 			( new Admin\RentalsPage( new Admin\RentalsQuery( $bookings, new Admin\BookingRows( $availability ) ) ) )->register();
 			( new Admin\DashboardWidget( $bookings ) )->register();
 		}
+		( new Email\Emails( $bookings ) )->register();
+		( new Account\RentalsTab( $bookings ) )->register();
+		$notifier = new Email\Notifier( $bookings );
+
 		add_action(
 			Order\RentalActions::OVERDUE_HOOK,
-			static function () use ( $rentals ): void {
-				$rentals->check_overdue();
+			static function () use ( $rentals, $notifier ): void {
+				$now = Order\RentalActions::now();
+				$rentals->check_overdue( $now );
+				$notifier->run( $now );
 			},
 			10,
 			0

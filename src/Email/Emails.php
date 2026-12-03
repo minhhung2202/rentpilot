@@ -1,0 +1,293 @@
+<?php
+/**
+ * Rental emails: registration and triggers.
+ *
+ * @package RentPilot
+ */
+
+namespace RentPilot\Email;
+
+use RentPilot\Order\RentalActions;
+use RentPilot\Order\RentalItem;
+use RentPilot\Rental\Booking;
+use RentPilot\Rental\BookingRepository;
+use RentPilot\Rental\StoreSchedule;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Registers the rental emails with WooCommerce, sends the return summary when a rental is
+ * settled, adds a short rental section to the customer's order emails, and fills the email
+ * previews with sample rentals.
+ */
+final class Emails {
+
+	/**
+	 * Email group shown in WooCommerce › Settings › Emails.
+	 */
+	const GROUP = 'rentals';
+
+	/**
+	 * Email classes, by the key they are registered under.
+	 */
+	const CLASSES = array(
+		'RentPilot_Pickup_Reminder' => PickupReminder::class,
+		'RentPilot_Return_Reminder' => ReturnReminder::class,
+		'RentPilot_Overdue'         => OverdueNotice::class,
+		'RentPilot_Return_Summary'  => ReturnSummary::class,
+	);
+
+	/**
+	 * Bookings storage.
+	 *
+	 * @var BookingRepository
+	 */
+	private $bookings;
+
+	/**
+	 * Create the module.
+	 *
+	 * @param BookingRepository $bookings Bookings storage.
+	 */
+	public function __construct( BookingRepository $bookings ) {
+		$this->bookings = $bookings;
+	}
+
+	/**
+	 * Hook in.
+	 */
+	public function register(): void {
+		add_filter( 'woocommerce_email_classes', array( $this, 'add_classes' ) );
+		add_filter( 'woocommerce_email_groups', array( $this, 'add_group' ) );
+		add_filter( 'woocommerce_prepare_email_for_preview', array( $this, 'preview' ) );
+		// The refund email switches its ID to "partially refunded" for partial refunds.
+		add_filter( 'woocommerce_email_enabled_customer_refunded_order', array( $this, 'skip_deposit_refund_email' ), 10, 3 );
+		add_filter( 'woocommerce_email_enabled_customer_partially_refunded_order', array( $this, 'skip_deposit_refund_email' ), 10, 3 );
+		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_meta' ) );
+		add_action( 'woocommerce_email_after_order_table', array( $this, 'order_email_section' ), 10, 4 );
+		add_action( 'rentpilot_booking_completed', array( $this, 'send_return_summary' ), 10, 2 );
+	}
+
+	/**
+	 * A registered rental email, null when WooCommerce has not loaded it.
+	 *
+	 * @param string $class_name Email class.
+	 * @return RentalEmail|null
+	 */
+	public static function email( string $class_name ): ?RentalEmail {
+		$key = array_search( $class_name, self::CLASSES, true );
+		if ( false === $key || ! function_exists( 'WC' ) ) {
+			return null;
+		}
+		$emails = WC()->mailer()->get_emails();
+		$email  = $emails[ $key ] ?? null;
+		return $email instanceof RentalEmail ? $email : null;
+	}
+
+	/**
+	 * Whether a rental charges a late fee when it comes back late.
+	 *
+	 * @param RentalItem $rental Rental item.
+	 * @return bool
+	 */
+	public static function has_late_fee( RentalItem $rental ): bool {
+		$rule = $rental->late_fee_rule();
+		return in_array( (string) ( $rule['type'] ?? 'none' ), array( 'hour', 'day' ), true ) && (float) ( $rule['amount'] ?? 0 ) > 0;
+	}
+
+	/**
+	 * Add the rental emails.
+	 *
+	 * @param array<string, \WC_Email> $emails Emails.
+	 * @return array<string, \WC_Email>
+	 */
+	public function add_classes( $emails ) {
+		$emails = (array) $emails;
+		foreach ( self::CLASSES as $key => $class_name ) {
+			$emails[ $key ] = new $class_name();
+		}
+		return $emails;
+	}
+
+	/**
+	 * Add the Rentals email group.
+	 *
+	 * @param array<string, string> $groups Groups.
+	 * @return array<string, string>
+	 */
+	public function add_group( $groups ) {
+		$groups                = (array) $groups;
+		$groups[ self::GROUP ] = __( 'Rentals', 'rentpilot' );
+		return $groups;
+	}
+
+	/**
+	 * Fill a rental email's preview with sample rentals.
+	 *
+	 * @param mixed $email Email being previewed.
+	 * @return mixed
+	 */
+	public function preview( $email ) {
+		if ( $email instanceof RentalEmail ) {
+			$email->rentals = RentalRows::sample();
+			$email->details = $email->sample_details();
+		}
+		return $email;
+	}
+
+	/**
+	 * Do not send WooCommerce's refund email for the deposit refund of a settlement: the
+	 * rental return summary tells the customer about it (unless that email is turned off).
+	 *
+	 * @param mixed $enabled Whether the email is enabled.
+	 * @param mixed $order   Order.
+	 * @param mixed $email   Refund email.
+	 * @return mixed
+	 */
+	public function skip_deposit_refund_email( $enabled, $order = null, $email = null ) {
+		if ( ! $enabled || ! $order instanceof \WC_Order || ! $email instanceof \WC_Email_Customer_Refunded_Order ) {
+			return $enabled;
+		}
+		$summary = self::email( ReturnSummary::class );
+		if ( null === $summary || ! $summary->is_enabled() ) {
+			return $enabled;
+		}
+		if ( RentalActions::is_settling() ) {
+			return false;
+		}
+
+		// Emails sent later (deferred) are matched by the refund saved on the rental.
+		$refund = $email->refund;
+		if ( $refund instanceof \WC_Abstract_Order ) {
+			foreach ( RentalItem::all( $order ) as $rental ) {
+				if ( (string) $refund->get_id() === $rental->value( RentalItem::META_REFUND_ID ) ) {
+					return false;
+				}
+			}
+		}
+		return $enabled;
+	}
+
+	/**
+	 * Keep the email records out of the editable item meta.
+	 *
+	 * @param string[] $keys Hidden meta keys.
+	 * @return string[]
+	 */
+	public function hidden_meta( $keys ) {
+		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE ) );
+	}
+
+	/**
+	 * Add a short rental section (deposit, late returns, opening hours) to the customer's
+	 * order emails while the order has rentals waiting for pickup. Pickup and return times
+	 * are already listed with each item.
+	 *
+	 * @param mixed $order         Order.
+	 * @param mixed $sent_to_admin Whether the email goes to the store.
+	 * @param mixed $plain_text    Whether it is plain text.
+	 * @param mixed $email         Email.
+	 */
+	public function order_email_section( $order, $sent_to_admin = false, $plain_text = false, $email = null ): void {
+		if ( $sent_to_admin || ! $order instanceof \WC_Order || ! $email instanceof \WC_Email ) {
+			return;
+		}
+
+		/**
+		 * Filters the customer emails that get the rental section.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string[] $email_ids Email IDs.
+		 */
+		$ids = (array) apply_filters( 'rentpilot_order_email_ids', array( 'customer_processing_order', 'customer_on_hold_order', 'customer_completed_order' ) );
+		if ( ! in_array( $email->id, $ids, true ) ) {
+			return;
+		}
+
+		$rentals = RentalItem::all( $order );
+		if ( array() === $rentals || ! $this->has_reserved( $order ) ) {
+			return;
+		}
+
+		$deposit  = 0.0;
+		$late_fee = false;
+		foreach ( $rentals as $rental ) {
+			$deposit += $rental->deposit_paid();
+			$late_fee = $late_fee || self::has_late_fee( $rental );
+		}
+
+		wc_get_template(
+			$plain_text ? 'emails/plain/rentpilot-order-rental-details.php' : 'emails/rentpilot-order-rental-details.php',
+			array(
+				'order'         => $order,
+				'deposit'       => $deposit,
+				'late_fee'      => $late_fee,
+				'opening_hours' => RentalRows::opening_hours( StoreSchedule::store_settings() ),
+				'email'         => $email,
+			),
+			'',
+			RENTPILOT_PATH . 'templates/'
+		);
+	}
+
+	/**
+	 * Send the return summary once a rental is settled.
+	 *
+	 * @param mixed $booking Completed booking.
+	 * @param mixed $order   Order.
+	 */
+	public function send_return_summary( $booking, $order = null ): void {
+		if ( ! $booking instanceof Booking ) {
+			return;
+		}
+		$email = self::email( ReturnSummary::class );
+		if ( null === $email || ! $email->is_enabled() ) {
+			return;
+		}
+		$order  = wc_get_order( $booking->order_id );
+		$rental = $order instanceof \WC_Order ? RentalItem::find( $order, $booking->order_item_id ) : null;
+		if ( null === $rental ) {
+			return;
+		}
+
+		$kept    = $rental->amount( RentalItem::META_DEPOSIT_KEPT );
+		$refund  = $rental->amount( RentalItem::META_DEPOSIT_REFUNDED );
+		$late    = $rental->amount( RentalItem::META_LATE_FEE );
+		$damage  = $rental->amount( RentalItem::META_DAMAGE_FEE );
+		$owed    = $rental->amount( RentalItem::META_OWED );
+		$deposit = $kept + $refund;
+		if ( $deposit <= 0 && $late <= 0 && $damage <= 0 && $owed <= 0 ) {
+			return;
+		}
+
+		$email->trigger(
+			$rental->order(),
+			array( RentalRows::row( $rental ) ),
+			array(
+				'deposit'     => $deposit,
+				'late_fee'    => $late,
+				'damage_fee'  => $damage,
+				'damage_note' => $rental->value( RentalItem::META_DAMAGE_NOTE ),
+				'refund'      => $refund,
+				'owed'        => $owed,
+				'currency'    => $rental->order()->get_currency(),
+			)
+		);
+	}
+
+	/**
+	 * Whether an order has a rental waiting for pickup.
+	 *
+	 * @param \WC_Order $order Order.
+	 * @return bool
+	 */
+	private function has_reserved( \WC_Order $order ): bool {
+		foreach ( $this->bookings->find_by_order( $order->get_id() ) as $booking ) {
+			if ( Booking::STATUS_RESERVED === $booking->status ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
