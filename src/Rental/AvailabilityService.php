@@ -82,6 +82,24 @@ final class AvailabilityService {
 	}
 
 	/**
+	 * Whether a booking's items are not all available any more: together with the other
+	 * bookings of its product (for example an earlier rental that is overdue) more items are
+	 * needed at some moment of its period than the product has.
+	 *
+	 * @param Booking                 $booking  Booking.
+	 * @param array<string, mixed>    $settings Rental settings of the product.
+	 * @param \DateTimeImmutable|null $now      Current time; defaults to now.
+	 * @return bool
+	 */
+	public function is_overbooked( Booking $booking, array $settings, ?\DateTimeImmutable $now = null ): bool {
+		$now  = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		$from = $booking->start;
+		$to   = $booking->blocked_until > $booking->start ? $booking->blocked_until : $booking->end;
+		$all  = $this->bookings->find_blocking( $booking->product_id, $from, $to, $now );
+		return self::peak_usage( self::to_intervals( $all, $now ), $from->getTimestamp(), $to->getTimestamp() ) > self::units( $settings );
+	}
+
+	/**
 	 * Bookings that block any part of a window, as Unix-timestamp intervals, read with one query.
 	 * Used by the availability calendar, which works out many days or time slots at once.
 	 *

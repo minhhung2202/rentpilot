@@ -21,7 +21,7 @@ final class Schema {
 	/**
 	 * Bump when the table definitions below change; the installer then runs dbDelta again.
 	 */
-	const DB_VERSION = '3';
+	const DB_VERSION = '4';
 
 	/**
 	 * Option holding the installed schema version.
@@ -82,7 +82,9 @@ final class Schema {
 			KEY product_blocked (product_id,blocked_until_gmt),
 			KEY order_id (order_id),
 			KEY status_hold (status,hold_expires_gmt),
-			KEY status_end (status,end_gmt)
+			KEY status_end (status,end_gmt),
+			KEY status_start (status,start_gmt),
+			KEY start_blocked (start_gmt,blocked_until_gmt)
 			) {$collate};"
 		);
 
