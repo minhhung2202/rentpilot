@@ -34,31 +34,41 @@ final class QuoteSummary {
 	private $format;
 
 	/**
+	 * Decimals shown amounts are rounded to.
+	 *
+	 * @var int
+	 */
+	private $decimals;
+
+	/**
 	 * Create the summary builder.
 	 *
-	 * @param callable(float): float  $display Shown amount of a price.
-	 * @param callable(float): string $format  Formatted text of an amount.
+	 * @param callable(float): float  $display  Shown amount of a price.
+	 * @param callable(float): string $format   Formatted text of an amount.
+	 * @param int                     $decimals Decimals shown amounts are rounded to.
 	 */
-	public function __construct( callable $display, callable $format ) {
-		$this->display = $display;
-		$this->format  = $format;
+	public function __construct( callable $display, callable $format, int $decimals = 2 ) {
+		$this->display  = $display;
+		$this->format   = $format;
+		$this->decimals = max( 0, $decimals );
 	}
 
 	/**
-	 * Length of the rental and how it is charged, such as "2 hours 15 minutes, charged as 3 hours".
+	 * Length of the rental and how it is charged, such as "9 days, charged as 2 weeks".
+	 * Hourly rentals are charged for their exact time, so they never say "charged as".
 	 *
 	 * @param string $base_unit Base unit.
 	 * @param int    $minutes   Length of the rental in minutes.
-	 * @param int    $units     Charged length in base units.
+	 * @param float  $units     Charged length in base units.
 	 * @param int    $quantity  Items rented.
 	 * @return string
 	 */
-	public function rental_time( string $base_unit, int $minutes, int $units, int $quantity ): string {
+	public function rental_time( string $base_unit, int $minutes, float $units, int $quantity ): string {
 		$text    = self::length( $base_unit, $minutes );
-		$charged = $units * ( RentalSettings::UNIT_MINUTES[ $base_unit ] ?? 0 );
-		if ( $charged > $minutes ) {
-			/* translators: 1: rental length, such as "2 hours 15 minutes", 2: charged length, such as "3 hours". */
-			$text = sprintf( __( '%1$s, charged as %2$s', 'rentpilot' ), $text, UnitLabels::count( $base_unit, $units ) );
+		$charged = (int) round( $units * ( RentalSettings::UNIT_MINUTES[ $base_unit ] ?? 0 ) );
+		if ( 'hour' !== $base_unit && $charged > $minutes ) {
+			/* translators: 1: rental length, such as "9 days", 2: charged length, such as "2 weeks". */
+			$text = sprintf( __( '%1$s, charged as %2$s', 'rentpilot' ), $text, UnitLabels::count( $base_unit, (int) round( $units ) ) );
 		}
 		if ( $quantity > 1 ) {
 			/* translators: 1: rental length, 2: number of items. */
@@ -83,21 +93,26 @@ final class QuoteSummary {
 			$lines[] = $this->line(
 				/* translators: %s: package length, such as "3 hours". */
 				sprintf( __( 'Starting package (first %s)', 'rentpilot' ), UnitLabels::count( 'hour', $breakdown['package']['hours'] ) ),
-				$breakdown['package']['price'] * $quantity
+				$breakdown['package']['price'],
+				$quantity
 			);
 		}
 
 		foreach ( $breakdown['units'] as $part ) {
 			$extra   = null !== $breakdown['package'] && $base_unit === $part['unit'];
-			$lines[] = $this->line(
-				sprintf( self::unit_line_format( $part['unit'], $extra ), $part['count'], $this->text( $part['rate'] ) ),
-				$part['count'] * $part['rate'] * $quantity
-			);
+			$lines[] = $this->line( $this->unit_label( $part, $extra ), $part['count'] * $part['rate'], $quantity );
 		}
 
-		// Whatever is left between the lines and the shown price: the discount (or a filter's change).
-		$shown = ( $this->display )( $quote->rental() );
+		// Whatever is left between the lines and the shown price: the discount, cents lost to
+		// rounding each line, or a filter's change.
+		$shown = $this->money( $this->money( ( $this->display )( $quote->rental() / max( 1, $quantity ) ) ) * $quantity );
 		$rest  = round( $shown - array_sum( array_column( array_column( $lines, 'amount' ), 'amount' ) ), 6 );
+		$cent  = count( $lines ) * $quantity * pow( 10, -$this->decimals ) + 1e-9;
+		if ( $quote->discount() <= 0 && 0.0 !== $rest && abs( $rest ) <= $cent && array() !== $lines ) {
+			$last                     = count( $lines ) - 1;
+			$lines[ $last ]['amount'] = $this->shown_line( '', $lines[ $last ]['amount']['amount'] + $rest )['amount'];
+			$rest                     = 0.0;
+		}
 		if ( $quote->discount() > 0 ) {
 			$lines[] = $this->shown_line(
 				/* translators: %s: discount percentage. */
@@ -112,14 +127,25 @@ final class QuoteSummary {
 	}
 
 	/**
-	 * A line for a price, converted to the shown amount.
+	 * A line for a price per item, converted to the shown amount and rounded per item like the quote.
 	 *
-	 * @param string $label Label.
-	 * @param float  $price Price.
+	 * @param string $label    Label.
+	 * @param float  $price    Price of one item.
+	 * @param int    $quantity Items rented.
 	 * @return array{label: string, amount: array{amount: float, formatted: string}}
 	 */
-	private function line( string $label, float $price ): array {
-		return $this->shown_line( $label, ( $this->display )( $price ) );
+	private function line( string $label, float $price, int $quantity ): array {
+		return $this->shown_line( $label, $this->money( $this->money( ( $this->display )( $price ) ) * $quantity ) );
+	}
+
+	/**
+	 * An amount rounded to the shown decimals, float noise cut off first.
+	 *
+	 * @param float $amount Amount.
+	 * @return float
+	 */
+	private function money( float $amount ): float {
+		return round( round( $amount, 8 ), $this->decimals );
 	}
 
 	/**
@@ -150,30 +176,35 @@ final class QuoteSummary {
 	}
 
 	/**
-	 * Label format of a unit line: count, then the formatted rate.
+	 * Label of a unit line, such as "Days: 3 × £30" or "Extra time: 1 hour 30 minutes at £5 / hour".
 	 *
-	 * @param string $unit  Unit.
-	 * @param bool   $extra Whether these units come after the starting package.
+	 * @param array{unit: string, count: int|float, rate: float} $part  Unit, count and rate.
+	 * @param bool                                               $extra Whether these units come after the starting package.
 	 * @return string
 	 */
-	private static function unit_line_format( string $unit, bool $extra ): string {
-		if ( $extra ) {
-			/* translators: 1: number of extra hours, 2: price per hour. */
-			return __( 'Extra hours: %1$d × %2$s', 'rentpilot' );
+	private function unit_label( array $part, bool $extra ): string {
+		$rate = $this->text( $part['rate'] );
+
+		if ( 'hour' === $part['unit'] ) {
+			$time = self::length( 'hour', (int) round( $part['count'] * 60 ) );
+			return $extra
+				/* translators: 1: extra rental time, such as "1 hour 30 minutes", 2: price per hour, such as "£5". */
+				? sprintf( __( 'Extra time: %1$s at %2$s / hour', 'rentpilot' ), $time, $rate )
+				/* translators: 1: rental time, such as "2 hours 30 minutes", 2: price per hour, such as "£5". */
+				: sprintf( __( 'Time: %1$s at %2$s / hour', 'rentpilot' ), $time, $rate );
 		}
-		switch ( $unit ) {
-			case 'hour':
-				/* translators: 1: number of hours, 2: price per hour. */
-				return __( 'Hours: %1$d × %2$s', 'rentpilot' );
+
+		$count = (int) $part['count'];
+		switch ( $part['unit'] ) {
 			case 'week':
 				/* translators: 1: number of weeks, 2: price per week. */
-				return __( 'Weeks: %1$d × %2$s', 'rentpilot' );
+				return sprintf( __( 'Weeks: %1$d × %2$s', 'rentpilot' ), $count, $rate );
 			case 'month':
 				/* translators: 1: number of months, 2: price per month. */
-				return __( 'Months: %1$d × %2$s', 'rentpilot' );
+				return sprintf( __( 'Months: %1$d × %2$s', 'rentpilot' ), $count, $rate );
 			default:
 				/* translators: 1: number of days, 2: price per day. */
-				return __( 'Days: %1$d × %2$s', 'rentpilot' );
+				return sprintf( __( 'Days: %1$d × %2$s', 'rentpilot' ), $count, $rate );
 		}
 	}
 
@@ -184,7 +215,7 @@ final class QuoteSummary {
 	 * @param int    $minutes   Minutes.
 	 * @return string
 	 */
-	private static function length( string $base_unit, int $minutes ): string {
+	public static function length( string $base_unit, int $minutes ): string {
 		if ( 'hour' !== $base_unit ) {
 			return UnitLabels::count( 'day', intdiv( $minutes, 1440 ) );
 		}

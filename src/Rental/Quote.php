@@ -29,9 +29,9 @@ final class Quote {
 	private $deposit;
 
 	/**
-	 * Billed length in base units (hours, days, weeks or months).
+	 * Billed length in base units (hours, days, weeks or months); hours may have a fraction.
 	 *
-	 * @var int
+	 * @var float
 	 */
 	private $base_units;
 
@@ -45,20 +45,20 @@ final class Quote {
 	/**
 	 * What the price per item is made of, before the discount.
 	 *
-	 * @var array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int, rate: float}>}
+	 * @var array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>}
 	 */
 	private $breakdown;
 
 	/**
 	 * Create a quote.
 	 *
-	 * @param float                                                                                                           $rental     Rental price.
-	 * @param float                                                                                                           $deposit    Security deposit.
-	 * @param int                                                                                                             $base_units Billed length in base units.
-	 * @param float                                                                                                           $discount   Duration discount applied, in percent.
-	 * @param array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int, rate: float}>} $breakdown What the price per item is made of, before the discount.
+	 * @param float                                                                                                                 $rental     Rental price.
+	 * @param float                                                                                                                 $deposit    Security deposit.
+	 * @param float                                                                                                                 $base_units Billed length in base units.
+	 * @param float                                                                                                                 $discount   Duration discount applied, in percent.
+	 * @param array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>} $breakdown What the price per item is made of, before the discount.
 	 */
-	public function __construct( float $rental, float $deposit, int $base_units, float $discount, array $breakdown = array(
+	public function __construct( float $rental, float $deposit, float $base_units, float $discount, array $breakdown = array(
 		'package' => null,
 		'units'   => array(),
 	) ) {
@@ -73,7 +73,7 @@ final class Quote {
 	 * What the price per item is made of, before the discount: the starting package (if used)
 	 * and a count of each unit, such as 1 week and 2 days.
 	 *
-	 * @return array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int, rate: float}>}
+	 * @return array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>}
 	 */
 	public function breakdown(): array {
 		return $this->breakdown;
@@ -107,11 +107,11 @@ final class Quote {
 	}
 
 	/**
-	 * Billed length in base units.
+	 * Billed length in base units; hours may have a fraction (2.5 for 2 hours 30 minutes).
 	 *
-	 * @return int
+	 * @return float
 	 */
-	public function base_units(): int {
+	public function base_units(): float {
 		return $this->base_units;
 	}
 
@@ -127,7 +127,7 @@ final class Quote {
 	/**
 	 * The quote as an array, for APIs and templates.
 	 *
-	 * @return array{rental: float, deposit: float, total: float, base_units: int, discount: float}
+	 * @return array{rental: float, deposit: float, total: float, base_units: float, discount: float}
 	 */
 	public function to_array(): array {
 		return array(

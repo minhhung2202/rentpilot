@@ -1,0 +1,18 @@
+/**
+ * Rentals box on the order screen.
+ *
+ * Only aligns the label column of the box's core widefat tables
+ * (times, settlement, summary) and spaces the rental blocks;
+ * everything else uses core admin styles.
+ */
+.rentpilot-rental + .rentpilot-rental {
+	margin-top: 2em;
+}
+
+.rentpilot-rental .widefat th {
+	width: 14em;
+}
+
+.rentpilot-rental .widefat + .widefat {
+	border-top: 0;
+}

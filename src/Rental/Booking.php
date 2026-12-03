@@ -134,6 +134,20 @@ final class Booking {
 	public $hold_expires = null;
 
 	/**
+	 * When the customer picked the item up, UTC; null before.
+	 *
+	 * @var \DateTimeImmutable|null
+	 */
+	public $picked_up = null;
+
+	/**
+	 * When the item was brought back, UTC; null before.
+	 *
+	 * @var \DateTimeImmutable|null
+	 */
+	public $returned = null;
+
+	/**
 	 * Created, UTC; set on insert.
 	 *
 	 * @var \DateTimeImmutable|null
@@ -169,13 +183,47 @@ final class Booking {
 	}
 
 	/**
+	 * Statuses in which the item is with the customer: it stays unavailable until it is
+	 * brought back, even after the planned end.
+	 *
+	 * @return string[]
+	 */
+	public static function out_statuses(): array {
+		return array( self::STATUS_PICKED_UP, self::STATUS_OVERDUE );
+	}
+
+	/**
+	 * Whether the item is with the customer.
+	 *
+	 * @return bool
+	 */
+	public function is_out(): bool {
+		return in_array( $this->status, self::out_statuses(), true );
+	}
+
+	/**
+	 * Until when the booking keeps its items, as a Unix timestamp: the end plus buffer, or
+	 * open-ended while an item that is still out is past that time.
+	 *
+	 * @param \DateTimeImmutable $now Current time.
+	 * @return int
+	 */
+	public function blocks_until( \DateTimeImmutable $now ): int {
+		if ( $this->is_out() && $this->blocked_until <= $now ) {
+			return PHP_INT_MAX;
+		}
+		return $this->blocked_until->getTimestamp();
+	}
+
+	/**
 	 * Statuses during which the item is not available to others.
-	 * A hold only counts until it expires.
+	 * A hold only counts until it expires; a returned or completed rental only during the
+	 * buffer after its return.
 	 *
 	 * @return string[]
 	 */
 	public static function blocking_statuses(): array {
-		$statuses = array( self::STATUS_HOLD, self::STATUS_RESERVED, self::STATUS_PICKED_UP, self::STATUS_OVERDUE );
+		$statuses = array( self::STATUS_HOLD, self::STATUS_RESERVED, self::STATUS_PICKED_UP, self::STATUS_OVERDUE, self::STATUS_RETURNED, self::STATUS_COMPLETED );
 
 		/**
 		 * Filters the booking statuses that make an item unavailable for other rentals.

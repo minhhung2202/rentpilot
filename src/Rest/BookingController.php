@@ -291,12 +291,15 @@ final class BookingController {
 				function ( float $price ) use ( $product ): float {
 					return $this->display_price( $product, $price );
 				},
-				array( $this, 'format_amount' )
+				array( $this, 'format_amount' ),
+				wc_get_price_decimals()
 			);
 			$data     += array(
 				'rental_time' => $summary->rental_time( $base_unit, $period->minutes(), $quote->base_units(), $qty ),
 				'lines'       => $summary->lines( $quote, $base_unit, $qty ),
-				'duration'    => UnitLabels::count( $base_unit, $quote->base_units() ),
+				'duration'    => 'hour' === $base_unit
+					? QuoteSummary::length( $base_unit, $period->minutes() )
+					: UnitLabels::count( $base_unit, (int) round( $quote->base_units() ) ),
 				'discount'    => $quote->discount(),
 				'rental'      => $this->money( $product, $quote->rental(), true ),
 				'deposit'     => $this->money( $product, $quote->deposit(), false ),

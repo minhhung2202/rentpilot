@@ -59,9 +59,10 @@ final class QuoteService {
 	 * @param string               $end        End (hourly) or return date, same format.
 	 * @param int                  $qty        Quantity.
 	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param int                  $exclude_id Booking to leave out of availability (the cart line's own hold), 0 for none.
 	 * @return QuoteResult
 	 */
-	public function quote( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, \DateTimeImmutable $now ): QuoteResult {
+	public function quote( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, \DateTimeImmutable $now, int $exclude_id = 0 ): QuoteResult {
 		try {
 			$period = $this->periods->from_input( $settings, $start, $end );
 		} catch ( \InvalidArgumentException $e ) {
@@ -69,18 +70,14 @@ final class QuoteService {
 		}
 
 		$errors = $rules->check( $settings, $period, $now );
-		$units  = AvailabilityService::units( $settings );
 
 		if ( $qty < 1 ) {
 			$errors['invalid_quantity'] = __( 'Please choose a quantity of at least 1.', 'rentpilot' );
 		} elseif ( array() === $errors ) {
 			// Only look up bookings for a period the rules allow.
-			$free = min( $units, $this->availability->available_units( $product_id, $settings, $period, $now ) );
+			$free = $this->free_units( $product_id, $settings, $period, $now, $exclude_id );
 			if ( $free < $qty ) {
-				$errors['unavailable'] = 0 === $free
-					? __( 'This item is not available for the chosen period.', 'rentpilot' )
-					/* translators: %d: number of items still free for the chosen period. */
-					: sprintf( _n( 'Only %d item is available for the chosen period.', 'Only %d items are available for the chosen period.', $free, 'rentpilot' ), $free );
+				$errors['unavailable'] = self::unavailable_message( $free );
 			}
 		}
 
@@ -90,5 +87,32 @@ final class QuoteService {
 		}
 
 		return new QuoteResult( $period, $quote, $errors );
+	}
+
+	/**
+	 * Items free for a period, never more than the product has.
+	 *
+	 * @param int                  $product_id Product ID.
+	 * @param array<string, mixed> $settings   Rental settings.
+	 * @param RentalPeriod         $period     Period.
+	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param int                  $exclude_id Booking to leave out, 0 for none.
+	 * @return int
+	 */
+	public function free_units( int $product_id, array $settings, RentalPeriod $period, \DateTimeImmutable $now, int $exclude_id = 0 ): int {
+		return min( AvailabilityService::units( $settings ), $this->availability->available_units( $product_id, $settings, $period, $now, $exclude_id ) );
+	}
+
+	/**
+	 * Message for a request that asks for more items than are free.
+	 *
+	 * @param int $free Items still free.
+	 * @return string
+	 */
+	public static function unavailable_message( int $free ): string {
+		return 0 === $free
+			? __( 'This item is not available for the chosen period.', 'rentpilot' )
+			/* translators: %d: number of items still free for the chosen period. */
+			: sprintf( _n( 'Only %d item is available for the chosen period.', 'Only %d items are available for the chosen period.', $free, 'rentpilot' ), $free );
 	}
 }

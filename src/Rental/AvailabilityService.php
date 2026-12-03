@@ -53,7 +53,7 @@ final class AvailabilityService {
 		$now      = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		$bookings = $this->bookings->find_blocking( $product_id, $from, $to, $now, $exclude_id );
 
-		$free = self::units( $settings ) - self::peak_usage( self::to_intervals( $bookings ), $from->getTimestamp(), $to->getTimestamp() );
+		$free = self::units( $settings ) - self::peak_usage( self::to_intervals( $bookings, $now ), $from->getTimestamp(), $to->getTimestamp() );
 
 		/**
 		 * Filters how many items of a rental product are free for a period.
@@ -93,7 +93,7 @@ final class AvailabilityService {
 	 */
 	public function intervals( int $product_id, \DateTimeImmutable $from, \DateTimeImmutable $to, ?\DateTimeImmutable $now = null ): array {
 		$now = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
-		return self::to_intervals( $this->bookings->find_blocking( $product_id, $from, $to, $now ) );
+		return self::to_intervals( $this->bookings->find_blocking( $product_id, $from, $to, $now ), $now );
 	}
 
 	/**
@@ -118,17 +118,19 @@ final class AvailabilityService {
 	}
 
 	/**
-	 * Bookings as intervals from their start until the end of their buffer.
+	 * Bookings as intervals from their start until the end of their buffer, or open-ended for
+	 * an item that is still out after that time.
 	 *
-	 * @param Booking[] $bookings Bookings.
+	 * @param Booking[]          $bookings Bookings.
+	 * @param \DateTimeImmutable $now      Current time.
 	 * @return list<array{start: int, end: int, qty: int}>
 	 */
-	private static function to_intervals( array $bookings ): array {
+	private static function to_intervals( array $bookings, \DateTimeImmutable $now ): array {
 		$intervals = array();
 		foreach ( $bookings as $booking ) {
 			$intervals[] = array(
 				'start' => $booking->start->getTimestamp(),
-				'end'   => $booking->blocked_until->getTimestamp(),
+				'end'   => $booking->blocks_until( $now ),
 				'qty'   => $booking->qty,
 			);
 		}

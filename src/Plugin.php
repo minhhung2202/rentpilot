@@ -15,6 +15,11 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 
 	/**
+	 * Hourly WP-Cron hook: deletes expired cart holds and releases the items of abandoned unpaid orders.
+	 */
+	const CLEANUP_HOOK = 'rentpilot_cleanup_holds';
+
+	/**
 	 * Single instance.
 	 *
 	 * @var Plugin|null
@@ -53,14 +58,47 @@ final class Plugin {
 			( new Product\Admin\ProductPanel() )->register();
 		}
 
-		$availability = new Rental\AvailabilityService( new Rental\BookingRepository() );
+		$bookings     = new Rental\BookingRepository();
+		$availability = new Rental\AvailabilityService( $bookings );
 		$calculator   = Rental\PriceCalculator::for_store();
 		$quotes       = new Rental\QuoteService( $availability, $calculator, Rental\PeriodFactory::for_store() );
+		$holds        = new Rental\HoldService( $bookings, $quotes );
 
 		( new Rest\BookingController( $availability, $quotes ) )->register();
 		( new Frontend\Assets() )->register();
 		( new Frontend\BookingForm() )->register();
 		( new Frontend\PriceDetails( $calculator ) )->register();
+		( new Cart\CartItems( $holds, $calculator ) )->register();
+		( new Cart\DepositFees( $calculator ) )->register();
+		( new Cart\StoreApi( $quotes ) )->register();
+		$orders = new Order\OrderBookings( $holds, $bookings, $calculator );
+		$orders->register();
+
+		$rentals = new Order\RentalActions( $bookings, new Rental\Lifecycle( $bookings, $availability ), Rental\LateFee::for_store() );
+		$rentals->register();
+		( new Order\RefundSync( $rentals ) )->register();
+		if ( is_admin() ) {
+			( new Admin\OrderRentalsBox( $rentals ) )->register();
+		}
+		add_action(
+			Order\RentalActions::OVERDUE_HOOK,
+			static function () use ( $rentals ): void {
+				$rentals->check_overdue();
+			},
+			10,
+			0
+		);
+
+		add_action(
+			self::CLEANUP_HOOK,
+			static function () use ( $holds, $orders ): void {
+				$holds->delete_expired();
+				$orders->release_unpaid_orders();
+			},
+			10,
+			0
+		);
+		add_action( 'init', array( $this, 'schedule_cleanup' ) );
 
 		/**
 		 * Fires after RentPilot has loaded. Modules (product type, pricing, availability…) hook in here.
@@ -70,6 +108,17 @@ final class Plugin {
 		 * @param Plugin $plugin Plugin instance.
 		 */
 		do_action( 'rentpilot_loaded', $this );
+	}
+
+	/**
+	 * Schedule the hourly cleanup of expired cart holds and the hourly overdue check, once.
+	 */
+	public function schedule_cleanup(): void {
+		foreach ( array( self::CLEANUP_HOOK, Order\RentalActions::OVERDUE_HOOK ) as $hook ) {
+			if ( false === wp_next_scheduled( $hook ) ) {
+				wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', $hook );
+			}
+		}
 	}
 
 	/**

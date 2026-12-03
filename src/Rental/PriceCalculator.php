@@ -16,10 +16,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * The customer always pays the cheapest of these, never a combination of discounts:
  *
- * - Base unit only: the length rounded up to whole base units, times the base rate. Hourly
- *   rentals with a starting package pay the package price for the first hours (also when the
- *   rental is shorter) plus the hourly rate after it. A duration discount, if one applies,
- *   is taken off this price only.
+ * - Base unit only: the length in base units times the base rate. Hourly rentals are charged
+ *   for the exact time (2 hours 30 minutes is 2.5 hours); days, weeks and months are rounded
+ *   up to whole units. Hourly rentals with a starting package pay the package price for the
+ *   first hours (also when the rental is shorter) plus the hourly rate after it. A duration
+ *   discount, if one applies, is taken off this price only.
  * - Longer units: any mix of the offered longer units (week, month…) and base units, such as
  *   1 week + 2 days, or one more longer unit when that is cheaper than the remainder.
  */
@@ -67,7 +68,7 @@ final class PriceCalculator {
 			return null;
 		}
 
-		$base_units = (int) ceil( $minutes / RentalSettings::UNIT_MINUTES[ $base_unit ] );
+		$base_units = self::count( $minutes, $base_unit );
 		$package    = $this->package( $pricing, $base_unit );
 
 		$discount     = $this->tier_discount( (array) ( $pricing['tiers'] ?? array() ), $base_units );
@@ -86,6 +87,8 @@ final class PriceCalculator {
 
 		/**
 		 * Filters the rental price of a rental, before rounding and before the deposit is worked out.
+		 * The result is split evenly over the items and rounded per item, so that a cart line
+		 * (item price × quantity) always matches the quote.
 		 *
 		 * @since 0.1.0
 		 *
@@ -96,8 +99,10 @@ final class PriceCalculator {
 		 */
 		$price = (float) apply_filters( 'rentpilot_rental_price', $price * $quantity, $settings, $minutes, $quantity );
 
-		$rental  = round( max( 0.0, $price ), $this->decimals );
-		$deposit = round( $this->deposit( (array) ( $settings['deposit'] ?? array() ), $rental, $quantity ), $this->decimals );
+		// Rounded per item, so a cart line (item price × quantity) always matches the quote.
+		$per_item = $this->money( max( 0.0, $price ) / $quantity );
+		$rental   = round( $per_item * $quantity, $this->decimals );
+		$deposit  = round( $this->money( $this->deposit( (array) ( $settings['deposit'] ?? array() ), $per_item ) ) * $quantity, $this->decimals );
 
 		$breakdown = array(
 			'package' => $mix['package'] ? $package : null,
@@ -112,6 +117,40 @@ final class PriceCalculator {
 		}
 
 		return new Quote( $rental, $deposit, $base_units, $discount, $breakdown );
+	}
+
+	/**
+	 * An amount rounded to the price decimals. Float noise is cut off first, so an amount that is
+	 * exactly half a cent (such as 1.5 hours × 1.15 = 1.725) rounds up as it should.
+	 *
+	 * @param float $amount Amount.
+	 * @return float
+	 */
+	private function money( float $amount ): float {
+		return round( round( $amount, 8 ), $this->decimals );
+	}
+
+	/**
+	 * Length in a unit: exact for hours, rounded up to whole units for days, weeks and months.
+	 *
+	 * @param int    $minutes Length in minutes.
+	 * @param string $unit    Unit.
+	 * @return float
+	 */
+	private static function count( int $minutes, string $unit ): float {
+		$length = RentalSettings::UNIT_MINUTES[ $unit ];
+		return 'hour' === $unit ? $minutes / $length : (float) ceil( $minutes / $length );
+	}
+
+	/**
+	 * A unit count as stored in the breakdown: hours keep their fraction, other units are whole.
+	 *
+	 * @param string $unit  Unit.
+	 * @param float  $count Count.
+	 * @return int|float
+	 */
+	private static function stored_count( string $unit, float $count ) {
+		return 'hour' === $unit ? $count : (int) round( $count );
 	}
 
 	/**
@@ -161,26 +200,26 @@ final class PriceCalculator {
 	/**
 	 * Price of a number of base units, with the starting package when given.
 	 *
-	 * @param int                                  $units     Base units.
+	 * @param float                                $units     Base units (hours may have a fraction).
 	 * @param string                               $base_unit Base unit.
 	 * @param float                                $rate      Base rate.
 	 * @param array{hours: int, price: float}|null $package   Starting package.
-	 * @return array{price: float, package: bool, units: array<string, int>}
+	 * @return array{price: float, package: bool, units: array<string, int|float>}
 	 */
-	private function base_mix( int $units, string $base_unit, float $rate, ?array $package ): array {
+	private function base_mix( float $units, string $base_unit, float $rate, ?array $package ): array {
 		if ( null === $package ) {
 			return array(
 				'price'   => $units * $rate,
 				'package' => false,
-				'units'   => array( $base_unit => $units ),
+				'units'   => array( $base_unit => self::stored_count( $base_unit, $units ) ),
 			);
 		}
 
-		$extra = max( 0, $units - $package['hours'] );
+		$extra = max( 0.0, $units - $package['hours'] );
 		return array(
 			'price'   => $package['price'] + $extra * $rate,
 			'package' => true,
-			'units'   => $extra > 0 ? array( $base_unit => $extra ) : array(),
+			'units'   => $extra > 0 ? array( $base_unit => self::stored_count( $base_unit, $extra ) ) : array(),
 		);
 	}
 
@@ -194,14 +233,14 @@ final class PriceCalculator {
 	 * @param string[]                             $units   Offered units, longest first; the base unit is last.
 	 * @param array<string, float>                 $rates   Offered rates.
 	 * @param array{hours: int, price: float}|null $package Starting package, or null.
-	 * @return array{price: float, package: bool, units: array<string, int>} Price and the units it is made of.
+	 * @return array{price: float, package: bool, units: array<string, int|float>} Price and the units it is made of.
 	 */
 	private function cheapest_mix( int $minutes, array $units, array $rates, ?array $package ): array {
 		$unit   = $units[0];
 		$length = RentalSettings::UNIT_MINUTES[ $unit ];
 
 		if ( 1 === count( $units ) ) {
-			return $this->base_mix( (int) ceil( $minutes / $length ), $unit, $rates[ $unit ], $package );
+			return $this->base_mix( self::count( $minutes, $unit ), $unit, $rates[ $unit ], $package );
 		}
 
 		$shorter = array_slice( $units, 1 );
@@ -240,7 +279,7 @@ final class PriceCalculator {
 	 * @param string $unit  Unit.
 	 * @param int    $count Count.
 	 * @param float  $rate  Rate.
-	 * @return array{price: float, package: bool, units: array<string, int>}
+	 * @return array{price: float, package: bool, units: array<string, int|float>}
 	 */
 	private function only( string $unit, int $count, float $rate ): array {
 		return array(
@@ -253,9 +292,9 @@ final class PriceCalculator {
 	/**
 	 * The cheaper of two prices; the first one on a tie.
 	 *
-	 * @param array{price: float, package: bool, units: array<string, int>} $current   Current best.
-	 * @param array{price: float, package: bool, units: array<string, int>} $candidate Candidate.
-	 * @return array{price: float, package: bool, units: array<string, int>}
+	 * @param array{price: float, package: bool, units: array<string, int|float>} $current   Current best.
+	 * @param array{price: float, package: bool, units: array<string, int|float>} $candidate Candidate.
+	 * @return array{price: float, package: bool, units: array<string, int|float>}
 	 */
 	private function cheaper( array $current, array $candidate ): array {
 		return $candidate['price'] < $current['price'] ? $candidate : $current;
@@ -265,10 +304,10 @@ final class PriceCalculator {
 	 * Duration discount for a length: the tier with the highest minimum the length reaches.
 	 *
 	 * @param array<int, mixed> $tiers      Tiers (min in base units, discount in percent).
-	 * @param int               $base_units Length in base units.
+	 * @param float             $base_units Length in base units.
 	 * @return float Discount in percent, 0 when none applies.
 	 */
-	private function tier_discount( array $tiers, int $base_units ): float {
+	private function tier_discount( array $tiers, float $base_units ): float {
 		$best_min = 0;
 		$discount = 0.0;
 		foreach ( $tiers as $tier ) {
@@ -282,14 +321,13 @@ final class PriceCalculator {
 	}
 
 	/**
-	 * Security deposit: a fixed amount per item, or a percentage of the rental price.
+	 * Security deposit of one item: a fixed amount, or a percentage of the item's rental price.
 	 *
 	 * @param array<string, mixed> $deposit  Deposit settings.
-	 * @param float                $rental   Rental price for all items.
-	 * @param int                  $quantity Number of items.
+	 * @param float                $per_item Rental price of one item.
 	 * @return float
 	 */
-	private function deposit( array $deposit, float $rental, int $quantity ): float {
+	private function deposit( array $deposit, float $per_item ): float {
 		$amount = $deposit['amount'] ?? '';
 		if ( ! is_numeric( $amount ) ) {
 			return 0.0;
@@ -297,9 +335,9 @@ final class PriceCalculator {
 
 		switch ( $deposit['type'] ?? 'none' ) {
 			case 'fixed':
-				return (float) $amount * $quantity;
+				return (float) $amount;
 			case 'percent':
-				return $rental * (float) $amount / 100;
+				return $per_item * (float) $amount / 100;
 			default:
 				return 0.0;
 		}
