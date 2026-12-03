@@ -272,11 +272,27 @@ class HoldService {
 	public function cancel_order( int $order_id ): array {
 		$cancelled = array();
 		foreach ( $this->bookings->find_by_order( $order_id ) as $booking ) {
-			if ( Booking::STATUS_RESERVED === $booking->status ) {
-				$booking->status = Booking::STATUS_CANCELLED;
-				if ( $this->bookings->update( $booking ) ) {
-					$cancelled[] = $booking;
-				}
+			if ( Booking::STATUS_RESERVED !== $booking->status ) {
+				continue;
+			}
+			try {
+				// Re-read under the lock so a pickup recorded meanwhile is not overwritten.
+				$done = $this->bookings->with_product_lock(
+					$booking->product_id,
+					function () use ( $booking ): ?Booking {
+						$current = $this->bookings->get( $booking->id );
+						if ( null === $current || Booking::STATUS_RESERVED !== $current->status ) {
+							return null;
+						}
+						$current->status = Booking::STATUS_CANCELLED;
+						return $this->bookings->update( $current ) ? $current : null;
+					}
+				);
+			} catch ( \RuntimeException $e ) {
+				$done = null;
+			}
+			if ( null !== $done ) {
+				$cancelled[] = $done;
 			}
 		}
 		return $cancelled;
