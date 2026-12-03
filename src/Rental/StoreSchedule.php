@@ -13,10 +13,43 @@ defined( 'ABSPATH' ) || exit;
  * Closed weekdays, closed dates (holidays) and opening hours for pickups and returns.
  *
  * A rental may run through closed days; only its pickup and return must fall on open days
- * and, for hourly rentals, within opening hours. Until the store settings page exists the
- * schedule is always open; stores change it with the `rentpilot_store_schedule` filter.
+ * and, for hourly rentals, within opening hours. The store sets them under WooCommerce ›
+ * Settings › Products › Rentals; the `rentpilot_store_schedule` filter can change them per product.
  */
 final class StoreSchedule {
+
+	/**
+	 * Option: closed weekdays, as keys of WEEKDAYS.
+	 */
+	const OPTION_CLOSED_WEEKDAYS = 'rentpilot_closed_weekdays';
+
+	/**
+	 * Option: closed dates, one `Y-m-d` per line.
+	 */
+	const OPTION_CLOSED_DATES = 'rentpilot_closed_dates';
+
+	/**
+	 * Option: opening time `H:i`, empty for midnight.
+	 */
+	const OPTION_OPENS = 'rentpilot_opens';
+
+	/**
+	 * Option: closing time `H:i`, empty for the end of the day.
+	 */
+	const OPTION_CLOSES = 'rentpilot_closes';
+
+	/**
+	 * Weekday keys used in the settings (not numbers: WooCommerce drops "0" from multiselects).
+	 */
+	const WEEKDAYS = array(
+		'sun' => 0,
+		'mon' => 1,
+		'tue' => 2,
+		'wed' => 3,
+		'thu' => 4,
+		'fri' => 5,
+		'sat' => 6,
+	);
 
 	/**
 	 * Closed weekdays, 0 (Sunday) to 6 (Saturday).
@@ -85,12 +118,7 @@ final class StoreSchedule {
 	 * @return self
 	 */
 	public static function for_product( \WC_Product $product ): self {
-		$defaults = array(
-			'closed_weekdays' => array(),
-			'closed_dates'    => array(),
-			'opens'           => '00:00',
-			'closes'          => '24:00',
-		);
+		$defaults = self::store_settings();
 
 		/**
 		 * Filters the days and hours a store hands out and takes back rentals.
@@ -106,6 +134,65 @@ final class StoreSchedule {
 		 * @param \WC_Product          $product  Product.
 		 */
 		return new self( (array) apply_filters( 'rentpilot_store_schedule', $defaults, $product ) );
+	}
+
+	/**
+	 * The store-wide schedule from the settings.
+	 *
+	 * @return array{closed_weekdays: int[], closed_dates: string[], opens: string, closes: string}
+	 */
+	public static function store_settings(): array {
+		$weekdays = array();
+		foreach ( (array) get_option( self::OPTION_CLOSED_WEEKDAYS, array() ) as $key ) {
+			if ( is_string( $key ) && isset( self::WEEKDAYS[ $key ] ) ) {
+				$weekdays[] = self::WEEKDAYS[ $key ];
+			}
+		}
+		$opens  = (string) get_option( self::OPTION_OPENS, '' );
+		$closes = (string) get_option( self::OPTION_CLOSES, '' );
+
+		return array(
+			'closed_weekdays' => $weekdays,
+			'closed_dates'    => self::parse_dates( (string) get_option( self::OPTION_CLOSED_DATES, '' ) )['dates'],
+			'opens'           => self::is_time( $opens ) ? $opens : '00:00',
+			'closes'          => self::is_time( $closes ) ? $closes : '24:00',
+		);
+	}
+
+	/**
+	 * Read dates typed one per line (or separated by commas): valid `Y-m-d` dates, sorted and
+	 * without duplicates, and the parts that are not valid dates.
+	 *
+	 * @param string $text Text.
+	 * @return array{dates: string[], invalid: string[]}
+	 */
+	public static function parse_dates( string $text ): array {
+		$dates   = array();
+		$invalid = array();
+		$parts   = preg_split( '/[\s,]+/', $text, -1, PREG_SPLIT_NO_EMPTY );
+		foreach ( false === $parts ? array() : $parts as $part ) {
+			$date = \DateTimeImmutable::createFromFormat( '!Y-m-d', $part );
+			if ( false !== $date && $date->format( 'Y-m-d' ) === $part ) {
+				$dates[ $part ] = $part;
+			} else {
+				$invalid[] = $part;
+			}
+		}
+		ksort( $dates );
+		return array(
+			'dates'   => array_values( $dates ),
+			'invalid' => $invalid,
+		);
+	}
+
+	/**
+	 * Whether a value is a time `H:i` from 00:00 to 23:59.
+	 *
+	 * @param string $value Value.
+	 * @return bool
+	 */
+	public static function is_time( string $value ): bool {
+		return 1 === preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $value );
 	}
 
 	/**
