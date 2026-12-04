@@ -143,7 +143,8 @@ final class Notifier {
 		$query = array(
 			'pickup'  => array(
 				'statuses'   => array( Booking::STATUS_RESERVED ),
-				'start_from' => $now,
+				// A day rental starts at midnight but is picked up at opening time.
+				'start_from' => $now->modify( '-1 day' ),
 				'start_to'   => $ahead,
 				'orderby'    => 'start',
 			),
@@ -192,8 +193,15 @@ final class Notifier {
 					$rentals[] = $rental;
 				}
 			}
-			if ( array() !== $rentals ) {
-				$email->trigger( $order, RentalRows::rows( $rentals ), $this->details( $kind, $order, $rentals ) );
+			if ( array() === $rentals ) {
+				continue;
+			}
+			$sent = $email->trigger( $order, RentalRows::rows( $rentals ), $this->details( $kind, $order, $rentals ) );
+			if ( ! $sent && '' !== $order->get_billing_email() ) {
+				// Not sent (e.g. the mail server failed): release the claims so the next run tries again.
+				foreach ( $rentals as $rental ) {
+					wc_delete_order_item_meta( $rental->id(), self::meta_key( $kind ) );
+				}
 			}
 		}
 	}
@@ -229,12 +237,18 @@ final class Notifier {
 			return $target;
 		}
 
-		$send_at = self::event( $kind, $booking, $item )->modify( '-' . $lead . ' hours' );
-		if ( $now < $send_at ) {
+		$event   = self::event( $kind, $booking, $item );
+		$send_at = $event->modify( '-' . $lead . ' hours' );
+		if ( $now < $send_at || $now >= $event ) {
 			return null;
 		}
-		// Booked after the reminder time: the order email has just told the customer.
-		if ( 'pickup' === $kind && null !== $booking->created && $booking->created > $send_at ) {
+		// Ordered or paid after the reminder time: the order email has just told the customer.
+		$ordered = $order->get_date_paid() ?? $order->get_date_created();
+		if ( 'pickup' === $kind && null !== $ordered && $ordered->getTimestamp() > $send_at->getTimestamp() ) {
+			return null;
+		}
+		// Picked up after the reminder time: the customer has just been told the return time.
+		if ( 'return' === $kind && null !== $booking->picked_up && $booking->picked_up > $send_at ) {
 			return null;
 		}
 		return $target;
@@ -281,7 +295,7 @@ final class Notifier {
 	 * @return array<string, mixed>
 	 */
 	private function details( string $kind, \WC_Order $order, array $rentals ): array {
-		$hours = RentalRows::opening_hours( StoreSchedule::store_settings() );
+		$hours = RentalRows::opening_hours( RentalRows::schedule( $rentals ) );
 		if ( 'pickup' === $kind ) {
 			return array(
 				'payment_pending' => $order->has_status( 'on-hold' ),
@@ -318,8 +332,9 @@ final class Notifier {
 		if ( false === $at ) {
 			return $time;
 		}
-		$opens = explode( ':', StoreSchedule::store_settings()['opens'] );
-		return $at->setTime( (int) $opens[0], (int) ( $opens[1] ?? 0 ) );
+		$product  = $item->get_product();
+		$schedule = $product instanceof \WC_Product ? StoreSchedule::for_product( $product ) : new StoreSchedule( StoreSchedule::store_settings() );
+		return $at->setTime( intdiv( $schedule->opens(), 60 ), $schedule->opens() % 60 );
 	}
 
 	/**
