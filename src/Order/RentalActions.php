@@ -790,7 +790,7 @@ final class RentalActions {
 			$note .= ' ' . sprintf( __( 'Not covered by the deposit: %s.', 'rentpilot' ), self::money( $order, $settlement->owed() ) );
 		}
 		if ( '' !== $damage_note ) {
-			/* translators: %s: damage note. */
+			/* translators: %s: damage note written by the store. */
 			$note .= ' ' . sprintf( __( 'Damage: %s', 'rentpilot' ), $damage_note );
 		}
 		return $note;

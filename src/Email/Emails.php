@@ -11,7 +11,6 @@ use RentPilot\Order\RentalActions;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\Booking;
 use RentPilot\Rental\BookingRepository;
-use RentPilot\Rental\StoreSchedule;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -25,7 +24,7 @@ final class Emails {
 	/**
 	 * Email group shown in WooCommerce › Settings › Emails.
 	 */
-	const GROUP = 'rentals';
+	const GROUP = 'rentpilot-rentals';
 
 	/**
 	 * Email classes, by the key they are registered under.
@@ -129,7 +128,7 @@ final class Emails {
 	 */
 	public function preview( $email ) {
 		if ( $email instanceof RentalEmail ) {
-			$email->rentals = RentalRows::sample();
+			$email->rentals = RentalRows::sample( $email instanceof OverdueNotice );
 			$email->details = $email->sample_details();
 		}
 		return $email;
@@ -223,7 +222,7 @@ final class Emails {
 				'order'         => $order,
 				'deposit'       => $deposit,
 				'late_fee'      => $late_fee,
-				'opening_hours' => RentalRows::opening_hours( StoreSchedule::store_settings() ),
+				'opening_hours' => RentalRows::opening_hours( RentalRows::schedule( $rentals ) ),
 				'email'         => $email,
 			),
 			'',

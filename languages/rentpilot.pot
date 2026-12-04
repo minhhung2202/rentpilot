@@ -1,0 +1,1864 @@
+# Copyright (C) 2026 Minh Hung
+# This file is distributed under the GPL-3.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: RentPilot – Rental System for WooCommerce 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/minhhung2202/rentpilot/issues\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-04T04:38:26+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: rentpilot\n"
+
+#. Plugin Name of the plugin
+#: rentpilot.php
+msgid "RentPilot – Rental System for WooCommerce"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: rentpilot.php
+msgid "https://woocommerce.com/products/rentpilot/"
+msgstr ""
+
+#. Description of the plugin
+#: rentpilot.php
+msgid "Rent products by the hour, day, week or month with availability calendar, security deposits and late fees."
+msgstr ""
+
+#. Author of the plugin
+#: rentpilot.php
+msgid "Minh Hung"
+msgstr ""
+
+#. Author URI of the plugin
+#: rentpilot.php
+msgid "https://github.com/minhhung2202"
+msgstr ""
+
+#: src/Account/RentalsTab.php:95
+#: src/Account/RentalsTab.php:110
+#: src/Admin/OrderRentalsBox.php:85
+#: src/Admin/RentalsPage.php:88
+#: src/Admin/RentalsPage.php:89
+#: src/Admin/RentalsPage.php:106
+#: src/Admin/RentalsPage.php:159
+#: src/Admin/SettingsSection.php:82
+#: src/Email/Emails.php:119
+msgid "Rentals"
+msgstr ""
+
+#: src/Account/RentalsTab.php:190
+msgid "Rental status"
+msgstr ""
+
+#: src/Account/RentalsTab.php:205
+msgid "Awaiting payment"
+msgstr ""
+
+#: src/Account/RentalsTab.php:208
+msgid "Upcoming"
+msgstr ""
+
+#: src/Account/RentalsTab.php:209
+msgid "With you"
+msgstr ""
+
+#: src/Account/RentalsTab.php:210
+#: src/Admin/DashboardWidget.php:62
+#: src/Admin/OrderRentalsView.php:50
+msgid "Overdue"
+msgstr ""
+
+#: src/Account/RentalsTab.php:211
+#: src/Admin/OrderRentalsView.php:51
+#: src/Admin/OrderRentalsView.php:128
+msgid "Returned"
+msgstr ""
+
+#: src/Account/RentalsTab.php:212
+#: src/Admin/OrderRentalsView.php:52
+msgid "Completed"
+msgstr ""
+
+#: src/Account/RentalsTab.php:213
+#: src/Admin/OrderRentalsView.php:53
+msgid "Cancelled"
+msgstr ""
+
+#: src/Admin/BookingRows.php:153
+#: src/Admin/RentalsQuery.php:187
+msgid "(deleted product)"
+msgstr ""
+
+#: src/Admin/BookingRows.php:168
+msgid "Guest"
+msgstr ""
+
+#. translators: 1: date, 2: time.
+#: src/Admin/BookingRows.php:188
+#: src/Frontend/PeriodText.php:61
+#: src/Frontend/PeriodText.php:73
+#, php-format
+msgctxt "rental date and time"
+msgid "%1$s, %2$s"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:49
+msgid "Rentals today"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:60
+msgid "To hand out"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:61
+msgid "To collect"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:75
+msgid "All rentals"
+msgstr ""
+
+#: src/Admin/OrderRentalsBox.php:125
+msgid "Cancel this rental? Its items become free for other customers. Refund any money yourself with the Refund button."
+msgstr ""
+
+#. translators: %s: amount.
+#: src/Admin/OrderRentalsBox.php:127
+#, php-format
+msgid "Settle this return and refund %s to the customer?"
+msgstr ""
+
+#: src/Admin/OrderRentalsBox.php:128
+msgid "The request failed. Reload the page and try again."
+msgstr ""
+
+#: src/Admin/OrderRentalsBox.php:129
+msgid "Saving…"
+msgstr ""
+
+#: src/Admin/OrderRentalsBox.php:143
+msgid "You are not allowed to change orders."
+msgstr ""
+
+#: src/Admin/OrderRentalsBox.php:152
+msgid "This rental item was not found."
+msgstr ""
+
+#: src/Admin/OrderRentalsBox.php:185
+msgid "Unknown rental action."
+msgstr ""
+
+#: src/Admin/OrderRentalsBox.php:209
+msgid "Enter a valid date and time."
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:47
+msgid "In a cart"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:48
+msgid "Reserved"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:49
+#: src/Admin/OrderRentalsView.php:125
+msgid "Picked up"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:74
+msgid "No items are reserved for this line."
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:121
+msgid "Planned pickup"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:122
+msgid "Planned return"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:147
+#: build/booking-form.js:1
+msgid "Pickup time"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:149
+msgid "Mark picked up"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:151
+msgid "Cancel rental"
+msgstr ""
+
+#. translators: %s: late fee.
+#: src/Admin/OrderRentalsView.php:160
+#, php-format
+msgid "Late fee if returned now: %s"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:162
+#: build/booking-form.js:1
+msgid "Return time"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:164
+msgid "Mark returned"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:167
+msgid "Undo pickup"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:195
+msgid "This order is not paid yet, so there is no deposit to refund: every fee is owed by the customer. Settle after the payment arrives to take the fees from the deposit."
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:199
+msgid "Deposit paid"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:200
+msgid "Deposit that can be refunded"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:204
+#: src/Admin/OrderRentalsView.php:252
+#: src/Product/Admin/RentalPanelView.php:264
+#: templates/emails/plain/rentpilot-return-summary.php:48
+#: templates/emails/rentpilot-return-summary.php:55
+msgid "Late fee"
+msgstr ""
+
+#. translators: %s: calculated late fee.
+#: src/Admin/OrderRentalsView.php:207
+#, php-format
+msgid "Calculated: %s. Lower it to waive part of the fee."
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:212
+#: src/Admin/OrderRentalsView.php:253
+#: templates/emails/plain/rentpilot-return-summary.php:49
+#: templates/emails/rentpilot-return-summary.php:56
+msgid "Damage fee"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:217
+#: src/Admin/OrderRentalsView.php:269
+msgid "Damage note"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:221
+msgid "Refund to customer"
+msgstr ""
+
+#. translators: %s: payment method name.
+#: src/Admin/OrderRentalsView.php:232
+#, php-format
+msgid "Refund through %s"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:235
+msgid "The payment method cannot refund online: the refund is recorded and you pay the customer back yourself."
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:239
+msgid "Settle return"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:241
+msgid "Undo return"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:254
+msgid "Deposit kept"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:255
+msgid "Deposit refunded"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:265
+msgid "Late fee waived"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:272
+msgid "Not covered by the deposit"
+msgstr ""
+
+#. translators: %s: order number.
+#: src/Admin/OrderRentalsView.php:286
+#, php-format
+msgid "order #%s"
+msgstr ""
+
+#. translators: 1: link to the order, 2: order status.
+#: src/Admin/OrderRentalsView.php:291
+#, php-format
+msgid "Payment requested in %1$s (%2$s)."
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:301
+msgid "Email the payment link to the customer"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:303
+msgid "Request payment"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:322
+msgid "Leave empty to use the current time."
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:78
+msgid "There are too many rentals to show them all. Choose a product or the week view."
+msgstr ""
+
+#. translators: 1: first day, 2: last day.
+#: src/Admin/RentalsCalendar.php:84
+#, php-format
+msgid "%1$s – %2$s"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:90
+#: src/Product/Admin/ProductPanel.php:52
+msgid "Rental"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:103
+#: src/Admin/RentalsCalendar.php:114
+msgid "No rentals in this range."
+msgstr ""
+
+#. translators: %d: number of items in stock.
+#: src/Admin/RentalsCalendar.php:110
+#, php-format
+msgid "(%d in stock)"
+msgid_plural "(%d in stock)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/RentalsCalendar.php:143
+msgid "Month"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:144
+msgid "Week"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:164
+#: src/Admin/RentalsListTable.php:171
+msgid "Filter by product"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:166
+#: src/Admin/RentalsListTable.php:173
+msgid "All products"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:171
+#: src/Admin/RentalsListTable.php:190
+msgid "Filter"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:179
+msgid "‹ Previous week"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:179
+msgid "‹ Previous month"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:181
+msgid "Today"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:183
+msgid "Next week ›"
+msgstr ""
+
+#: src/Admin/RentalsCalendar.php:183
+msgid "Next month ›"
+msgstr ""
+
+#. translators: 1: order number, 2: status, 3: pickup, 4: return.
+#: src/Admin/RentalsCalendar.php:215
+#, php-format
+msgid "Order #%1$s, %2$s, %3$s to %4$s"
+msgstr ""
+
+#. translators: 1: rental description, 2: time the item is free again.
+#: src/Admin/RentalsCalendar.php:223
+#, php-format
+msgid "%1$s; turnaround until %2$s"
+msgstr ""
+
+#. translators: %s: order number.
+#: src/Admin/RentalsCalendar.php:238
+#, php-format
+msgid "#%s"
+msgstr ""
+
+#. translators: 1: order number, 2: quantity.
+#: src/Admin/RentalsCalendar.php:241
+#, php-format
+msgid "#%1$s × %2$d"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:57
+#: templates/myaccount/rentals.php:40
+#: templates/myaccount/rentals.php:60
+msgid "Order"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:58
+#: templates/emails/rentpilot-rental-items.php:20
+#: templates/myaccount/rentals.php:36
+#: templates/myaccount/rentals.php:47
+#: build/booking-form-editor.js:1
+msgid "Product"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:59
+msgid "Qty"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:60
+#: src/Frontend/PeriodText.php:31
+#: templates/emails/plain/rentpilot-rental-items.php:19
+#: templates/emails/rentpilot-rental-items.php:23
+#: templates/myaccount/rentals.php:37
+#: templates/myaccount/rentals.php:57
+msgid "Pickup"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:61
+#: src/Frontend/PeriodText.php:35
+#: templates/emails/plain/rentpilot-rental-items.php:22
+#: templates/emails/rentpilot-rental-items.php:26
+#: templates/myaccount/rentals.php:38
+#: templates/myaccount/rentals.php:58
+msgid "Return"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:62
+#: templates/myaccount/rentals.php:39
+#: templates/myaccount/rentals.php:59
+msgid "Status"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:83
+msgid "Table ordered by Pickup."
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:133
+msgid "All"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:134
+msgid "To hand out today"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:135
+msgid "To collect today"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:181
+msgid "Pickup from"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:186
+msgid "Pickup to"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:203
+msgid "No rentals yet. Create a product with the \"Rental\" product type to start taking bookings."
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:205
+msgid "Add a rental product"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:209
+msgid "No rentals found."
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:220
+msgid "(deleted order)"
+msgstr ""
+
+#. translators: 1: order number, 2: customer name.
+#: src/Admin/RentalsListTable.php:223
+#, php-format
+msgid "#%1$s %2$s"
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:283
+msgid "Not enough items: an earlier rental is overdue."
+msgstr ""
+
+#: src/Admin/RentalsListTable.php:322
+msgid "View order"
+msgstr ""
+
+#: src/Admin/RentalsPage.php:162
+msgid "Rentals screens"
+msgstr ""
+
+#: src/Admin/RentalsPage.php:164
+msgid "List"
+msgstr ""
+
+#: src/Admin/RentalsPage.php:165
+msgid "Calendar"
+msgstr ""
+
+#: src/Admin/RentalsPage.php:189
+msgid "Search rentals"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:100
+msgid "Pickup and return"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:102
+msgid "When customers can pick up and bring back rentals. A rental can run through closed days; only its pickup and return must fall on open days and hours."
+msgstr ""
+
+#: src/Admin/SettingsSection.php:106
+msgid "Closed weekdays"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:113
+msgid "Leave empty if you are open every day."
+msgstr ""
+
+#: src/Admin/SettingsSection.php:116
+msgid "Closed dates"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:124
+msgid "Holidays and other closed days, one date per line as YYYY-MM-DD."
+msgstr ""
+
+#: src/Admin/SettingsSection.php:128
+msgid "Opens at"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:132
+msgid "Earliest pickup or return time for rentals booked by the hour. Leave empty for midnight."
+msgstr ""
+
+#: src/Admin/SettingsSection.php:135
+msgid "Closes at"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:139
+msgid "Latest pickup or return time. Leave empty for the end of the day."
+msgstr ""
+
+#: src/Admin/SettingsSection.php:146
+msgid "Data"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:151
+msgid "Remove data on deletion"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:155
+msgid "Delete all bookings and rental settings when RentPilot is deleted. This cannot be undone."
+msgstr ""
+
+#. translators: %s: list of invalid values.
+#: src/Admin/SettingsSection.php:190
+#, php-format
+msgid "Closed dates were not saved. These are not dates in the YYYY-MM-DD format: %s"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:249
+msgid "Opening and closing times were not saved: the store must close after it opens."
+msgstr ""
+
+#: src/Admin/SettingsSection.php:259
+msgid "Settings"
+msgstr ""
+
+#: src/Admin/SettingsSection.php:293
+msgid "This time was not saved: enter it as HH:MM."
+msgstr ""
+
+#. translators: 1: product name, 2: reason.
+#: src/Cart/CartItems.php:225
+#: src/Cart/CartItems.php:274
+#, php-format
+msgid "%1$s: %2$s"
+msgstr ""
+
+#: src/Cart/CartItems.php:465
+#: src/Rental/QuoteService.php:114
+msgid "This item is not available for the chosen period."
+msgstr ""
+
+#. translators: 1: product name, 2: reason, such as "This item is not available for the chosen period."
+#: src/Cart/CartItems.php:475
+#, php-format
+msgid "%1$s was removed from your cart. %2$s"
+msgstr ""
+
+#. translators: 1: product name, 2: quantity.
+#: src/Cart/DepositFees.php:87
+#, php-format
+msgid "Security deposit: %1$s × %2$d"
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Cart/DepositFees.php:90
+#, php-format
+msgid "Security deposit: %s"
+msgstr ""
+
+#: src/Cart/StoreApi.php:120
+msgid "Rental start as chosen: date and time (Y-m-d H:i) for hourly rentals, otherwise the pickup date (Y-m-d). Null for other products."
+msgstr ""
+
+#: src/Cart/StoreApi.php:121
+msgid "Rental end as chosen: date and time for hourly rentals, otherwise the return date. Null for other products."
+msgstr ""
+
+#: src/Cart/StoreApi.php:123
+msgid "Whether the rental is picked by time rather than by date. Null for other products."
+msgstr ""
+
+#: src/Cart/StoreApi.php:128
+msgid "Pickup, formatted for display. Null for other products."
+msgstr ""
+
+#: src/Cart/StoreApi.php:129
+msgid "Return, formatted for display. Null for other products."
+msgstr ""
+
+#: src/Email/OverdueNotice.php:22
+msgid "Rental overdue"
+msgstr ""
+
+#: src/Email/OverdueNotice.php:23
+msgid "Sent to customers when a rental was not returned by its return time."
+msgstr ""
+
+#: src/Email/OverdueNotice.php:36
+msgid "Your rental from {site_title} is overdue"
+msgstr ""
+
+#: src/Email/OverdueNotice.php:45
+msgid "Your rental is overdue"
+msgstr ""
+
+#: src/Email/OverdueNotice.php:54
+msgid "If you have already returned the items, please ignore this email or contact us at {store_email}."
+msgstr ""
+
+#: src/Email/PickupReminder.php:22
+msgid "Rental pickup reminder"
+msgstr ""
+
+#: src/Email/PickupReminder.php:23
+msgid "Sent to customers about a day before they pick up a rental."
+msgstr ""
+
+#: src/Email/PickupReminder.php:36
+msgid "Your rental from {site_title} is ready for pickup soon"
+msgstr ""
+
+#: src/Email/PickupReminder.php:45
+msgid "Your rental pickup is coming up"
+msgstr ""
+
+#: src/Email/PickupReminder.php:54
+msgid "If you need to change your pickup, please contact us at {store_email}."
+msgstr ""
+
+#: src/Email/RentalRows.php:65
+msgid "Camera kit"
+msgstr ""
+
+#: src/Email/RentalRows.php:89
+msgid "midnight"
+msgstr ""
+
+#. translators: 1: opening time, 2: closing time.
+#: src/Email/RentalRows.php:92
+#, php-format
+msgid "Pickups and returns are possible between %1$s and %2$s."
+msgstr ""
+
+#: src/Email/ReturnReminder.php:22
+msgid "Rental return reminder"
+msgstr ""
+
+#: src/Email/ReturnReminder.php:23
+msgid "Sent to customers about a day before a rental is due back."
+msgstr ""
+
+#: src/Email/ReturnReminder.php:36
+msgid "Your rental from {site_title} is due back soon"
+msgstr ""
+
+#: src/Email/ReturnReminder.php:45
+msgid "Your rental is due back soon"
+msgstr ""
+
+#: src/Email/ReturnReminder.php:54
+msgid "Need more time? Please contact us at {store_email} before the return time."
+msgstr ""
+
+#: src/Email/ReturnSummary.php:24
+msgid "Rental return summary"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:25
+msgid "Sent to customers when a returned rental is settled: deposit refunded, fees and any amount still due. Replaces the refund email for the deposit refund."
+msgstr ""
+
+#: src/Email/ReturnSummary.php:38
+msgid "Your rental return at {site_title}"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:47
+msgid "Thanks for returning your rental"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:56
+msgid "If you have any questions about this summary, please contact us at {store_email}."
+msgstr ""
+
+#: src/Frontend/BookingForm.php:159
+msgid "Please choose your rental dates on the product page."
+msgstr ""
+
+#. translators: %s: deposit amount per item.
+#: src/Frontend/BookingForm.php:232
+#, php-format
+msgid "Refundable deposit: %s per item."
+msgstr ""
+
+#. translators: %s: deposit as a percentage of the rental price.
+#: src/Frontend/BookingForm.php:235
+#, php-format
+msgid "Refundable deposit: %s%% of the rental price."
+msgstr ""
+
+#. translators: 1: discount percentage, 2: rental length, such as "2 hours".
+#: src/Frontend/PriceDetails.php:97
+#, php-format
+msgid "%1$s%% off for %2$s or more"
+msgstr ""
+
+#. translators: %s: list of discounts, such as "10% off for 2 hours or more and 20% off for 5 hours or more".
+#: src/Frontend/PriceDetails.php:101
+#, php-format
+msgid "Discounts: %s."
+msgstr ""
+
+#. translators: %s: list of prices of longer rentals, such as "£30 / day and £200 / week".
+#: src/Frontend/PriceDetails.php:120
+#, php-format
+msgid "Longer rentals: %s."
+msgstr ""
+
+#. translators: %s: price of a week, such as "£200".
+#: src/Frontend/PriceDetails.php:172
+#, php-format
+msgid "You never pay more than %s a week."
+msgstr ""
+
+#. translators: %s: price of a month, such as "£500".
+#: src/Frontend/PriceDetails.php:176
+#, php-format
+msgid "You never pay more than %s a month."
+msgstr ""
+
+#. translators: %s: price of a day, such as "£30".
+#: src/Frontend/PriceDetails.php:180
+#, php-format
+msgid "You never pay more than %s a day."
+msgstr ""
+
+#. translators: 1: rental length, such as "9 days", 2: charged length, such as "2 weeks".
+#: src/Frontend/QuoteSummary.php:71
+#, php-format
+msgid "%1$s, charged as %2$s"
+msgstr ""
+
+#. translators: 1: rental length, 2: number of items.
+#: src/Frontend/QuoteSummary.php:75
+#, php-format
+msgid "%1$s, %2$s"
+msgstr ""
+
+#. translators: 1: rental length, 2: number of items.
+#: src/Frontend/QuoteSummary.php:75
+#, php-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: package length, such as "3 hours".
+#: src/Frontend/QuoteSummary.php:95
+#, php-format
+msgid "Starting package (first %s)"
+msgstr ""
+
+#. translators: %s: discount percentage.
+#: src/Frontend/QuoteSummary.php:119
+#, php-format
+msgid "Long rental discount (%s%%)"
+msgstr ""
+
+#: src/Frontend/QuoteSummary.php:123
+msgid "Price adjustment"
+msgstr ""
+
+#. translators: 1: extra rental time, such as "1 hour 30 minutes", 2: price per hour, such as "£5".
+#: src/Frontend/QuoteSummary.php:192
+#, php-format
+msgid "Extra time: %1$s at %2$s / hour"
+msgstr ""
+
+#. translators: 1: rental time, such as "2 hours 30 minutes", 2: price per hour, such as "£5".
+#: src/Frontend/QuoteSummary.php:194
+#, php-format
+msgid "Time: %1$s at %2$s / hour"
+msgstr ""
+
+#. translators: 1: number of weeks, 2: price per week.
+#: src/Frontend/QuoteSummary.php:201
+#, php-format
+msgid "Weeks: %1$d × %2$s"
+msgstr ""
+
+#. translators: 1: number of months, 2: price per month.
+#: src/Frontend/QuoteSummary.php:204
+#, php-format
+msgid "Months: %1$d × %2$s"
+msgstr ""
+
+#. translators: 1: number of days, 2: price per day.
+#: src/Frontend/QuoteSummary.php:207
+#, php-format
+msgid "Days: %1$d × %2$s"
+msgstr ""
+
+#. translators: %d: number of minutes.
+#: src/Frontend/QuoteSummary.php:229
+#, php-format
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Order/OrderBookings.php:246
+msgid "The rental items of this order were released and can be booked by others."
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/OrderBookings.php:446
+#, php-format
+msgid "%s is no longer free for the rental period of this order. Please check the booking."
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/OrderBookings.php:479
+#, php-format
+msgid "Sorry, %s is no longer available for the chosen period. Please choose another period."
+msgstr ""
+
+#. translators: 1: product name, 2: error message.
+#: src/Order/RefundSync.php:81
+#, php-format
+msgid "The refunded rental of %1$s could not be released: %2$s"
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/RefundSync.php:104
+#, php-format
+msgid "A refund was deleted, but the rental of %s stays cancelled. Book it again if the customer still needs it."
+msgstr ""
+
+#. translators: 1: product name, 2: error message.
+#: src/Order/RefundSync.php:116
+#, php-format
+msgid "The settlement of %1$s could not be reopened: %2$s"
+msgstr ""
+
+#. translators: 1: product name, 2: date and time.
+#: src/Order/RentalActions.php:129
+#, php-format
+msgid "%1$s was picked up on %2$s."
+msgstr ""
+
+#: src/Order/RentalActions.php:134
+msgid "The order is not paid yet."
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/RentalActions.php:154
+#, php-format
+msgid "Pickup of %s was undone."
+msgstr ""
+
+#: src/Order/RentalActions.php:188
+msgid "This return is already being settled. Reload the page."
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/RentalActions.php:193
+#, php-format
+msgid "Return of %s was undone."
+msgstr ""
+
+#: src/Order/RentalActions.php:217
+#: src/Rental/Lifecycle.php:264
+msgid "This rental has changed in the meantime. Reload the page and try again."
+msgstr ""
+
+#. translators: %s: error message.
+#: src/Order/RentalActions.php:254
+#, php-format
+msgid "The deposit could not be refunded: %s"
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/RentalActions.php:321
+#, php-format
+msgid "The rental of %s was cancelled. Its items can be booked by others."
+msgstr ""
+
+#. translators: %s: payment method name.
+#: src/Order/RentalActions.php:363
+#, php-format
+msgid "the deposit was already paid back through %s, so the settlement stays as it is"
+msgstr ""
+
+#. translators: %s: order number.
+#: src/Order/RentalActions.php:372
+#, php-format
+msgid "the customer already paid the fees in order #%s, so the settlement stays as it is"
+msgstr ""
+
+#. translators: %s: order number.
+#: src/Order/RentalActions.php:376
+#, php-format
+msgid "The settlement of order #%s was reopened."
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/RentalActions.php:395
+#, php-format
+msgid "The deposit refund of %s was deleted, so its return is no longer settled."
+msgstr ""
+
+#: src/Order/RentalActions.php:417
+#: src/Order/RentalActions.php:660
+#: src/Order/RentalActions.php:669
+#: src/Rental/Lifecycle.php:252
+#: src/Rental/Lifecycle.php:261
+msgid "This rental booking no longer exists."
+msgstr ""
+
+#: src/Order/RentalActions.php:427
+msgid "There is nothing left to request for this rental."
+msgstr ""
+
+#. translators: 1: product name, 2: order number.
+#: src/Order/RentalActions.php:448
+#, php-format
+msgid "Rental fees not covered by the deposit: %1$s (order #%2$s)"
+msgstr ""
+
+#. translators: 1: amount, 2: order number.
+#: src/Order/RentalActions.php:461
+#, php-format
+msgid "Payment of %1$s requested from the customer in order #%2$s."
+msgstr ""
+
+#. translators: %s: order number.
+#: src/Order/RentalActions.php:466
+#, php-format
+msgid "Rental fees of order #%s that the deposit did not cover."
+msgstr ""
+
+#: src/Order/RentalActions.php:470
+msgid "Payment link emailed to the customer."
+msgstr ""
+
+#: src/Order/RentalActions.php:478
+#: src/Order/RentalActions.php:677
+msgid "This rental is being changed by another request. Try again in a moment."
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/RentalActions.php:522
+#, php-format
+msgid "%s is overdue: it was not returned by the end of the rental."
+msgstr ""
+
+#. translators: 1: product name, 2: date and time.
+#: src/Order/RentalActions.php:607
+#, php-format
+msgid "%1$s was returned on %2$s."
+msgstr ""
+
+#. translators: %s: late fee.
+#: src/Order/RentalActions.php:613
+#, php-format
+msgid "Late fee: %s."
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Order/RentalActions.php:757
+#, php-format
+msgid "Security deposit refund: %s"
+msgstr ""
+
+#. translators: 1: late fee, 2: damage fee.
+#: src/Order/RentalActions.php:761
+#, php-format
+msgid "kept: late fee %1$s, damage fee %2$s"
+msgstr ""
+
+#. translators: 1: product name, 2: deposit, 3: late fee, 4: damage fee, 5: refunded amount.
+#: src/Order/RentalActions.php:781
+#, php-format
+msgid "Return of %1$s settled. Deposit: %2$s. Late fee: %3$s. Damage fee: %4$s. Refunded: %5$s."
+msgstr ""
+
+#. translators: %s: amount.
+#: src/Order/RentalActions.php:790
+#, php-format
+msgid "Not covered by the deposit: %s."
+msgstr ""
+
+#. translators: %s: damage note written by the store.
+#: src/Order/RentalActions.php:794
+#: templates/emails/plain/rentpilot-return-summary.php:60
+#: templates/emails/rentpilot-return-summary.php:78
+#, php-format
+msgid "Damage: %s"
+msgstr ""
+
+#: src/Plugin.php:147
+msgid "RentPilot requires WooCommerce to be installed and active."
+msgstr ""
+
+#: src/Product/Admin/ProductPanel.php:125
+msgid "The rental settings were not saved. Fix the highlighted fields in the Rental tab and update the product again."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:63
+msgid "Pricing"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:67
+msgid "Rented by"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:70
+msgid "The usual rental unit. Its price is shown in the shop as the \"from\" price."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:72
+msgid "Optional"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:77
+msgid "Price per hour"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:77
+msgid "Charged for the exact time: 2 hours 30 minutes costs 2.5 times this price."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:78
+msgid "Price per day"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:78
+msgid "Price for each full day. Optional unless you rent by the day: leave empty to charge by the hour."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:79
+msgid "Price per week"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:79
+msgid "Price for each full week. Optional unless you rent by the week."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:80
+msgid "Price per month"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:80
+msgid "Price for each full month (30 days). Optional unless you rent by the month."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:90
+msgid "Starting package (hours)"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:90
+msgid "A fixed price covers the first hours; time after them is charged at the hourly price, to the minute. 0 turns this off."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:91
+msgid "Starting package price"
+msgstr ""
+
+#. translators: %1$s: currency symbol.
+#: src/Product/Admin/RentalPanelView.php:97
+#, php-format
+msgid "Example: a 3-hour package for %1$s12 and %1$s5 per hour means 2 hours cost %1$s12, 3 hours %1$s12 and 5 hours %1$s22."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:117
+msgid "Longer than the maximum rental: this price only works as a cap, so no rental costs more than it."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:118
+msgid "Not used: longer than the maximum rental."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:128
+msgid "Discounts for longer rentals"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:131
+msgid "Give a percentage off when the rental lasts at least this long, counted in the \"Rented by\" unit. For example 10% off from 7 days."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:142
+#: src/Product/Admin/RentalPanelView.php:186
+msgid "Discount (%)"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:150
+msgid "Add discount"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:176
+msgid "Minimum rental length"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:193
+msgid "Remove"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:204
+msgid "Booking rules"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:206
+msgid "Units available"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:206
+msgid "How many of this item can be rented out at the same time."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:207
+msgid "Minimum rental"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:208
+msgid "Maximum rental"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:208
+msgid "0 means no maximum."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:209
+msgid "Time between rentals"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:209
+msgid "The item stays unavailable this long after each return, for cleaning or checks."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:210
+msgid "Minimum notice"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:210
+msgid "How far ahead a rental must be booked."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:213
+msgid "Pickup times every"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:216
+msgid "15 minutes"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:217
+msgid "30 minutes"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:218
+msgid "1 hour"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:220
+msgid "Pickup and return times customers can choose, such as 9:00, 9:30, 10:00. Shorter steps let customers start sooner."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:235
+msgid "Security deposit"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:239
+#: templates/emails/plain/rentpilot-return-summary.php:47
+#: templates/emails/rentpilot-return-summary.php:54
+msgid "Deposit"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:242
+msgid "No deposit"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:243
+msgid "Fixed amount"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:244
+msgid "Percentage of the rental price"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:249
+msgid "Deposit amount"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:249
+msgid "An amount in your store currency, or a percentage."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:260
+msgid "Late returns"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:267
+msgid "No late fee"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:268
+msgid "Per started hour late"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:269
+msgid "Per started day late"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:271
+msgid "Calculated from the actual return time when the item is marked as returned."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:274
+msgid "Late fee amount"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:275
+msgid "Grace period (minutes)"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:275
+msgid "No fee is charged for returns this many minutes late."
+msgstr ""
+
+#. translators: %s: field label, such as "Minimum rental".
+#: src/Product/Admin/RentalPanelView.php:414
+#, php-format
+msgid "%s unit"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:503
+msgid "Hours"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:504
+msgid "Days"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:505
+msgid "Weeks"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:506
+msgid "Months"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:517
+msgid "From (hours)"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:518
+msgid "From (days)"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:519
+msgid "From (weeks)"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:520
+msgid "From (months)"
+msgstr ""
+
+#: src/Product/ProductType.php:32
+msgid "Rental product"
+msgstr ""
+
+#. translators: 1: package price, 2: package length, such as "3 hours", 3: price per hour after it.
+#: src/Product/RentalProduct.php:88
+#, php-format
+msgid "%1$s for the first %2$s, then %3$s"
+msgstr ""
+
+#: src/Product/RentalProduct.php:124
+msgid "Choose dates"
+msgstr ""
+
+#: src/Product/RentalProduct.php:124
+msgid "Read more"
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:67
+msgid "Enter a price for the base rental unit."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:81
+msgid "Enter the starting package price."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:115
+msgid "Enter a discount between 0 and 100 percent."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:119
+msgid "Another discount already starts at this length."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:160
+msgid "The maximum rental length must be longer than the minimum."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:184
+msgid "Enter a deposit amount greater than zero."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:186
+msgid "A percentage deposit cannot be more than 100%."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:215
+msgid "Enter a late fee greater than zero."
+msgstr ""
+
+#. translators: 1: smallest allowed number, 2: largest allowed number.
+#: src/Product/RentalSettingsValidator.php:259
+#, php-format
+msgid "Enter a whole number from %1$d to %2$d."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:281
+msgid "Enter a number of zero or more, without currency symbols."
+msgstr ""
+
+#: src/Product/RentalSettingsValidator.php:304
+msgid "Choose one of the listed options."
+msgstr ""
+
+#. translators: %d: number of hours.
+#: src/Product/UnitLabels.php:28
+#, php-format
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of weeks.
+#: src/Product/UnitLabels.php:32
+#, php-format
+msgid "%d week"
+msgid_plural "%d weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of months.
+#: src/Product/UnitLabels.php:36
+#, php-format
+msgid "%d month"
+msgid_plural "%d months"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of days.
+#: src/Product/UnitLabels.php:40
+#, php-format
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Product/UnitLabels.php:53
+msgid "/ hour"
+msgstr ""
+
+#: src/Product/UnitLabels.php:54
+msgid "/ day"
+msgstr ""
+
+#: src/Product/UnitLabels.php:55
+msgid "/ week"
+msgstr ""
+
+#: src/Product/UnitLabels.php:56
+msgid "/ month"
+msgstr ""
+
+#: src/Rental/BookingRules.php:143
+msgid "The rental period is shorter than the minimum rental length."
+msgstr ""
+
+#: src/Rental/BookingRules.php:146
+msgid "The rental period is longer than the maximum rental length."
+msgstr ""
+
+#: src/Rental/BookingRules.php:152
+msgid "This start time is too soon. Please choose a later start."
+msgstr ""
+
+#: src/Rental/BookingRules.php:155
+msgid "This start date is too far ahead."
+msgstr ""
+
+#: src/Rental/BookingRules.php:162
+msgid "The store is closed on the pickup day."
+msgstr ""
+
+#: src/Rental/BookingRules.php:165
+msgid "The store is closed on the return day."
+msgstr ""
+
+#: src/Rental/BookingRules.php:168
+msgid "The pickup time is outside opening hours."
+msgstr ""
+
+#: src/Rental/BookingRules.php:171
+msgid "The return time is outside opening hours."
+msgstr ""
+
+#: src/Rental/HoldService.php:396
+msgid "We could not reserve this rental right now. Please try again in a moment."
+msgstr ""
+
+#: src/Rental/Lifecycle.php:112
+msgid "The return time cannot be before the pickup time."
+msgstr ""
+
+#: src/Rental/Lifecycle.php:144
+msgid "The return cannot be undone: the item has been booked again for a time it would block."
+msgstr ""
+
+#: src/Rental/Lifecycle.php:268
+msgid "The rental booking could not be saved."
+msgstr ""
+
+#: src/Rental/Lifecycle.php:276
+msgid "The rental is being changed by another request. Try again in a moment."
+msgstr ""
+
+#: src/Rental/Lifecycle.php:289
+msgid "The time cannot be in the future."
+msgstr ""
+
+#: src/Rental/QuoteService.php:69
+msgid "Please choose a valid rental period."
+msgstr ""
+
+#: src/Rental/QuoteService.php:75
+msgid "Please choose a quantity of at least 1."
+msgstr ""
+
+#: src/Rental/QuoteService.php:86
+msgid "This item has no rental price yet."
+msgstr ""
+
+#. translators: %d: number of items still free for the chosen period.
+#: src/Rental/QuoteService.php:116
+#, php-format
+msgid "Only %d item is available for the chosen period."
+msgid_plural "Only %d items are available for the chosen period."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Rest/BookingController.php:146
+msgid "Rental product not found."
+msgstr ""
+
+#. translators: %d: maximum number of days.
+#: src/Rest/BookingController.php:178
+#, php-format
+msgid "Please ask for a range of 1 to %d days."
+msgstr ""
+
+#: src/Rest/BookingController.php:218
+msgid "This product is not rented by the hour."
+msgstr ""
+
+#: templates/emails/plain/rentpilot-order-rental-details.php:19
+#: templates/emails/rentpilot-order-rental-details.php:21
+msgid "Your rental"
+msgstr ""
+
+#. translators: %s: deposit amount.
+#: templates/emails/plain/rentpilot-order-rental-details.php:22
+#: templates/emails/rentpilot-order-rental-details.php:26
+#, php-format
+msgid "This order includes a security deposit of %s. It is refunded after you return the items, minus any late or damage fees."
+msgstr ""
+
+#: templates/emails/plain/rentpilot-order-rental-details.php:25
+#: templates/emails/rentpilot-order-rental-details.php:31
+msgid "Please return the items on time: late returns are charged a late fee."
+msgstr ""
+
+#. translators: %s: customer first name.
+#: templates/emails/plain/rentpilot-overdue.php:28
+#: templates/emails/plain/rentpilot-pickup-reminder.php:28
+#: templates/emails/plain/rentpilot-return-reminder.php:28
+#: templates/emails/plain/rentpilot-return-summary.php:28
+#: templates/emails/rentpilot-overdue.php:30
+#: templates/emails/rentpilot-pickup-reminder.php:30
+#: templates/emails/rentpilot-return-reminder.php:30
+#: templates/emails/rentpilot-return-summary.php:30
+#, php-format
+msgid "Hi %s,"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-overdue.php:30
+#: templates/emails/plain/rentpilot-pickup-reminder.php:30
+#: templates/emails/plain/rentpilot-return-reminder.php:30
+#: templates/emails/plain/rentpilot-return-summary.php:30
+#: templates/emails/rentpilot-overdue.php:32
+#: templates/emails/rentpilot-pickup-reminder.php:32
+#: templates/emails/rentpilot-return-reminder.php:32
+#: templates/emails/rentpilot-return-summary.php:32
+msgid "Hi,"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-overdue.php:33
+#: templates/emails/rentpilot-overdue.php:37
+msgid "We have not received your rental back yet. It was due back at the time below:"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-overdue.php:45
+#: templates/emails/rentpilot-overdue.php:51
+msgid "Please return the items as soon as possible."
+msgstr ""
+
+#: templates/emails/plain/rentpilot-overdue.php:47
+#: templates/emails/rentpilot-overdue.php:53
+msgid "A late fee is charged for the time the items are late, and may be taken from your deposit."
+msgstr ""
+
+#: templates/emails/plain/rentpilot-overdue.php:51
+#: templates/emails/plain/rentpilot-pickup-reminder.php:53
+#: templates/emails/plain/rentpilot-return-reminder.php:53
+#: templates/emails/plain/rentpilot-return-summary.php:71
+#: templates/emails/rentpilot-overdue.php:57
+#: templates/emails/rentpilot-pickup-reminder.php:59
+#: templates/emails/rentpilot-return-reminder.php:59
+#: templates/emails/rentpilot-return-summary.php:95
+msgid "View your order"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-pickup-reminder.php:33
+#: templates/emails/rentpilot-pickup-reminder.php:37
+msgid "This is a reminder that your rental is ready for pickup soon:"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-pickup-reminder.php:46
+#: templates/emails/rentpilot-pickup-reminder.php:52
+msgid "Payment for this order is still pending. Please complete it before your pickup."
+msgstr ""
+
+#: templates/emails/plain/rentpilot-return-reminder.php:33
+#: templates/emails/rentpilot-return-reminder.php:37
+msgid "This is a reminder that your rental is due back soon:"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-return-reminder.php:46
+#: templates/emails/rentpilot-return-reminder.php:52
+msgid "Late returns may be charged a late fee."
+msgstr ""
+
+#: templates/emails/plain/rentpilot-return-summary.php:33
+#: templates/emails/rentpilot-return-summary.php:37
+msgid "We have received your rental back. Here is the summary of your deposit:"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-return-summary.php:50
+#: templates/emails/rentpilot-return-summary.php:57
+msgid "Refunded to you"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-return-summary.php:63
+#: templates/emails/rentpilot-return-summary.php:83
+msgid "The refund goes back to your original payment method or is paid back to you by the store. It may take a few days to show."
+msgstr ""
+
+#. translators: %s: amount still to pay.
+#: templates/emails/plain/rentpilot-return-summary.php:67
+#: templates/emails/rentpilot-return-summary.php:89
+#, php-format
+msgid "Your deposit did not cover all the fees. %s is still to be paid; the store will contact you about it."
+msgstr ""
+
+#: templates/emails/rentpilot-rental-items.php:21
+#: build/booking-form.js:7
+msgid "Quantity"
+msgstr ""
+
+#: templates/myaccount/rentals.php:41
+#: templates/myaccount/rentals.php:63
+msgid "Actions"
+msgstr ""
+
+#: templates/myaccount/rentals.php:61
+msgctxt "hash before order number"
+msgid "#"
+msgstr ""
+
+#. translators: %s: order number.
+#: templates/myaccount/rentals.php:66
+#, php-format
+msgid "View order number %s"
+msgstr ""
+
+#: templates/myaccount/rentals.php:68
+msgid "View"
+msgstr ""
+
+#: templates/myaccount/rentals.php:78
+msgid "Previous"
+msgstr ""
+
+#: templates/myaccount/rentals.php:81
+msgid "Next"
+msgstr ""
+
+#: templates/myaccount/rentals.php:91
+msgid "You have not rented anything yet."
+msgstr ""
+
+#: templates/myaccount/rentals.php:91
+msgid "Browse products"
+msgstr ""
+
+#: templates/single-product/add-to-cart/rental.php:37
+msgid "Loading the rental calendar…"
+msgstr ""
+
+#: templates/single-product/add-to-cart/rental.php:38
+msgid "Please enable JavaScript to choose your rental dates."
+msgstr ""
+
+#: build/booking-form-editor.js:1
+msgid "Rental product ID"
+msgstr ""
+
+#: build/booking-form-editor.js:1
+msgid "Leave at 0 to use the product of the current page."
+msgstr ""
+
+#: build/booking-form-editor.js:1
+msgid "Rental booking form"
+msgstr ""
+
+#: build/booking-form-editor.js:1
+msgid "Shows the rental calendar and price of the chosen product."
+msgstr ""
+
+#: build/booking-form-editor.js:1
+msgid "Shows the rental calendar and price of the product of the current page."
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "available"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "partly booked"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "fully booked"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "closed"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "not available"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "return only"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Previous month"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Next month"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Available"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Partly booked"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Fully booked"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Closed"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Calculating price…"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Rental time"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Refundable deposit"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Estimated total"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Choose a time"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "No free time on this day"
+msgstr ""
+
+#: build/booking-form.js:1
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+#. translators: 1: pickup date, 2: return date.
+#: build/booking-form.js:2
+#, js-format
+msgid "Rental from %1$s to %2$s."
+msgstr ""
+
+#. translators: %s: minimum notice, such as "2 hours".
+#: build/booking-form.js:3
+#, js-format
+msgid "Pickups must be booked at least %s ahead, so no pickup time is left on this day."
+msgstr ""
+
+#. translators: 1: minimum notice, such as "2 hours", 2: time.
+#: build/booking-form.js:4
+#, js-format
+msgid "Pickups must be booked at least %1$s ahead. The earliest pickup today is %2$s."
+msgstr ""
+
+#. translators: 1: minimum notice, such as "2 hours", 2: time.
+#: build/booking-form.js:5
+#, js-format
+msgid "Pickups must be booked at least %1$s ahead. The earliest pickup on this day is %2$s."
+msgstr ""
+
+#: build/booking-form.js:5
+msgid "Choose the pickup date."
+msgstr ""
+
+#: build/booking-form.js:5
+msgid "Choose the pickup date, then the return date."
+msgstr ""
+
+#: build/booking-form.js:5
+msgid "Choose the pickup and return times."
+msgstr ""
+
+#: build/booking-form.js:5
+msgid "Choose the pickup and return times. To return on a later day, click that day."
+msgstr ""
+
+#: build/booking-form.js:5
+msgid "Now choose the return date."
+msgstr ""
+
+#: build/booking-form.js:5
+msgid "That return date is not possible, so it is your new pickup date. Now choose the return date."
+msgstr ""
+
+#. translators: %s: pickup date.
+#: build/booking-form.js:6
+#, js-format
+msgid "Pickup: %s"
+msgstr ""
+
+#. translators: %s: return date.
+#: build/booking-form.js:7
+#, js-format
+msgid "Return: %s"
+msgstr ""
+
+#: build/booking-form.js:7
+msgid "Clear dates"
+msgstr ""
+
+#: blocks/booking-form/block.json
+msgctxt "block title"
+msgid "Rental booking form"
+msgstr ""
+
+#: blocks/booking-form/block.json
+msgctxt "block description"
+msgid "Lets customers choose rental dates and see the price of a rental product."
+msgstr ""
+
+#: blocks/booking-form/block.json
+msgctxt "block keyword"
+msgid "rental"
+msgstr ""
+
+#: blocks/booking-form/block.json
+msgctxt "block keyword"
+msgid "booking"
+msgstr ""
+
+#: blocks/booking-form/block.json
+msgctxt "block keyword"
+msgid "calendar"
+msgstr ""

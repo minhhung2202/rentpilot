@@ -22,9 +22,14 @@ defined( 'ABSPATH' ) || exit;
 final class RentalsTab {
 
 	/**
-	 * Endpoint key and default slug.
+	 * Endpoint key (prefixed so it never clashes with another plugin's account page).
 	 */
-	const ENDPOINT = 'rentals';
+	const ENDPOINT = 'rentpilot-rentals';
+
+	/**
+	 * Default URL slug.
+	 */
+	const SLUG = 'rentals';
 
 	/**
 	 * Formatted meta key of the rental status row on the order page.
@@ -75,7 +80,7 @@ final class RentalsTab {
 		 *
 		 * @param string $slug Slug.
 		 */
-		$vars[ self::ENDPOINT ] = sanitize_title( (string) apply_filters( 'rentpilot_account_rentals_slug', self::ENDPOINT ) );
+		$vars[ self::ENDPOINT ] = sanitize_title( (string) apply_filters( 'rentpilot_account_rentals_slug', self::SLUG ) );
 		return $vars;
 	}
 
@@ -126,22 +131,29 @@ final class RentalsTab {
 		 * @param int $per_page Rentals per page.
 		 */
 		$per_page = max( 1, min( 100, (int) apply_filters( 'rentpilot_account_rentals_per_page', 10 ) ) );
-		$found    = $this->bookings->search(
-			array(
-				'order_ids' => $this->order_ids( $customer_id ),
-				'orderby'   => 'start',
-				'order'     => 'DESC',
-				'limit'     => $per_page,
-				'offset'    => ( $current - 1 ) * $per_page,
-			)
+		$query    = array(
+			'order_ids' => $this->order_ids( $customer_id ),
+			'orderby'   => 'start',
+			'order'     => 'DESC',
+			'limit'     => $per_page,
+			'offset'    => ( $current - 1 ) * $per_page,
 		);
+		$found    = $this->bookings->search( $query );
+		$last     = (int) ceil( $found['total'] / $per_page );
+		if ( $current > $last && $last > 0 ) {
+			// A page past the end (e.g. an old link): show the last page.
+			$current         = $last;
+			$query['offset'] = ( $current - 1 ) * $per_page;
+			$found           = $this->bookings->search( $query );
+		}
 
 		wc_get_template(
 			'myaccount/rentals.php',
 			array(
 				'rentals'      => $this->rows( $found['items'] ),
 				'current_page' => $current,
-				'max_pages'    => (int) ceil( $found['total'] / $per_page ),
+				'max_pages'    => $last,
+				'endpoint'     => self::ENDPOINT,
 				'has_rentals'  => $found['total'] > 0,
 			),
 			WC()->template_path() . 'rentpilot/',

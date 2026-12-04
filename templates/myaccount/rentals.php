@@ -11,6 +11,7 @@
  * @var int  $current_page Current page.
  * @var int  $max_pages    Number of pages.
  * @var bool $has_rentals  Whether the customer has any rental.
+ * @var string $endpoint   My Account endpoint key, for the page links.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -74,10 +75,10 @@ do_action( 'rentpilot_before_account_rentals', $has_rentals );
 	<?php if ( 1 < $max_pages ) : ?>
 		<div class="woocommerce-pagination woocommerce-pagination--without-numbers woocommerce-Pagination">
 			<?php if ( 1 !== $current_page ) : ?>
-				<a class="woocommerce-button woocommerce-button--previous woocommerce-Button woocommerce-Button--previous button<?php echo esc_attr( $rentpilot_button_class ); ?>" href="<?php echo esc_url( wc_get_endpoint_url( 'rentals', (string) ( $current_page - 1 ) ) ); ?>"><?php esc_html_e( 'Previous', 'rentpilot' ); ?></a>
+				<a class="woocommerce-button woocommerce-button--previous woocommerce-Button woocommerce-Button--previous button<?php echo esc_attr( $rentpilot_button_class ); ?>" href="<?php echo esc_url( wc_get_endpoint_url( $endpoint, (string) ( $current_page - 1 ) ) ); ?>"><?php esc_html_e( 'Previous', 'rentpilot' ); ?></a>
 			<?php endif; ?>
 			<?php if ( $current_page < $max_pages ) : ?>
-				<a class="woocommerce-button woocommerce-button--next woocommerce-Button woocommerce-Button--next button<?php echo esc_attr( $rentpilot_button_class ); ?>" href="<?php echo esc_url( wc_get_endpoint_url( 'rentals', (string) ( $current_page + 1 ) ) ); ?>"><?php esc_html_e( 'Next', 'rentpilot' ); ?></a>
+				<a class="woocommerce-button woocommerce-button--next woocommerce-Button woocommerce-Button--next button<?php echo esc_attr( $rentpilot_button_class ); ?>" href="<?php echo esc_url( wc_get_endpoint_url( $endpoint, (string) ( $current_page + 1 ) ) ); ?>"><?php esc_html_e( 'Next', 'rentpilot' ); ?></a>
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>

@@ -10,6 +10,7 @@ namespace RentPilot\Email;
 use RentPilot\Frontend\PeriodText;
 use RentPilot\Order\OrderBookings;
 use RentPilot\Order\RentalItem;
+use RentPilot\Rental\StoreSchedule;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -54,10 +55,11 @@ final class RentalRows {
 	/**
 	 * Sample rows for the email preview in WooCommerce › Settings › Emails.
 	 *
+	 * @param bool $past Rental that already ended (for the overdue email).
 	 * @return list<array{name: string, qty: int, pickup: string, return: string}>
 	 */
-	public static function sample(): array {
-		$start = new \DateTimeImmutable( 'tomorrow 10:00', wp_timezone() );
+	public static function sample( bool $past = false ): array {
+		$start = new \DateTimeImmutable( $past ? '-4 days 10:00' : 'tomorrow 10:00', wp_timezone() );
 		return array(
 			array(
 				'name'   => __( 'Camera kit', 'rentpilot' ),
@@ -69,24 +71,40 @@ final class RentalRows {
 	}
 
 	/**
-	 * The store's pickup and return hours as text, empty when the store is open all day.
+	 * Pickup and return hours as text, empty when open all day.
 	 *
-	 * @param array{opens: string, closes: string} $settings Store opening hours (`H:i`).
+	 * @param StoreSchedule $schedule Schedule that applies to the rentals.
 	 * @return string
 	 */
-	public static function opening_hours( array $settings ): string {
-		$opens  = $settings['opens'];
-		$closes = $settings['closes'];
-		if ( '00:00' === $opens && '24:00' === $closes ) {
+	public static function opening_hours( StoreSchedule $schedule ): string {
+		$opens  = $schedule->opens();
+		$closes = $schedule->closes();
+		if ( 0 === $opens && 1440 === $closes ) {
 			return '';
 		}
 
 		$format = (string) get_option( 'time_format' );
 		$day    = new \DateTimeImmutable( 'today', wp_timezone() );
-		$from   = (string) wp_date( $format, $day->modify( $opens )->getTimestamp() );
-		$to     = '24:00' === $closes ? __( 'midnight', 'rentpilot' ) : (string) wp_date( $format, $day->modify( $closes )->getTimestamp() );
+		$from   = (string) wp_date( $format, $day->setTime( intdiv( $opens, 60 ), $opens % 60 )->getTimestamp() );
+		$to     = 1440 === $closes ? __( 'midnight', 'rentpilot' ) : (string) wp_date( $format, $day->setTime( intdiv( $closes, 60 ), $closes % 60 )->getTimestamp() );
 
 		/* translators: 1: opening time, 2: closing time. */
 		return sprintf( __( 'Pickups and returns are possible between %1$s and %2$s.', 'rentpilot' ), $from, $to );
+	}
+
+	/**
+	 * The schedule for a set of rentals: that of the first rental's product, or the store's.
+	 *
+	 * @param RentalItem[] $rentals Rentals.
+	 * @return StoreSchedule
+	 */
+	public static function schedule( array $rentals ): StoreSchedule {
+		foreach ( $rentals as $rental ) {
+			$product = $rental->item()->get_product();
+			if ( $product instanceof \WC_Product ) {
+				return StoreSchedule::for_product( $product );
+			}
+		}
+		return new StoreSchedule( StoreSchedule::store_settings() );
 	}
 }

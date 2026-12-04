@@ -34,11 +34,13 @@ final class Installer {
 	}
 
 	/**
-	 * Deactivation callback: clear scheduled events.
+	 * Deactivation callback: clear scheduled events and queue a rewrite flush.
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'rentpilot_check_overdue' );
 		wp_clear_scheduled_hook( 'rentpilot_cleanup_holds' );
+		// Drop the My Account rentals rewrite rule on the next request.
+		update_option( 'woocommerce_queue_flush_rewrite_rules', 'yes' );
 	}
 
 	/**
