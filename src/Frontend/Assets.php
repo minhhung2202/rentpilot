@@ -44,6 +44,8 @@ final class Assets {
 		$style = 'build/style-booking-form.css';
 		if ( file_exists( RENTPILOT_PATH . $style ) ) {
 			wp_register_style( self::FORM, RENTPILOT_URL . $style, array(), (string) filemtime( RENTPILOT_PATH . $style ) );
+			// The build ships a mirrored style-booking-form-rtl.css next to it.
+			wp_style_add_data( self::FORM, 'rtl', 'replace' );
 		}
 	}
 
