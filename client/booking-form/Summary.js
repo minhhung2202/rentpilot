@@ -10,10 +10,11 @@ import { __ } from '@wordpress/i18n';
  * @param {Object}  props.quote    Quote response, or null.
  * @param {boolean} props.loading  Whether a quote is on its way.
  * @param {string}  props.error    Request error.
- * @param {string}  props.returnBy Return time and day of hourly rentals; empty otherwise.
+ * @param {string}  props.pickup   Pickup day (and time); empty while not chosen.
+ * @param {string}  props.returnBy Return day (and time); empty while not chosen.
  * @return {Element|null} Summary.
  */
-export default function Summary( { quote, loading, error, returnBy } ) {
+export default function Summary( { quote, loading, error, pickup, returnBy } ) {
 	if ( error ) {
 		return (
 			<div className="rentpilot-summary" aria-live="polite">
@@ -48,6 +49,12 @@ export default function Summary( { quote, loading, error, returnBy } ) {
 			) }
 			{ quote.rental && (
 				<dl className="rentpilot-summary__lines">
+					{ pickup && (
+						<div className="rentpilot-summary__pickup">
+							<dt>{ __( 'Pickup', 'rentpilot' ) }</dt>
+							<dd>{ pickup }</dd>
+						</div>
+					) }
 					{ returnBy && (
 						<div className="rentpilot-summary__return">
 							<dt>{ __( 'Return by', 'rentpilot' ) }</dt>

@@ -55,10 +55,16 @@
 
 .rentpilot-booking {
 	max-width: 30rem;
+}
 
-	&__qty input {
-		width: 5em;
-		margin-left: 0.5em;
+/* Quantity beside Add to cart, in WooCommerce .quantity markup. */
+.rentpilot-booking-form__qty {
+	display: inline-block;
+	margin: 0 0.5em 0 0;
+	vertical-align: middle;
+
+	.qty {
+		width: 4em;
 	}
 }
 
@@ -616,6 +622,7 @@
 		}
 	}
 
+	&__pickup,
 	&__return,
 	&__deposit {
 		font-size: 0.9em;
