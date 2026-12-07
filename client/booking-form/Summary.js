@@ -67,8 +67,19 @@ export default function Summary( { quote, loading, error } ) {
 						</div>
 					) ) }
 					{ hasDeposit && (
-						<div>
-							<dt>{ __( 'Refundable deposit', 'rentpilot' ) }</dt>
+						<div className="rentpilot-summary__subtotal">
+							<dt>{ __( 'Rental price', 'rentpilot' ) }</dt>
+							<dd>{ quote.rental.formatted }</dd>
+						</div>
+					) }
+					{ hasDeposit && (
+						<div className="rentpilot-summary__deposit">
+							<dt>
+								{ __(
+									'Refundable deposit, paid back after return',
+									'rentpilot'
+								) }
+							</dt>
 							<dd>{ quote.deposit.formatted }</dd>
 						</div>
 					) }

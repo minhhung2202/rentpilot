@@ -4,22 +4,24 @@
  * Why custom (rule W15): core's jquery-ui-datepicker cannot pick a
  * date range or show how many items are free each day, and the
  * DatePicker of @wordpress/components picks one date only and would
- * add about 800 KB to the storefront. So the calendar is a small ARIA
- * date grid of our own.
+ * add about 800 KB to the storefront. No core component shows a grid
+ * of time slots or a length stepper either. So the calendar, the time
+ * buttons and the stepper are small pieces of our own.
  *
  * Colours come from the theme: text colour (currentcolor) and
- * theme.json presets when the theme has them. The two status tints are
+ * theme.json presets when the theme has them. The status colours are
  * custom properties themes can override. States never rely on colour
- * alone (strike-through, outline, legend). Errors use WooCommerce's own
- * notices.
+ * alone (strike-through, underline, legend, labels). Errors and
+ * notices use WooCommerce's own notices.
  */
 
 .rentpilot-booking-form {
-	--rentpilot-available: color-mix(in srgb, #2e7d32 12%, transparent);
-	--rentpilot-partial: color-mix(in srgb, #db9e17 20%, transparent);
+	--rentpilot-available: #2e7d32;
+	--rentpilot-partial: #c77c02;
 	--rentpilot-selected-bg: var(--wp--preset--color--contrast, #1e1e1e);
 	--rentpilot-selected-text: var(--wp--preset--color--base, #fff);
 	--rentpilot-line: color-mix(in srgb, currentcolor 20%, transparent);
+	--rentpilot-fill: color-mix(in srgb, currentcolor 6%, transparent);
 
 	margin-bottom: 2em;
 
@@ -28,28 +30,26 @@
 	}
 }
 
+/* Rental terms under the price (product page). */
+.rentpilot-price-details {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em;
+	margin: 0 0 1.5em;
+	padding: 0;
+	list-style: none;
+	font-size: 0.875em;
+
+	li {
+		margin: 0;
+		padding: 0.2em 0.75em;
+		border: 1px solid color-mix(in srgb, currentcolor 20%, transparent);
+		border-radius: 999px;
+	}
+}
+
 .rentpilot-booking {
-	max-width: 26rem;
-
-	&__hint {
-		margin-bottom: 0.75em;
-	}
-
-	&__selection {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25em 1em;
-		align-items: center;
-	}
-
-	&__clear {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		text-decoration: underline;
-		cursor: pointer;
-	}
+	max-width: 30rem;
 
 	&__qty input {
 		width: 5em;
@@ -57,8 +57,114 @@
 	}
 }
 
+/* Shared look of the chip-like buttons. */
+.rentpilot-times__slot,
+.rentpilot-length__shortcut,
+.rentpilot-length__step {
+	min-height: 2.75em;
+	padding: 0.25em 0.5em;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	background: var(--rentpilot-fill);
+	color: inherit;
+	font: inherit;
+	line-height: 1.2;
+	cursor: pointer;
+
+	&:hover:not(:disabled):not([aria-disabled="true"]) {
+		border-color: currentcolor;
+	}
+
+	&:focus-visible {
+		outline: 2px solid currentcolor;
+		outline-offset: 1px;
+	}
+
+	&[aria-pressed="true"] {
+		background: var(--rentpilot-selected-bg);
+		color: var(--rentpilot-selected-text);
+		font-weight: 600;
+	}
+
+	&:disabled,
+	&[aria-disabled="true"] {
+		background: transparent;
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+}
+
+.rentpilot-step {
+	padding: 1em 0;
+	border-top: 1px solid var(--rentpilot-line);
+
+	&:first-child {
+		border-top: 0;
+		padding-top: 0;
+	}
+
+	&__header {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25em 0.75em;
+		align-items: center;
+	}
+
+	&__title {
+		display: flex;
+		gap: 0.5em;
+		align-items: center;
+		margin: 0;
+		font-size: 1.05em;
+	}
+
+	&.is-pending &__title {
+		opacity: 0.55;
+	}
+
+	&__number {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.6em;
+		height: 1.6em;
+		border: 1px solid currentcolor;
+		border-radius: 50%;
+		font-size: 0.85em;
+	}
+
+	&.is-open &__number,
+	&.is-done &__number {
+		border-color: var(--rentpilot-selected-bg);
+		background: var(--rentpilot-selected-bg);
+		color: var(--rentpilot-selected-text);
+	}
+
+	&__summary {
+		margin-left: auto;
+	}
+
+	&__edit {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	&__body {
+		margin-top: 0.75em;
+	}
+
+	&__hint {
+		margin: 0 0 0.75em;
+		font-size: 0.9em;
+	}
+}
+
 .rentpilot-calendar {
-	margin-bottom: 1em;
 
 	&__header {
 		display: flex;
@@ -69,12 +175,12 @@
 
 	&__title {
 		margin: 0;
-		font-size: 1.1em;
+		font-size: 1em;
 	}
 
 	&__nav {
-		min-width: 2.5em;
-		min-height: 2.5em;
+		min-width: 2.75em;
+		min-height: 2.75em;
 		padding: 0.25em 0.5em;
 		line-height: 1;
 
@@ -108,8 +214,9 @@
 	}
 
 	&__day {
+		position: relative;
 		width: 100%;
-		min-height: 2.5em;
+		min-height: 2.75em;
 		padding: 0;
 		border: 1px solid transparent;
 		border-radius: 4px;
@@ -117,6 +224,19 @@
 		color: inherit;
 		font: inherit;
 		cursor: pointer;
+
+		/* Status dot; some themes hide ::after on buttons. */
+		&::after {
+			content: "";
+			display: block;
+			position: absolute;
+			bottom: 0.3em;
+			left: 50%;
+			width: 0.35em;
+			height: 0.35em;
+			margin-left: -0.175em;
+			border-radius: 50%;
+		}
 
 		&:hover:not(.is-disabled),
 		&:focus-visible {
@@ -128,28 +248,44 @@
 			outline-offset: 1px;
 		}
 
-		&.is-available {
+		&.is-available,
+		&.is-partial {
+			background: var(--rentpilot-fill);
+		}
+
+		&.is-available::after {
 			background: var(--rentpilot-available);
 		}
 
-		&.is-partial {
+		&.is-partial::after {
 			background: var(--rentpilot-partial);
 		}
 
-		&.is-booked,
-		&.is-closed,
 		&.is-past {
+			opacity: 0.4;
+		}
+
+		&.is-booked,
+		&.is-closed {
 			opacity: 0.45;
 			text-decoration: line-through;
 		}
 
 		&.is-disabled {
 			cursor: not-allowed;
+
+			&::after {
+				display: none;
+			}
+		}
+
+		&.is-today {
+			box-shadow: inset 0 -2px 0 currentcolor;
 		}
 
 		&.is-in-range,
 		&.is-preview-end {
-			background: color-mix(in srgb, currentcolor 12%, transparent);
+			background: color-mix(in srgb, currentcolor 14%, transparent);
 		}
 
 		&.is-start,
@@ -159,6 +295,10 @@
 			opacity: 1;
 			text-decoration: none;
 			font-weight: 600;
+
+			&::after {
+				background: var(--rentpilot-selected-text);
+			}
 		}
 	}
 
@@ -171,15 +311,15 @@
 		font-size: 0.8em;
 		list-style: none;
 
-		li::before {
+		.is-available::before,
+		.is-partial::before {
 			content: "";
 			display: inline-block;
-			width: 0.9em;
-			height: 0.9em;
-			margin-right: 0.35em;
-			border: 1px solid var(--rentpilot-line);
-			border-radius: 2px;
-			vertical-align: -0.1em;
+			width: 0.5em;
+			height: 0.5em;
+			margin-right: 0.4em;
+			border-radius: 50%;
+			vertical-align: 0.05em;
 		}
 
 		.is-available::before {
@@ -194,28 +334,130 @@
 		.is-closed {
 			text-decoration: line-through;
 		}
+
+		.is-today {
+			text-decoration: underline;
+			text-decoration-thickness: 2px;
+		}
 	}
 }
 
 .rentpilot-times {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 1em;
 
-	&__field {
-		display: flex;
-		flex-direction: column;
+	&__slots {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(3.25em, 1fr));
+		gap: 0.4em;
+	}
+
+	&__slot[aria-disabled="true"] {
+		text-decoration: line-through;
+	}
+
+	&__label {
+		margin: 0 0 0.3em;
+		font-size: 0.85em;
+		font-weight: 600;
+	}
+
+	&__minutes {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.4em;
+	}
+
+	&__slots + &__label {
+		margin-top: 0.75em;
+	}
+
+	&__picked {
+		margin: 0.75em 0 0;
+		padding: 0.6em 0.75em;
+		border-radius: 4px;
+		background: var(--rentpilot-fill);
 	}
 
 	&__note {
-		flex-basis: 100%;
-		margin-top: 0;
+		margin: 0.6em 0 0;
 		font-size: 0.9em;
+	}
+}
+
+.rentpilot-length {
+
+	&__stepper {
+		display: flex;
+		align-items: center;
+		gap: 0.75em;
+	}
+
+	&__step {
+		min-width: 2.75em;
+		font-size: 1.2em;
+	}
+
+	&__value {
+		display: flex;
+		flex: 1;
+		flex-wrap: wrap;
+		gap: 0.25em 0.5em;
+		align-items: center;
+		justify-content: center;
+		font-size: 1.15em;
+		font-weight: 600;
+		text-align: center;
+	}
+
+	&__badge {
+		padding: 0.1em 0.5em;
+		border: 1px solid currentcolor;
+		border-radius: 999px;
+		font-size: 0.75em;
+		font-weight: 400;
+	}
+
+	&__shortcuts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4em;
+		margin-top: 0.75em;
+	}
+
+	&__shortcut {
+		flex: 1 1 auto;
+	}
+
+	&__tag {
+		margin-left: 0.35em;
+		font-size: 0.85em;
+	}
+
+	&__return {
+		margin: 0.75em 0 0;
+	}
+
+	&__nudge {
+		margin: 0.25em 0 0;
+		font-size: 0.9em;
+	}
+
+	&__later {
+		margin-top: 0.5em;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-size: 0.9em;
+		text-decoration: underline;
+		cursor: pointer;
 	}
 }
 
 .rentpilot-summary {
 	margin: 1em 0;
+	padding-top: 1em;
+	border-top: 1px solid var(--rentpilot-line);
 
 	&.is-loading {
 		opacity: 0.6;
@@ -235,18 +477,27 @@
 		dd {
 			margin: 0;
 		}
+
+		dd {
+			text-align: right;
+		}
 	}
 
 	&__time {
 		font-size: 0.9em;
 	}
 
-	&__time dd {
-		text-align: right;
+	&__subtotal {
+		font-weight: 600;
+	}
+
+	&__deposit {
+		font-size: 0.9em;
 	}
 
 	&__total {
 		border-top: 1px solid var(--rentpilot-line);
+		font-size: 1.15em;
 		font-weight: 600;
 	}
 }

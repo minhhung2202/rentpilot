@@ -36,6 +36,7 @@ const statusLabels = () => ( {
  * @param {Object}                    props               Props.
  * @param {string}                    props.month         First day of the month shown.
  * @param {string}                    props.minMonth      Earliest month that can be shown.
+ * @param {string}                    props.today         Today in the store timezone.
  * @param {Object}                    props.days          Day data keyed by date: { status, free }.
  * @param {string}                    props.locale        Locale for names.
  * @param {number}                    props.startOfWeek   First weekday, 0 (Sunday) to 6.
@@ -53,6 +54,7 @@ const statusLabels = () => ( {
 export default function Calendar( {
 	month,
 	minMonth,
+	today,
 	days,
 	locale,
 	startOfWeek,
@@ -181,6 +183,9 @@ export default function Calendar( {
 		if ( ! selectable ) {
 			classes.push( 'is-disabled' );
 		}
+		if ( date === today ) {
+			classes.push( 'is-today' );
+		}
 		if ( date === start ) {
 			classes.push( 'is-start' );
 		}
@@ -208,13 +213,13 @@ export default function Calendar( {
 				>
 					<span aria-hidden="true">‹</span>
 				</button>
-				<h3
+				<h4
 					className="rentpilot-calendar__title"
 					id={ `${ idPrefix }-month` }
 					aria-live="polite"
 				>
 					{ names.month.format( parse( month ) ) }
-				</h3>
+				</h4>
 				<button
 					type="button"
 					className="rentpilot-calendar__nav"
@@ -319,6 +324,7 @@ export default function Calendar( {
 					{ __( 'Fully booked', 'rentpilot' ) }
 				</li>
 				<li className="is-closed">{ __( 'Closed', 'rentpilot' ) }</li>
+				<li className="is-today">{ __( 'Today', 'rentpilot' ) }</li>
 			</ul>
 		</div>
 	);
