@@ -148,7 +148,13 @@
 			}
 		} );
 
-		const buttons = block.querySelectorAll( 'button[data-op]' );
+		// Buttons disabled by the page (such as a pickup before the rental starts) stay disabled.
+		const buttons = Array.prototype.filter.call(
+			block.querySelectorAll( 'button[data-op]' ),
+			function ( item ) {
+				return ! item.disabled;
+			}
+		);
 		buttons.forEach( function ( item ) {
 			item.disabled = true;
 		} );

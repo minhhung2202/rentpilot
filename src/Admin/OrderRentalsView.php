@@ -150,9 +150,14 @@ final class OrderRentalsView {
 	private function steps( RentalItem $rental, Booking $booking ): void {
 		switch ( $booking->status ) {
 			case Booking::STATUS_RESERVED:
+				$early = RentalActions::now() < $booking->start;
 				echo '<p class="rentpilot-rental__step">';
-				$this->button( 'pick_up', __( 'Mark picked up', 'rentpilot' ), true );
+				$this->button( 'pick_up', __( 'Mark picked up', 'rentpilot' ), true, $early );
 				$this->button( 'cancel', __( 'Cancel rental', 'rentpilot' ) );
+				if ( $early ) {
+					/* translators: %s: rental start date and time. */
+					echo '<span class="description">' . esc_html( sprintf( __( 'Pickup opens at %s.', 'rentpilot' ), RentalActions::local( $booking->start ) ) ) . '</span>';
+				}
 				echo '</p>';
 				break;
 
@@ -328,16 +333,18 @@ final class OrderRentalsView {
 	/**
 	 * An action button.
 	 *
-	 * @param string $op      Action.
-	 * @param string $label   Label.
-	 * @param bool   $primary Primary button.
+	 * @param string $op       Action.
+	 * @param string $label    Label.
+	 * @param bool   $primary  Primary button.
+	 * @param bool   $disabled Disabled until it can be used.
 	 */
-	private function button( string $op, string $label, bool $primary = false ): void {
+	private function button( string $op, string $label, bool $primary = false, bool $disabled = false ): void {
 		printf(
-			'<button type="button" class="button%1$s" data-op="%2$s">%3$s</button>',
+			'<button type="button" class="button%1$s" data-op="%2$s"%4$s>%3$s</button>',
 			$primary ? ' button-primary' : '',
 			esc_attr( $op ),
-			esc_html( $label )
+			esc_html( $label ),
+			$disabled ? ' disabled' : ''
 		);
 	}
 

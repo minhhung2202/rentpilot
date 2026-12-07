@@ -67,6 +67,11 @@ final class Lifecycle {
 			array( Booking::STATUS_RESERVED ),
 			static function ( Booking $booking ) use ( $time, $now ): void {
 				self::check_not_future( $time, $now );
+				// Items are handed out from the start of the rental, never earlier: the time
+				// before it is not paid for and may be free for other customers.
+				if ( $time < $booking->start ) {
+					throw new LifecycleException( __( 'Items cannot be picked up before the rental starts.', 'rentpilot' ) );
+				}
 				$booking->status    = Booking::STATUS_PICKED_UP;
 				$booking->picked_up = $time;
 			}
