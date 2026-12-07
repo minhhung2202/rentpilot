@@ -18,6 +18,11 @@
 .rentpilot-booking-form {
 	--rentpilot-available: #2e7d32;
 	--rentpilot-partial: #c77c02;
+
+	/* Deal badges: theme secondary, else amber. Best/Confirm: green. */
+	--rentpilot-deal: var(--wp--preset--color--secondary, #c77c02);
+	--rentpilot-good: #2e7d32;
+	--rentpilot-good-text: #1d5a22;
 	--rentpilot-selected-bg: var(--wp--preset--color--contrast, #1e1e1e);
 	--rentpilot-selected-text: var(--wp--preset--color--base, #fff);
 	--rentpilot-line: color-mix(in srgb, currentcolor 20%, transparent);
@@ -58,9 +63,7 @@
 }
 
 /* Shared look of the chip-like buttons. */
-.rentpilot-times__slot,
-.rentpilot-length__shortcut,
-.rentpilot-length__step {
+.rentpilot-times__slot {
 	min-height: 2.75em;
 	padding: 0.25em 0.5em;
 	border: 1px solid transparent;
@@ -371,10 +374,43 @@
 	}
 
 	&__picked {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5em 1em;
+		align-items: center;
+		justify-content: space-between;
 		margin: 0.75em 0 0;
 		padding: 0.6em 0.75em;
 		border-radius: 4px;
 		background: var(--rentpilot-fill);
+	}
+
+	/* Theme button class kept; soft green like the Best value badge. */
+	&__confirm.button {
+		display: inline-flex;
+		gap: 0.4em;
+		align-items: center;
+		min-height: 2.25em;
+		margin: 0;
+		padding: 0.25em 0.9em;
+		border: 1px solid var(--rentpilot-good);
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--rentpilot-good) 14%, transparent);
+		color: var(--rentpilot-good-text);
+		font-size: 0.9em;
+		font-weight: 600;
+
+		&:hover,
+		&:focus {
+			border-color: var(--rentpilot-good);
+			background: color-mix(in srgb, var(--rentpilot-good) 24%, transparent);
+			color: var(--rentpilot-good-text);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--rentpilot-good);
+			outline-offset: 2px;
+		}
 	}
 
 	&__note {
@@ -385,60 +421,157 @@
 
 .rentpilot-length {
 
-	&__stepper {
+	&__free {
+		margin: 0 0 0.6em;
+		font-size: 0.9em;
+	}
+
+	&__options {
 		display: flex;
-		align-items: center;
-		gap: 0.75em;
-	}
-
-	&__step {
-		min-width: 2.75em;
-		font-size: 1.2em;
-	}
-
-	&__value {
-		display: flex;
-		flex: 1;
-		flex-wrap: wrap;
-		gap: 0.25em 0.5em;
-		align-items: center;
-		justify-content: center;
-		font-size: 1.15em;
-		font-weight: 600;
-		text-align: center;
-	}
-
-	&__badge {
-		padding: 0.1em 0.5em;
-		border: 1px solid currentcolor;
-		border-radius: 999px;
-		font-size: 0.75em;
-		font-weight: 400;
-	}
-
-	&__shortcuts {
-		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
 		gap: 0.4em;
-		margin-top: 0.75em;
+		margin: 0;
+		padding: 0;
+		border: 0;
+
+		&[aria-busy="true"] {
+			opacity: 0.8;
+		}
 	}
 
-	&__shortcut {
-		flex: 1 1 auto;
+	&__option {
+		display: flex;
+		gap: 0.75em;
+		align-items: center;
+		margin: 0;
+		padding: 0.6em 0.75em;
+		border: 1px solid var(--rentpilot-line);
+		border-radius: 6px;
+		cursor: pointer;
+
+		&:hover,
+		&:focus-within {
+			border-color: currentcolor;
+		}
+
+		&.is-checked {
+			border-color: currentcolor;
+			background: var(--rentpilot-fill);
+		}
+
+		&.is-disabled {
+			padding-left: 2.4em;
+			opacity: 0.5;
+			cursor: not-allowed;
+		}
+
+		input {
+			flex: none;
+			margin: 0;
+		}
 	}
 
-	&__tag {
-		margin-left: 0.35em;
+	&__what {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.3;
+	}
+
+	&__until,
+	&__per {
 		font-size: 0.85em;
 	}
 
-	&__return {
+	&__badge {
+		flex: none;
+		padding: 0.05em 0.6em;
+		border: 1px solid var(--rentpilot-deal);
+		background: color-mix(in srgb, var(--rentpilot-deal) 15%, transparent);
+		border-radius: 999px;
+		font-size: 0.75em;
+		font-weight: 600;
+
+		/* Best value stands out; its text, not colour alone, says why. */
+		&.is-best {
+			border-color: var(--rentpilot-good);
+			background: color-mix(in srgb, var(--rentpilot-good) 14%, transparent);
+			color: var(--rentpilot-good-text);
+		}
+	}
+
+	&__price {
+		display: flex;
+		flex-direction: column;
+		margin-left: auto;
+		line-height: 1.3;
+		text-align: right;
+		white-space: nowrap;
+	}
+
+	&__other {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25em 0.75em;
+		align-items: center;
 		margin: 0.75em 0 0;
+		font-size: 0.9em;
+
+		/* Same frame as the length options above. */
+		select {
+			flex: 1 1 12em;
+			min-height: 2.75em;
+			padding: 0.4em 0.75em;
+			border: 1px solid var(--rentpilot-line);
+			border-radius: 6px;
+			background-color: transparent;
+			color: inherit;
+			font: inherit;
+			cursor: pointer;
+
+			&:hover,
+			&:focus {
+				border-color: currentcolor;
+			}
+
+			&:focus-visible {
+				outline: 2px solid currentcolor;
+				outline-offset: 1px;
+			}
+		}
 	}
 
 	&__nudge {
-		margin: 0.25em 0 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25em 0.6em;
+		align-items: center;
+		margin: 0.75em 0 0;
+		padding: 0.6em 0.75em;
+		border: 1px dashed var(--rentpilot-deal);
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--rentpilot-deal) 10%, transparent);
 		font-size: 0.9em;
+	}
+
+	&__nudge-icon {
+		flex: none;
+		color: var(--rentpilot-deal);
+	}
+
+	&__nudge-text {
+		flex: 1 1 12em;
+	}
+
+	&__nudge-action {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-weight: 600;
+		text-decoration: underline;
+		white-space: nowrap;
+		cursor: pointer;
 	}
 
 	&__later {
@@ -470,7 +603,7 @@
 			display: flex;
 			justify-content: space-between;
 			gap: 1em;
-			padding: 0.25em 0;
+			padding: 0.2em 0;
 		}
 
 		dt,
@@ -483,21 +616,24 @@
 		}
 	}
 
-	&__time {
-		font-size: 0.9em;
-	}
-
-	&__subtotal {
-		font-weight: 600;
-	}
-
+	&__return,
 	&__deposit {
 		font-size: 0.9em;
 	}
 
-	&__total {
-		border-top: 1px solid var(--rentpilot-line);
-		font-size: 1.15em;
+	&__deposit {
+		opacity: 0.8;
+	}
+
+	&__subtotal dd {
 		font-weight: 600;
+	}
+
+	&__lines > &__total {
+		margin-top: 0.3em;
+		padding-top: 0.4em;
+		border-top: 1px solid var(--rentpilot-line);
+		font-size: 1.25em;
+		font-weight: 700;
 	}
 }

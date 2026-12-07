@@ -56,3 +56,18 @@ export function fetchQuote( productId, args, signal ) {
 		signal,
 	} );
 }
+
+/**
+ * Rental prices of a few return times from one start.
+ *
+ * @param {number}      productId Product ID.
+ * @param {Object}      args      Start, ends (list) and qty.
+ * @param {AbortSignal} signal    Cancels the request.
+ * @return {Promise<Object>} Response.
+ */
+export function fetchPrices( productId, args, signal ) {
+	return apiFetch( {
+		path: addQueryArgs( `${ base( productId ) }/prices`, args ),
+		signal,
+	} );
+}

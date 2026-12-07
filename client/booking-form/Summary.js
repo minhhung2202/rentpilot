@@ -6,13 +6,14 @@ import { __ } from '@wordpress/i18n';
 /**
  * Rental price, deposit, estimated total and any problems.
  *
- * @param {Object}  props         Props.
- * @param {Object}  props.quote   Quote response, or null.
- * @param {boolean} props.loading Whether a quote is on its way.
- * @param {string}  props.error   Request error.
+ * @param {Object}  props          Props.
+ * @param {Object}  props.quote    Quote response, or null.
+ * @param {boolean} props.loading  Whether a quote is on its way.
+ * @param {string}  props.error    Request error.
+ * @param {string}  props.returnBy Return time and day of hourly rentals; empty otherwise.
  * @return {Element|null} Summary.
  */
-export default function Summary( { quote, loading, error } ) {
+export default function Summary( { quote, loading, error, returnBy } ) {
 	if ( error ) {
 		return (
 			<div className="rentpilot-summary" aria-live="polite">
@@ -47,31 +48,16 @@ export default function Summary( { quote, loading, error } ) {
 			) }
 			{ quote.rental && (
 				<dl className="rentpilot-summary__lines">
-					{ quote.rental_time && (
-						<div className="rentpilot-summary__time">
-							<dt>{ __( 'Rental time', 'rentpilot' ) }</dt>
-							<dd>{ quote.rental_time }</dd>
+					{ returnBy && (
+						<div className="rentpilot-summary__return">
+							<dt>{ __( 'Return by', 'rentpilot' ) }</dt>
+							<dd>{ returnBy }</dd>
 						</div>
 					) }
-					{ ( quote.lines || [] ).map( ( line ) => (
-						<div
-							key={ line.label }
-							className={
-								line.amount.amount < 0
-									? 'rentpilot-summary__discount'
-									: undefined
-							}
-						>
-							<dt>{ line.label }</dt>
-							<dd>{ line.amount.formatted }</dd>
-						</div>
-					) ) }
-					{ hasDeposit && (
-						<div className="rentpilot-summary__subtotal">
-							<dt>{ __( 'Rental price', 'rentpilot' ) }</dt>
-							<dd>{ quote.rental.formatted }</dd>
-						</div>
-					) }
+					<div className="rentpilot-summary__subtotal">
+						<dt>{ __( 'Rental price', 'rentpilot' ) }</dt>
+						<dd>{ quote.rental.formatted }</dd>
+					</div>
 					{ hasDeposit && (
 						<div className="rentpilot-summary__deposit">
 							<dt>

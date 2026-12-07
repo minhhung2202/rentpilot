@@ -7,8 +7,17 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import Calendar from './Calendar';
 import Step from './Step';
 import Summary from './Summary';
-import { LengthPicker, TimePicker, endTimes, startTimes } from './TimeFields';
-import { fetchAvailability, fetchQuote, fetchSlots } from './api';
+import {
+	LengthPicker,
+	TimePicker,
+	bestPosition,
+	endTimes,
+	keyPositions,
+	lengthText,
+	startTimes,
+} from './TimeFields';
+import { fetchAvailability, fetchPrices, fetchQuote, fetchSlots } from './api';
+import formatMoney from './money';
 import {
 	addDays,
 	daysBetween,
@@ -96,7 +105,7 @@ export default function BookingForm( { config, form } ) {
 	// Step the customer opened again with "Change"; null follows the next step to do.
 	const [ editing, setEditing ] = useState( null );
 	// Hourly rentals: the pickup time step stays open (to fine-tune the minute) until the
-	// customer moves on to the rental length.
+	// customer confirms it; then the rental length step opens.
 	const [ timeDone, setTimeDone ] = useState( false );
 	// Hourly rentals: whether the next calendar click picks a later return day.
 	const [ pickingReturn, setPickingReturn ] = useState( false );
@@ -439,13 +448,69 @@ export default function BookingForm( { config, form } ) {
 		}
 	}
 
-	// Hourly rentals: once a pickup time is chosen, start with the shortest valid length.
-	const firstEnd = ends.length ? ends[ 0 ] : null;
+	// Hourly rentals: the key lengths and their prices, fetched once per pickup time and return day.
+	const lengthOffset = start && end ? daysBetween( start, end ) * 1440 : 0;
+	const positions =
+		hourly && startTime
+			? keyPositions( {
+					ends,
+					lengthOf: ( minutes ) =>
+						lengthOffset + minutes - toMinutes( startTime ),
+					discounts: config.discounts || [],
+					package: config.package || 0,
+				} )
+			: [];
+	const endStamp = ( minutes ) =>
+		1440 === minutes
+			? `${ addDays( end, 1 ) } 00:00`
+			: `${ end } ${ fromMinutes( minutes ) }`;
+	const priceEnds = positions.map( ( position ) =>
+		endStamp( ends[ position ] )
+	);
+	const pricesKey = priceEnds.length
+		? `${ start } ${ startTime }|${ priceEnds.join( ',' ) }|${ qty }`
+		: '';
+	const [ prices, setPrices ] = useState( { key: '', items: null } );
 	useEffect( () => {
-		if ( hourly && startTime && ! endTime && null !== firstEnd ) {
-			setEndTime( fromMinutes( firstEnd ) );
+		if ( ! pricesKey ) {
+			return undefined;
 		}
-	}, [ hourly, startTime, endTime, firstEnd ] );
+		const [ priceStart, list ] = pricesKey.split( '|' );
+		const controller = new window.AbortController();
+		fetchPrices(
+			config.productId,
+			{ start: priceStart, ends: list.split( ',' ), qty },
+			controller.signal
+		)
+			.then( ( response ) =>
+				setPrices( { key: pricesKey, items: response.prices || [] } )
+			)
+			.catch( ( error ) => {
+				if ( error && 'AbortError' !== error.name ) {
+					setPrices( { key: pricesKey, items: [] } );
+				}
+			} );
+		return () => controller.abort();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- pricesKey holds start, ends and qty.
+	}, [ pricesKey, config.productId ] );
+
+	const pricesReady = !! pricesKey && prices.key === pricesKey;
+	const priced = positions.map( ( position, row ) => {
+		const item = pricesReady && prices.items ? prices.items[ row ] : null;
+		return item && item.rental
+			? { amount: item.rental.amount, bookable: item.bookable }
+			: null;
+	} );
+	const best = bestPosition( positions, priced );
+
+	// Pre-select the smart default once the prices are in (the shortest length if they fail).
+	const defaultEnd =
+		pricesReady && positions.length ? fromMinutes( ends[ best ] ) : '';
+	useEffect( () => {
+		if ( hourly && startTime && ! endTime && defaultEnd ) {
+			setEndTime( defaultEnd );
+		}
+	}, [ hourly, startTime, endTime, defaultEnd ] );
 
 	// What is sent to the server: dates, or local date and time.
 	let request = null;
@@ -640,6 +705,7 @@ export default function BookingForm( { config, form } ) {
 					idPrefix={ idPrefix }
 				>
 					<TimePicker
+						key={ start }
 						slots={
 							start && slots[ start ] ? slots[ start ].slots : []
 						}
@@ -652,6 +718,10 @@ export default function BookingForm( { config, form } ) {
 						loading={ loadingSlots }
 						note={ timeNote }
 						idPrefix={ idPrefix }
+						onConfirm={ () => {
+							setTimeDone( true );
+							setEditing( null );
+						} }
 					/>
 				</Step>
 			) }
@@ -661,24 +731,47 @@ export default function BookingForm( { config, form } ) {
 					id="length"
 					number={ 3 }
 					title={ __( 'Rental length', 'rentpilot' ) }
-					open={ 'date' !== openStep && !! startTime }
-					summary=""
-					onEdit={ () => setEditing( null ) }
+					open={
+						'date' !== openStep &&
+						!! startTime &&
+						timeDone &&
+						'time' !== editing
+					}
+					summary={
+						timeDone && endTime && startTime
+							? lengthText(
+									lengthOffset +
+										toMinutes( endTime ) -
+										toMinutes( startTime )
+								)
+							: ''
+					}
+					onEdit={ () => {
+						setTimeDone( true );
+						setEditing( null );
+					} }
 					idPrefix={ idPrefix }
 				>
 					<LengthPicker
 						ends={ ends }
 						endTime={ endTime }
-						onEndTime={ ( time ) => {
-							setEndTime( time );
-							setTimeDone( true );
-							setEditing( null );
-						} }
-						offset={
-							start && end ? daysBetween( start, end ) * 1440 : 0
-						}
+						onEndTime={ setEndTime }
+						offset={ lengthOffset }
 						startTime={ startTime }
 						discounts={ config.discounts || [] }
+						positions={ positions }
+						priced={ priced }
+						loading={ ! pricesReady }
+						best={ best }
+						maxMinutes={ config.maxMinutes || 0 }
+						closes={
+							end && slots[ end ] && slots[ end ].closes
+								? toMinutes( slots[ end ].closes )
+								: null
+						}
+						money={ ( amount, precise ) =>
+							formatMoney( amount, config.currency, precise )
+						}
 						returnDay={
 							end ? weekdayText.format( parse( end ) ) : ''
 						}
@@ -721,6 +814,16 @@ export default function BookingForm( { config, form } ) {
 			) }
 
 			<Summary
+				returnBy={
+					hourly && request
+						? sprintf(
+								/* translators: 1: return time, 2: return day. */
+								__( '%1$s, %2$s', 'rentpilot' ),
+								endTime,
+								weekdayText.format( parse( end ) )
+							)
+						: ''
+				}
 				quote={ quote }
 				loading={ loadingQuote }
 				error={ quoteError }

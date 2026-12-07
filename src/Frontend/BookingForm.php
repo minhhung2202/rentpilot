@@ -184,6 +184,14 @@ final class BookingForm {
 			'maxDays'     => $limits->max_days(),
 			'notice'      => $this->notice_label( $settings ),
 			'discounts'   => $this->discounts( $settings ),
+			'package'     => $this->package_minutes( $settings ),
+			'currency'    => array(
+				'symbol'   => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
+				'position' => (string) get_option( 'woocommerce_currency_pos', 'left' ),
+				'decimals' => wc_get_price_decimals(),
+				'decimal'  => wc_get_price_decimal_separator(),
+				'thousand' => wc_get_price_thousand_separator(),
+			),
 			'startOfWeek' => (int) get_option( 'start_of_week', 1 ),
 			'locale'      => str_replace( '_', '-', determine_locale() ),
 			'today'       => current_datetime()->format( 'Y-m-d' ),
@@ -227,6 +235,18 @@ final class BookingForm {
 			},
 			PriceDetails::discount_tiers( $settings )
 		);
+	}
+
+	/**
+	 * Length of the starting package of hourly rentals in minutes ("first 3 hours for £12"); 0 without one.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	private function package_minutes( array $settings ): int {
+		$first = (array) ( $settings['pricing']['first_hours'] ?? array() );
+		$hours = (int) ( $first['hours'] ?? 0 );
+		return PeriodFactory::uses_time( $settings ) && $hours > 0 && is_numeric( $first['price'] ?? '' ) ? $hours * 60 : 0;
 	}
 
 	/**
