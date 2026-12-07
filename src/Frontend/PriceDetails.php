@@ -68,7 +68,7 @@ final class PriceDetails {
 	}
 
 	/**
-	 * Text lines: duration discounts, then longer-unit prices.
+	 * Text lines: rental length limits, duration discounts, then longer-unit prices.
 	 *
 	 * @param RentalProduct $product Product.
 	 * @return string[]
@@ -78,6 +78,11 @@ final class PriceDetails {
 		$pricing  = (array) $settings['pricing'];
 		$unit     = (string) $pricing['base_unit'];
 		$lines    = array();
+
+		$limits = RentalLimits::for_product( $product, $settings )->sentence();
+		if ( '' !== $limits ) {
+			$lines[] = $limits;
+		}
 
 		$tiers = array_filter(
 			(array) ( $pricing['tiers'] ?? array() ),

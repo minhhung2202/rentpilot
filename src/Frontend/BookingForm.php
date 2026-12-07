@@ -168,7 +168,8 @@ final class BookingForm {
 	 * @return array<string, mixed>
 	 */
 	private function config( RentalProduct $product, array $settings ): array {
-		$rules = BookingRules::for_product( $product );
+		$rules  = BookingRules::for_product( $product );
+		$limits = RentalLimits::for_product( $product, $settings );
 
 		$config = array(
 			'productId'   => $product->get_id(),
@@ -176,6 +177,10 @@ final class BookingForm {
 			'units'       => AvailabilityService::units( $settings ),
 			'minMinutes'  => $rules->min_minutes( $settings ),
 			'maxMinutes'  => $rules->max_minutes( $settings ),
+			'minLabel'    => $limits->min_label(),
+			'maxLabel'    => $limits->max_label(),
+			'minDays'     => $limits->min_days(),
+			'maxDays'     => $limits->max_days(),
 			'notice'      => $this->notice_label( $settings ),
 			'startOfWeek' => (int) get_option( 'start_of_week', 1 ),
 			'locale'      => str_replace( '_', '-', determine_locale() ),

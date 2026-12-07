@@ -27,18 +27,14 @@ final class RentalRows {
 	 * @return array{name: string, qty: int, pickup: string, return: string}
 	 */
 	public static function row( RentalItem $rental ): array {
-		$item  = $rental->item();
-		$times = PeriodText::rows(
-			(string) $item->get_meta( OrderBookings::META_START ),
-			(string) $item->get_meta( OrderBookings::META_END ),
-			'yes' === $item->get_meta( OrderBookings::META_USES_TIME )
-		);
+		$item      = $rental->item();
+		$uses_time = 'yes' === $item->get_meta( OrderBookings::META_USES_TIME );
 
 		return array(
 			'name'   => $item->get_name(),
 			'qty'    => max( 1, $rental->qty_left() ),
-			'pickup' => $times[0]['value'],
-			'return' => $times[1]['value'],
+			'pickup' => PeriodText::format( (string) $item->get_meta( OrderBookings::META_START ), $uses_time ),
+			'return' => PeriodText::format( (string) $item->get_meta( OrderBookings::META_END ), $uses_time ),
 		);
 	}
 

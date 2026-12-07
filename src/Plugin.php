@@ -79,7 +79,7 @@ final class Plugin {
 		$rentals->register();
 		( new Order\RefundSync( $rentals ) )->register();
 		if ( is_admin() ) {
-			( new Admin\OrderRentalsBox( $rentals ) )->register();
+			( new Admin\OrderRentals( $rentals ) )->register();
 			( new Admin\RentalsPage( new Admin\RentalsQuery( $bookings, new Admin\BookingRows( $availability ) ) ) )->register();
 			( new Admin\DashboardWidget( $bookings ) )->register();
 		}

@@ -1,11 +1,14 @@
 /**
- * Rentals box on the order screen.
+ * Rental status and actions in the order items table.
  *
  * Custom code because no core component fits per-item rental actions inside the order form:
  * - sends each action (pickup, return, settlement…) with AJAX, like WooCommerce's refund
  *   button, so the order form itself is never submitted, then reloads to show the new state;
+ * - opens and closes the settlement form, like WooCommerce's refund form in the same table;
  * - shows the deposit refund while the merchant types the late and damage fees;
- * - stops Enter in the box's fields from submitting the order form.
+ * - stops Enter in the rental fields from submitting the order form.
+ * Events are delegated from the document because WooCommerce re-renders the items table with
+ * AJAX (after editing items, adding fees…).
  */
 
 ( function () {
@@ -95,6 +98,18 @@
 	function send( block, button ) {
 		const op = button.dataset.op;
 
+		// The page reloads after an action: never drop item edits that are not saved yet.
+		const editing = Array.prototype.some.call(
+			document.querySelectorAll( '#woocommerce-order-items .edit' ),
+			function ( field ) {
+				return null !== field.offsetParent;
+			}
+		);
+		if ( editing ) {
+			showError( block, config.messages.editing );
+			return;
+		}
+
 		// Same confirmation WooCommerce uses before a refund.
 		// eslint-disable-next-line no-alert
 		if ( 'cancel' === op && ! window.confirm( config.messages.cancel ) ) {
@@ -133,7 +148,13 @@
 			}
 		} );
 
-		const buttons = block.querySelectorAll( 'button[data-op]' );
+		// Buttons disabled by the page (such as a pickup before the rental starts) stay disabled.
+		const buttons = Array.prototype.filter.call(
+			block.querySelectorAll( 'button[data-op]' ),
+			function ( item ) {
+				return ! item.disabled;
+			}
+		);
 		buttons.forEach( function ( item ) {
 			item.disabled = true;
 		} );
@@ -176,34 +197,122 @@
 			} );
 	}
 
-	document
-		.querySelectorAll( '.rentpilot-rental' )
-		.forEach( function ( block ) {
-			block.addEventListener( 'click', function ( event ) {
-				const button = event.target.closest( 'button[data-op]' );
-				if ( button && ! button.disabled ) {
-					event.preventDefault();
-					send( block, button );
-				}
-			} );
+	/**
+	 * Rental block of an event target.
+	 *
+	 * @param {EventTarget} target Target.
+	 * @return {Element|null} Rental block.
+	 */
+	function blockOf( target ) {
+		return target instanceof window.Element
+			? target.closest( '.rentpilot-rental' )
+			: null;
+	}
 
-			block.addEventListener( 'keydown', function ( event ) {
-				if (
-					'Enter' === event.key &&
-					'INPUT' === event.target.tagName
-				) {
-					event.preventDefault();
+	/**
+	 * Open or close a settlement panel.
+	 *
+	 * @param {Element}           block  Rental block.
+	 * @param {HTMLButtonElement} button Toggle button.
+	 */
+	function toggle( block, button ) {
+		const panel = document.getElementById( button.dataset.toggle );
+		if ( ! panel ) {
+			return;
+		}
+		const open = panel.hidden;
+		panel.hidden = ! open;
+		block
+			.querySelectorAll(
+				'[aria-expanded][data-toggle="' + button.dataset.toggle + '"]'
+			)
+			.forEach( function ( opener ) {
+				opener.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+				if ( ! open ) {
+					opener.focus();
 				}
 			} );
+		if ( open ) {
+			const field = panel.querySelector( 'input, textarea' );
+			if ( field ) {
+				field.focus();
+			}
+		}
+	}
 
-			block.addEventListener( 'input', function () {
-				const current = refund( block );
-				if ( current ) {
-					current.output.textContent = money(
-						current.value,
-						current.output.dataset.symbol
-					);
-				}
+	/**
+	 * Hide or show the rental actions, so WooCommerce's refund mode and a settlement never
+	 * offer two refunds at once.
+	 *
+	 * @param {boolean} hidden Hide them.
+	 */
+	function setActionsHidden( hidden ) {
+		document
+			.querySelectorAll( '.rentpilot-rental__actions' )
+			.forEach( function ( actions ) {
+				actions.hidden = hidden;
 			} );
-		} );
+	}
+
+	// Capture phase: WooCommerce's refund and cancel handlers return false, which stops the
+	// click before it bubbles to the document.
+	document.addEventListener(
+		'click',
+		function ( event ) {
+			if ( ! ( event.target instanceof window.Element ) ) {
+				return;
+			}
+			if (
+				event.target.closest( '#woocommerce-order-items .refund-items' )
+			) {
+				setActionsHidden( true );
+			} else if (
+				event.target.closest(
+					'#woocommerce-order-items .cancel-action'
+				)
+			) {
+				setActionsHidden( false );
+			}
+		},
+		true
+	);
+
+	document.addEventListener( 'click', function ( event ) {
+		const block = blockOf( event.target );
+		if ( ! block ) {
+			return;
+		}
+		const opener = event.target.closest( 'button[data-toggle]' );
+		if ( opener ) {
+			event.preventDefault();
+			toggle( block, opener );
+			return;
+		}
+		const button = event.target.closest( 'button[data-op]' );
+		if ( button && ! button.disabled ) {
+			event.preventDefault();
+			send( block, button );
+		}
+	} );
+
+	document.addEventListener( 'keydown', function ( event ) {
+		if (
+			'Enter' === event.key &&
+			'INPUT' === event.target.tagName &&
+			blockOf( event.target )
+		) {
+			event.preventDefault();
+		}
+	} );
+
+	document.addEventListener( 'input', function ( event ) {
+		const block = blockOf( event.target );
+		const current = block ? refund( block ) : null;
+		if ( current ) {
+			current.output.textContent = money(
+				current.value,
+				current.output.dataset.symbol
+			);
+		}
+	} );
 } )();

@@ -41,6 +41,11 @@ final class RentalActions {
 	const OVERDUE_HOOK = 'rentpilot_check_overdue';
 
 	/**
+	 * Cancel reason of a rental cancelled with the "Cancel rental" button.
+	 */
+	const CANCELLED_BY_STORE = 'admin';
+
+	/**
 	 * Whether a deposit refund for a settlement is being created right now.
 	 *
 	 * @var bool
@@ -310,7 +315,7 @@ final class RentalActions {
 	 * @param string     $reason Why: "admin", "refund" or "deleted".
 	 * @throws LifecycleException When not allowed.
 	 */
-	public function cancel( RentalItem $rental, string $reason = 'admin' ): void {
+	public function cancel( RentalItem $rental, string $reason = self::CANCELLED_BY_STORE ): void {
 		$this->run(
 			$rental,
 			function ( Booking $booking, RentalItem $rental ) use ( $reason ): Booking {
