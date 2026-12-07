@@ -140,7 +140,7 @@ final class OrderRentals {
 					'format'   => html_entity_decode( get_woocommerce_price_format(), ENT_QUOTES, 'UTF-8' ),
 				),
 				'messages' => array(
-					'cancel'  => __( 'Cancel this rental? Its items become free for other customers. Refund any money yourself with the Refund button.', 'rentpilot' ),
+					'cancel'  => __( "Cancel this rental and email the customer? Its items become free for other customers and no money is refunded.\n\nRefunding the customer? Use the Refund button instead: it frees the items too. Use Cancel rental only to keep the money (no-show, cancellation fee).", 'rentpilot' ),
 					/* translators: %s: amount. */
 					'settle'  => __( 'Settle this return and refund %s to the customer?', 'rentpilot' ),
 					'failed'  => __( 'The request failed. Reload the page and try again.', 'rentpilot' ),

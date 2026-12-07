@@ -30,10 +30,11 @@ final class Emails {
 	 * Email classes, by the key they are registered under.
 	 */
 	const CLASSES = array(
-		'RentPilot_Pickup_Reminder' => PickupReminder::class,
-		'RentPilot_Return_Reminder' => ReturnReminder::class,
-		'RentPilot_Overdue'         => OverdueNotice::class,
-		'RentPilot_Return_Summary'  => ReturnSummary::class,
+		'RentPilot_Pickup_Reminder'  => PickupReminder::class,
+		'RentPilot_Return_Reminder'  => ReturnReminder::class,
+		'RentPilot_Overdue'          => OverdueNotice::class,
+		'RentPilot_Return_Summary'   => ReturnSummary::class,
+		'RentPilot_Rental_Cancelled' => RentalCancelled::class,
 	);
 
 	/**
@@ -65,6 +66,7 @@ final class Emails {
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_meta' ) );
 		add_action( 'woocommerce_email_after_order_table', array( $this, 'order_email_section' ), 10, 4 );
 		add_action( 'rentpilot_booking_completed', array( $this, 'send_return_summary' ), 10, 2 );
+		add_action( 'rentpilot_booking_cancelled', array( $this, 'send_cancelled' ), 10, 2 );
 	}
 
 	/**
@@ -273,6 +275,29 @@ final class Emails {
 				'currency'    => $rental->order()->get_currency(),
 			)
 		);
+	}
+
+	/**
+	 * Tell the customer about a rental the store cancelled with the "Cancel rental" button.
+	 * Rentals cancelled by a refund, a deleted line or with their order are skipped.
+	 *
+	 * @param mixed $booking Cancelled booking.
+	 * @param mixed $order   Order.
+	 */
+	public function send_cancelled( $booking, $order = null ): void {
+		if ( ! $booking instanceof Booking ) {
+			return;
+		}
+		$email = self::email( RentalCancelled::class );
+		if ( null === $email || ! $email->is_enabled() ) {
+			return;
+		}
+		$order  = wc_get_order( $booking->order_id );
+		$rental = $order instanceof \WC_Order ? RentalItem::find( $order, $booking->order_item_id ) : null;
+		if ( null === $rental || RentalActions::CANCELLED_BY_STORE !== $rental->value( RentalItem::META_CANCELLED ) ) {
+			return;
+		}
+		$email->trigger( $order, array( RentalRows::row( $rental ) ) );
 	}
 
 	/**
