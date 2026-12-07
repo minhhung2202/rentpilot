@@ -83,10 +83,36 @@ final class RentalsQuery {
 	}
 
 	/**
+	 * Default sort of a view: the newest orders first, like WooCommerce › Orders, except the
+	 * today views, which list the earliest pickup or return first (the next job to do).
+	 *
+	 * @param string $view View.
+	 * @return array{orderby: string, order: string}
+	 */
+	public static function default_sort( string $view ): array {
+		if ( 'handout_today' === $view ) {
+			return array(
+				'orderby' => 'start',
+				'order'   => 'asc',
+			);
+		}
+		if ( 'collect_today' === $view ) {
+			return array(
+				'orderby' => 'end',
+				'order'   => 'asc',
+			);
+		}
+		return array(
+			'orderby' => 'order',
+			'order'   => 'desc',
+		);
+	}
+
+	/**
 	 * One page of the rentals list.
 	 *
 	 * @param array<string, mixed> $args view (all, a today view or a status), product, search,
-	 *                                   from / to (local pickup days, Y-m-d), orderby (start, end),
+	 *                                   from / to (local pickup days, Y-m-d), orderby (order, start, end),
 	 *                                   order (asc, desc), page and per_page.
 	 * @return array{rows: list<array<string, mixed>>, total: int}
 	 */
@@ -94,8 +120,8 @@ final class RentalsQuery {
 		$per_page = max( 1, min( 100, (int) ( $args['per_page'] ?? 20 ) ) );
 		$query    = array(
 			'product_id' => (int) ( $args['product'] ?? 0 ),
-			'orderby'    => (string) ( $args['orderby'] ?? 'start' ),
-			'order'      => (string) ( $args['order'] ?? 'asc' ),
+			'orderby'    => (string) ( $args['orderby'] ?? 'order' ),
+			'order'      => (string) ( $args['order'] ?? 'desc' ),
 			'limit'      => $per_page,
 			'offset'     => ( max( 1, (int) ( $args['page'] ?? 1 ) ) - 1 ) * $per_page,
 		);

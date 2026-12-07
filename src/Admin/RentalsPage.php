@@ -249,16 +249,20 @@ final class RentalsPage {
 	 * @return array{view: string, product: int, from: string, to: string, search: string, orderby: string, order: string}
 	 */
 	private static function filters(): array {
-		$view  = self::arg( 'view' );
-		$views = array_merge( RentalsQuery::TODAY_VIEWS, RentalsQuery::statuses() );
+		$view    = self::arg( 'view' );
+		$views   = array_merge( RentalsQuery::TODAY_VIEWS, RentalsQuery::statuses() );
+		$view    = in_array( $view, $views, true ) ? $view : 'all';
+		$sort    = RentalsQuery::default_sort( $view );
+		$orderby = self::arg( 'orderby' );
+		$order   = strtolower( self::arg( 'order' ) );
 		return array(
-			'view'    => in_array( $view, $views, true ) ? $view : 'all',
+			'view'    => $view,
 			'product' => absint( self::arg( 'product' ) ),
 			'from'    => RentalsQuery::is_date( self::arg( 'from' ) ) ? self::arg( 'from' ) : '',
 			'to'      => RentalsQuery::is_date( self::arg( 'to' ) ) ? self::arg( 'to' ) : '',
 			'search'  => mb_substr( self::arg( 's' ), 0, 100 ),
-			'orderby' => 'end' === self::arg( 'orderby' ) ? 'end' : 'start',
-			'order'   => 'desc' === strtolower( self::arg( 'order' ) ) ? 'desc' : 'asc',
+			'orderby' => in_array( $orderby, array( 'order', 'start', 'end' ), true ) ? $orderby : $sort['orderby'],
+			'order'   => in_array( $order, array( 'asc', 'desc' ), true ) ? $order : $sort['order'],
 		);
 	}
 

@@ -163,7 +163,7 @@ class BookingRepository {
 	 * order_ids (int[] or null for all), start_from / start_to (UTC times, from inclusive, to
 	 * exclusive), end_from / end_to (UTC times, from exclusive, to inclusive: a rental booked by
 	 * the day ends at the next midnight, so "ends on a day" means after its first instant and up
-	 * to midnight), orderby (start, end or id), order (ASC or DESC), limit and offset.
+	 * to midnight), orderby (start, end, order or id), order (ASC or DESC), limit and offset.
 	 *
 	 * @param array<string, mixed> $query Query.
 	 * @return array{items: Booking[], total: int}
@@ -210,6 +210,7 @@ class BookingRepository {
 		$columns = array(
 			'start' => 'start_gmt',
 			'end'   => 'end_gmt',
+			'order' => 'order_id',
 			'id'    => 'id',
 		);
 		$orderby = $columns[ (string) ( $query['orderby'] ?? 'start' ) ] ?? 'start_gmt';

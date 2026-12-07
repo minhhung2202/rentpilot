@@ -78,11 +78,20 @@ final class RentalsListTable extends \WP_List_Table {
 	 * @return array<string, array{0: string, 1: bool}>
 	 */
 	protected function get_sortable_columns() {
-		return array(
-			// Upcoming pickups first by default, marked as the initial sort.
-			'start' => array( 'start', false, '', __( 'Table ordered by Pickup.', 'rentpilot' ), 'asc' ),
+		$columns = array(
+			'order' => array( 'order', true ),
+			'start' => array( 'start', false ),
 			'end'   => array( 'end', false ),
 		);
+		// Mark the view's default sort as the initial one (see RentalsQuery::default_sort()).
+		$sort                        = RentalsQuery::default_sort( $this->filters['view'] );
+		$label                       = array(
+			'order' => __( 'Table ordered by Order.', 'rentpilot' ),
+			'start' => __( 'Table ordered by Pickup.', 'rentpilot' ),
+			'end'   => __( 'Table ordered by Return.', 'rentpilot' ),
+		);
+		$columns[ $sort['orderby'] ] = array( $sort['orderby'], 'desc' === $sort['order'], '', $label[ $sort['orderby'] ], $sort['order'] );
+		return $columns;
 	}
 
 	/**
