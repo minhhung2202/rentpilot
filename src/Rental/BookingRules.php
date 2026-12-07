@@ -115,6 +115,17 @@ final class BookingRules {
 	}
 
 	/**
+	 * Longest rental the merchant set, in minutes; 0 when none was set (then only the booking
+	 * window limits it).
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	public function set_max_minutes( array $settings ): int {
+		return $this->minutes( $settings['rules']['max_duration'] ?? null );
+	}
+
+	/**
 	 * Shortest allowed rental in minutes.
 	 *
 	 * @param array<string, mixed> $settings Rental settings.

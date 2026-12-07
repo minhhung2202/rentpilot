@@ -42,6 +42,8 @@ const statusLabels = () => ( {
  * @param {string}                    props.start         Pickup date.
  * @param {string}                    props.end           Return date.
  * @param {(date: string) => boolean} props.isSelectable  Whether a date can be clicked now.
+ * @param {(date: string) => boolean} props.canReturn     Whether a date can be the return date now.
+ * @param {(date: string) => string}  props.noteFor       Why a free date cannot be the return date, or ''.
  * @param {(value: string) => void}   props.onSelect      Called with the clicked date.
  * @param {(value: string) => void}   props.onMonthChange Called with the first day of another month.
  * @param {boolean}                   props.loading       Whether the month is loading.
@@ -57,6 +59,8 @@ export default function Calendar( {
 	start,
 	end,
 	isSelectable,
+	canReturn,
+	noteFor,
 	onSelect,
 	onMonthChange,
 	loading,
@@ -124,8 +128,12 @@ export default function Calendar( {
 		};
 	} );
 
+	// Preview the range only up to a day that can really be the return day.
 	const rangeEnd =
-		end || ( start && hovered && hovered > start ? hovered : null );
+		end ||
+		( start && hovered && hovered > start && canReturn( hovered )
+			? hovered
+			: null );
 
 	const moveFocus = ( date ) => {
 		keyboard.current = true;
@@ -244,6 +252,7 @@ export default function Calendar( {
 								const selectable =
 									! loading && isSelectable( date );
 								const status = labels[ info.status ] || '';
+								const note = noteFor( date );
 								return (
 									<td
 										key={ date }
@@ -272,8 +281,12 @@ export default function Calendar( {
 												names.full.format(
 													parse( date )
 												) +
-												( status ? ', ' + status : '' )
+												( status
+													? ', ' + status
+													: '' ) +
+												( note ? ', ' + note : '' )
 											}
+											title={ note || undefined }
 											onClick={ () => {
 												keyboard.current = false;
 												setFocused( date );

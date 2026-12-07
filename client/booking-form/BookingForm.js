@@ -51,6 +51,14 @@ export default function BookingForm( { config, form } ) {
 	const hourly = 'time' === config.mode;
 	const idPrefix = `rentpilot-${ config.productId }`;
 	const minMonth = monthStart( config.today );
+	const dayText = useMemo(
+		() =>
+			formatter( config.locale, {
+				day: 'numeric',
+				month: 'short',
+			} ),
+		[ config.locale ]
+	);
 	const dateText = useMemo(
 		() =>
 			formatter( config.locale, {
@@ -253,23 +261,95 @@ export default function BookingForm( { config, form } ) {
 		);
 	};
 
+	/**
+	 * What to do after a pickup day is chosen: the return days allowed by the length limits,
+	 * so customers know why other days cannot be chosen.
+	 *
+	 * @param {string} date Pickup date.
+	 * @return {string} Message.
+	 */
+	const returnPrompt = ( date ) => {
+		const first = dayText.format(
+			parse( addDays( date, Math.max( 1, config.minDays ) - 1 ) )
+		);
+		if ( config.maxDays ) {
+			return sprintf(
+				/* translators: 1: earliest return date, 2: latest return date. */
+				__(
+					'Now choose your return date, between %1$s and %2$s.',
+					'rentpilot'
+				),
+				first,
+				dayText.format( parse( addDays( date, config.maxDays - 1 ) ) )
+			);
+		}
+		if ( config.minDays > 1 ) {
+			return sprintf(
+				/* translators: %s: earliest return date. */
+				__( 'Now choose your return date, from %s.', 'rentpilot' ),
+				first
+			);
+		}
+		return __( 'Now choose your return date.', 'rentpilot' );
+	};
+
+	/**
+	 * Why a day cannot be the return day although it is free: the rental would be too long or
+	 * too short. Shown on the day (tooltip and screen readers); empty otherwise.
+	 *
+	 * @param {string} date Date.
+	 * @return {string} Note.
+	 */
+	const lengthNote = ( date ) => {
+		const choosingReturn = start && ( hourly || ! end );
+		const info = days[ date ];
+		if (
+			! choosingReturn ||
+			date <= start ||
+			! info ||
+			NO_RETURN_STATUSES.includes( info.status )
+		) {
+			return '';
+		}
+		const length =
+			( daysBetween( start, date ) + ( hourly ? 0 : 1 ) ) * 1440;
+		if ( config.maxLabel && length > config.maxMinutes ) {
+			return sprintf(
+				/* translators: %s: longest rental, such as "7 days". */
+				__( 'too long (max %s)', 'rentpilot' ),
+				config.maxLabel
+			);
+		}
+		if ( ! hourly && config.minLabel && length < config.minMinutes ) {
+			return sprintf(
+				/* translators: %s: shortest rental, such as "2 days". */
+				__( 'too short (min %s)', 'rentpilot' ),
+				config.minLabel
+			);
+		}
+		return '';
+	};
+
 	const onSelect = ( date ) => {
 		if ( hourly ) {
 			onSelectHourly( date );
 		} else if ( ! start || end ) {
 			setStart( date );
 			setEnd( null );
-			setMessage( __( 'Now choose the return date.', 'rentpilot' ) );
+			setMessage( returnPrompt( date ) );
 		} else if ( isValidReturn( date ) ) {
 			setEnd( date );
 			setMessage( rangeText( start, date ) );
 		} else {
 			setStart( date );
 			setMessage(
-				__(
-					'That return date is not possible, so it is your new pickup date. Now choose the return date.',
-					'rentpilot'
-				)
+				sprintf(
+					/* translators: %s: date. */
+					__( '%s is your new pickup date.', 'rentpilot' ),
+					dayText.format( parse( date ) )
+				) +
+					' ' +
+					returnPrompt( date )
 			);
 		}
 	};
@@ -417,14 +497,19 @@ export default function BookingForm( { config, form } ) {
 	}, [ form, config.canSubmit, quote, loadingQuote ] );
 
 	const hint = hourly
-		? __( 'Choose the pickup date.', 'rentpilot' )
-		: __( 'Choose the pickup date, then the return date.', 'rentpilot' );
+		? __( 'Choose your pickup date.', 'rentpilot' )
+		: __( 'Choose your pickup date, then your return date.', 'rentpilot' );
 
 	return (
 		<div className="rentpilot-booking">
-			<p className="rentpilot-booking__hint" aria-live="polite">
+			{ /* WooCommerce's info notice, styled by the theme (rule W15). */ }
+			<div
+				className="woocommerce-info rentpilot-booking__hint"
+				role="status"
+				aria-live="polite"
+			>
 				{ message || hint }
-			</p>
+			</div>
 			{ availabilityError && (
 				<ul className="woocommerce-error" role="alert">
 					<li>{ availabilityError }</li>
@@ -440,6 +525,8 @@ export default function BookingForm( { config, form } ) {
 				start={ start }
 				end={ end }
 				isSelectable={ isSelectable }
+				canReturn={ isValidReturn }
+				noteFor={ lengthNote }
 				onSelect={ onSelect }
 				onMonthChange={ setMonth }
 				loading={ loadingMonth }
