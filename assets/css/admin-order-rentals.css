@@ -1,18 +1,32 @@
 /**
- * Rentals box on the order screen.
+ * Rental status and actions in the order items table.
  *
- * Only aligns the label column of the box's core widefat tables
- * (times, settlement, summary) and spaces the rental blocks;
- * everything else uses core admin styles.
+ * Only makes WooCommerce's order-status mark smaller where it sits beside an item name, lays
+ * out the action rows (buttons on one wrapping line) and keeps the settlement form's core
+ * form-table compact inside the item name cell; everything else uses core and WooCommerce
+ * admin styles.
  */
-.rentpilot-rental + .rentpilot-rental {
-	margin-top: 2em;
+.rentpilot-rental {
+	margin-top: 0.5em;
 }
 
-.rentpilot-rental .widefat th {
-	width: 14em;
+.order-status.rentpilot-rental-status {
+	margin-block: 0;
+	margin-inline-start: 0.5em;
+	font-size: 0.85em;
+	line-height: 1.9em;
+	vertical-align: middle;
 }
 
-.rentpilot-rental .widefat + .widefat {
-	border-top: 0;
+.rentpilot-rental__step {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em;
+}
+
+.rentpilot-rental__settlement th,
+.rentpilot-rental__settlement td {
+	padding-top: 0.5em;
+	padding-bottom: 0.5em;
 }

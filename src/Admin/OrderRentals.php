@@ -1,12 +1,13 @@
 <?php
 /**
- * Rentals box on the order screen.
+ * Rental status and actions in the order items table.
  *
  * @package RentPilot
  */
 
 namespace RentPilot\Admin;
 
+use RentPilot\Order\OrderBookings;
 use RentPilot\Order\RentalActions;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\LifecycleException;
@@ -18,11 +19,11 @@ defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped
 
 /**
- * Adds a "Rentals" box to the order edit screen (HPOS and posts storage) where the merchant
- * records pickups and returns and settles deposits. Actions are sent with AJAX, like
- * WooCommerce's own refund button, so they never save half-edited order fields.
+ * Shows the status of each rental line in the order items table (HPOS and posts storage), with
+ * the steps that fit it: record pickups and returns and settle deposits. Actions are sent with
+ * AJAX, like WooCommerce's own refund button, so they never save half-edited order fields.
  */
-final class OrderRentalsBox {
+final class OrderRentals {
 
 	/**
 	 * AJAX action and nonce action.
@@ -37,14 +38,14 @@ final class OrderRentalsBox {
 	private $actions;
 
 	/**
-	 * Box markup.
+	 * Rental markup.
 	 *
 	 * @var OrderRentalsView
 	 */
 	private $view;
 
 	/**
-	 * Create the box.
+	 * Create the order screen integration.
 	 *
 	 * @param RentalActions $actions Rental actions.
 	 */
@@ -57,53 +58,70 @@ final class OrderRentalsBox {
 	 * Hook into WordPress.
 	 */
 	public function register(): void {
-		add_action( 'add_meta_boxes', array( $this, 'add_box' ), 30, 2 );
+		add_action( 'add_meta_boxes', array( $this, 'maybe_enqueue' ), 30 );
+		add_action( 'woocommerce_before_order_itemmeta', array( $this, 'render_status' ), 10, 2 );
+		add_action( 'woocommerce_after_order_itemmeta', array( $this, 'render_item' ), 10, 2 );
 		add_action( 'wp_ajax_' . self::ACTION, array( $this, 'handle' ) );
 	}
 
 	/**
-	 * Add the box to orders that have rental items.
+	 * Queue the assets on the order edit screen. `add_meta_boxes` runs before the page header
+	 * prints on both order storages; no box is added. The assets load on every order (not only
+	 * those with rentals at page load) because WooCommerce can re-render the items with AJAX.
 	 *
-	 * @param string $screen_id    Screen ID.
-	 * @param mixed  $post_or_order Post (posts storage) or order (HPOS).
+	 * @param string $screen_id Screen ID.
 	 */
-	public function add_box( $screen_id, $post_or_order = null ): void {
-		if ( self::screen_id() !== $screen_id ) {
-			return;
-		}
-		$order = self::order( $post_or_order );
-		if ( null === $order || array() === RentalItem::all( $order ) ) {
-			return;
-		}
-
-		// The box is added before the page header prints, so its assets can be queued here:
-		// only on order screens that show the box (not the HPOS orders list).
-		$this->enqueue();
-
-		add_meta_box(
-			'rentpilot-order-rentals',
-			__( 'Rentals', 'rentpilot' ),
-			array( $this, 'render' ),
-			$screen_id,
-			'normal',
-			'high'
-		);
-	}
-
-	/**
-	 * Print the box.
-	 *
-	 * @param mixed $post_or_order Post (posts storage) or order (HPOS).
-	 */
-	public function render( $post_or_order ): void {
-		$order = self::order( $post_or_order );
-		if ( null !== $order ) {
-			$this->view->render( $order );
+	public function maybe_enqueue( $screen_id ): void {
+		if ( self::screen_id() === $screen_id ) {
+			$this->enqueue();
 		}
 	}
 
 	/**
-	 * Load the box script and style.
+	 * Print the status and steps of a rental line under its item meta. Also runs when
+	 * WooCommerce reloads the items table with AJAX; other lines (and shipping lines, which fire
+	 * the same hook) are skipped.
+	 *
+	 * @param int   $item_id Item ID.
+	 * @param mixed $item    Order item.
+	 */
+	public function render_item( $item_id, $item ): void {
+		$rental = self::rental( $item_id, $item );
+		if ( null !== $rental ) {
+			$this->view->render_item( $rental );
+		}
+	}
+
+	/**
+	 * Print the status mark of a rental line beside its name.
+	 *
+	 * @param int   $item_id Item ID.
+	 * @param mixed $item    Order item.
+	 */
+	public function render_status( $item_id, $item ): void {
+		$rental = self::rental( $item_id, $item );
+		if ( null !== $rental ) {
+			$this->view->render_status( $rental );
+		}
+	}
+
+	/**
+	 * The rental item of an items table row; null for other lines.
+	 *
+	 * @param mixed $item_id Item ID.
+	 * @param mixed $item    Order item.
+	 * @return RentalItem|null
+	 */
+	private static function rental( $item_id, $item ): ?RentalItem {
+		if ( ! $item instanceof \WC_Order_Item_Product || '' === (string) $item->get_meta( OrderBookings::META_START ) ) {
+			return null;
+		}
+		$order = wc_get_order( $item->get_order_id() );
+		return $order instanceof \WC_Order ? RentalItem::find( $order, (int) $item_id ) : null;
+	}
+
+	/**
+	 * Load the script and style.
 	 */
 	private function enqueue(): void {
 		wp_enqueue_style( 'rentpilot-admin-order', RENTPILOT_URL . 'assets/css/admin-order-rentals.css', array(), RENTPILOT_VERSION );
@@ -127,6 +145,7 @@ final class OrderRentalsBox {
 					'settle'  => __( 'Settle this return and refund %s to the customer?', 'rentpilot' ),
 					'failed'  => __( 'The request failed. Reload the page and try again.', 'rentpilot' ),
 					'working' => __( 'Saving…', 'rentpilot' ),
+					'editing' => __( 'Save or cancel your changes to the order items first.', 'rentpilot' ),
 				),
 			)
 		);
@@ -230,16 +249,5 @@ final class OrderRentalsBox {
 	 */
 	private static function screen_id(): string {
 		return (string) wc_get_page_screen_id( 'shop-order' );
-	}
-
-	/**
-	 * The order of a meta box callback argument.
-	 *
-	 * @param mixed $post_or_order Post or order.
-	 * @return \WC_Order|null
-	 */
-	private static function order( $post_or_order ): ?\WC_Order {
-		$order = $post_or_order instanceof \WP_Post ? wc_get_order( $post_or_order->ID ) : $post_or_order;
-		return $order instanceof \WC_Order ? $order : null;
 	}
 }
