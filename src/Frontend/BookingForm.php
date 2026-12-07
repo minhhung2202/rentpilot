@@ -120,7 +120,8 @@ final class BookingForm {
 			array(
 				'product'      => $product,
 				'config'       => $this->config( $product, $settings ),
-				'deposit_text' => $this->deposit_text( $settings ),
+				// On the product page the deposit is listed under the price (PriceDetails).
+				'deposit_text' => $woo_hooks ? '' : self::deposit_text( $settings ),
 				'woo_hooks'    => $woo_hooks,
 			),
 			WC()->template_path() . 'rentpilot/',
@@ -182,6 +183,7 @@ final class BookingForm {
 			'minDays'     => $limits->min_days(),
 			'maxDays'     => $limits->max_days(),
 			'notice'      => $this->notice_label( $settings ),
+			'discounts'   => $this->discounts( $settings ),
 			'startOfWeek' => (int) get_option( 'start_of_week', 1 ),
 			'locale'      => str_replace( '_', '-', determine_locale() ),
 			'today'       => current_datetime()->format( 'Y-m-d' ),
@@ -208,6 +210,26 @@ final class BookingForm {
 	}
 
 	/**
+	 * Duration discounts for the length picker: the length in minutes from which each applies.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return array<int, array{minutes: int, percent: float}>
+	 */
+	private function discounts( array $settings ): array {
+		$unit    = (string) ( $settings['pricing']['base_unit'] ?? 'hour' );
+		$minutes = RentalSettings::UNIT_MINUTES[ $unit ] ?? 60;
+		return array_map(
+			static function ( array $tier ) use ( $minutes ): array {
+				return array(
+					'minutes' => $tier['min'] * $minutes,
+					'percent' => $tier['discount'],
+				);
+			},
+			PriceDetails::discount_tiers( $settings )
+		);
+	}
+
+	/**
 	 * Minimum notice as text, such as "2 hours"; empty when there is none.
 	 *
 	 * @param array<string, mixed> $settings Rental settings.
@@ -225,7 +247,7 @@ final class BookingForm {
 	 * @param array<string, mixed> $settings Rental settings.
 	 * @return string
 	 */
-	private function deposit_text( array $settings ): string {
+	public static function deposit_text( array $settings ): string {
 		$amount = $settings['deposit']['amount'] ?? '';
 		if ( ! is_numeric( $amount ) || (float) $amount <= 0 ) {
 			return '';

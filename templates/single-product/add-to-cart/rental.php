@@ -10,7 +10,7 @@
  *
  * @var RentPilot\Product\RentalProduct $product      Product.
  * @var array<string, mixed>            $config       Booking form settings for the script.
- * @var string                          $deposit_text Deposit note, plain text; empty when there is no deposit.
+ * @var string                          $deposit_text Deposit note, plain text; empty when there is no deposit or on the product page, where the price details list it.
  * @var bool                            $woo_hooks    Whether WooCommerce add-to-cart form hooks run (product page).
  */
 
