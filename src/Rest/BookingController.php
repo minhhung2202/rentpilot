@@ -20,7 +20,8 @@ use RentPilot\Rental\QuoteService;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Read-only routes the booking form calls: free days, free times and the price of a period.
+ * Read-only routes the booking form calls: free days, free times, the price of a period and
+ * the prices of a few rental lengths from one start.
  *
  * They are public like the product page itself, but only for rental products the visitor
  * may see, and they expose counts of free items, never booking details.
@@ -36,6 +37,11 @@ final class BookingController {
 	 * Days shown when no range is asked for.
 	 */
 	const DEFAULT_DAYS = 42;
+
+	/**
+	 * Most return times one prices request may ask for.
+	 */
+	const MAX_PRICES = 8;
 
 	/**
 	 * Availability.
@@ -122,6 +128,36 @@ final class BookingController {
 				'args'                => array(
 					'start' => $time,
 					'end'   => $time,
+					'qty'   => array(
+						'type'              => 'integer',
+						'default'           => 1,
+						'minimum'           => 1,
+						'maximum'           => 9999,
+						'sanitize_callback' => 'absint',
+						'validate_callback' => 'rest_validate_request_arg',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/products/(?P<id>\d+)/prices',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_prices' ),
+				'permission_callback' => array( $this, 'can_read_product' ),
+				'args'                => array(
+					'start' => $time,
+					'ends'  => array(
+						'type'              => 'array',
+						'required'          => true,
+						'items'             => array( 'type' => 'string' ),
+						'minItems'          => 1,
+						'maxItems'          => self::MAX_PRICES,
+						'sanitize_callback' => array( $this, 'sanitize_ends' ),
+						'validate_callback' => array( $this, 'validate_ends' ),
+					),
 					'qty'   => array(
 						'type'              => 'integer',
 						'default'           => 1,
@@ -317,6 +353,77 @@ final class BookingController {
 		 * @param \RentPilot\Rental\QuoteResult   $result  Checked and priced request.
 		 */
 		return $this->response( (array) apply_filters( 'rentpilot_quote_response', $data, $product, $result ) );
+	}
+
+	/**
+	 * Rental prices of a few return times from one start, so the booking form can show the
+	 * price next to each rental length. Each one is checked like a quote.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function get_prices( \WP_REST_Request $request ): \WP_REST_Response {
+		$product  = $this->product( $request );
+		$settings = RentalSettings::get( $product );
+		$rules    = BookingRules::for_product( $product );
+		$now      = $this->now();
+		$start    = (string) $request['start'];
+		$qty      = (int) $request['qty'];
+
+		$prices = array();
+		foreach ( (array) $request['ends'] as $end ) {
+			$result   = $this->quotes->quote( $product->get_id(), $settings, $rules, $start, (string) $end, $qty, $now );
+			$quote    = $result->quote();
+			$prices[] = array(
+				'end'      => (string) $end,
+				'bookable' => $result->is_bookable(),
+				'rental'   => null === $quote ? null : $this->money( $product, $quote->rental(), true ),
+			);
+		}
+
+		/**
+		 * Filters the prices of rental lengths sent to the booking form.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param list<array{end: string, bookable: bool, rental: array{amount: float, formatted: string}|null}> $prices  Prices, in the order asked for.
+		 * @param RentalProduct                                                                                   $product Product.
+		 * @param string                                                                                          $start   Start, `Y-m-d H:i`.
+		 */
+		$prices = (array) apply_filters( 'rentpilot_length_prices', $prices, $product, $start );
+
+		return $this->response( array( 'prices' => $prices ) );
+	}
+
+	/**
+	 * Return times of a prices request, as plain strings.
+	 *
+	 * @param mixed $value Value.
+	 * @return string[]
+	 */
+	public function sanitize_ends( $value ): array {
+		return array_map( 'sanitize_text_field', array_map( 'strval', (array) $value ) );
+	}
+
+	/**
+	 * Whether every return time of a prices request is a date and time.
+	 *
+	 * @param mixed            $value   Value.
+	 * @param \WP_REST_Request $request Request.
+	 * @param string           $param   Parameter name.
+	 * @return true|\WP_Error
+	 */
+	public function validate_ends( $value, $request, $param ) {
+		$valid = rest_validate_request_arg( $value, $request, $param );
+		if ( true !== $valid ) {
+			return $valid;
+		}
+		foreach ( (array) $value as $end ) {
+			if ( ! is_string( $end ) || ! Args::is_date_or_datetime( $end ) ) {
+				return new \WP_Error( 'rest_invalid_param', __( 'Please send valid return times.', 'rentpilot' ), array( 'status' => 400 ) );
+			}
+		}
+		return true;
 	}
 
 	/**

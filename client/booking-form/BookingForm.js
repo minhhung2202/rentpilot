@@ -2,12 +2,22 @@
  * Rental booking form: pickup and return dates (and times), quantity and price.
  */
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import Calendar from './Calendar';
+import Step from './Step';
 import Summary from './Summary';
-import TimeFields, { endTimes, startTimes } from './TimeFields';
-import { fetchAvailability, fetchQuote, fetchSlots } from './api';
+import {
+	LengthPicker,
+	TimePicker,
+	bestPosition,
+	endTimes,
+	keyPositions,
+	lengthText,
+	startTimes,
+} from './TimeFields';
+import { fetchAvailability, fetchPrices, fetchQuote, fetchSlots } from './api';
+import formatMoney from './money';
 import {
 	addDays,
 	daysBetween,
@@ -16,6 +26,7 @@ import {
 	monthEnd,
 	monthStart,
 	parse,
+	fromMinutes,
 	toMinutes,
 } from './dates';
 
@@ -59,6 +70,15 @@ export default function BookingForm( { config, form } ) {
 			} ),
 		[ config.locale ]
 	);
+	const weekdayText = useMemo(
+		() =>
+			formatter( config.locale, {
+				weekday: 'short',
+				day: 'numeric',
+				month: 'short',
+			} ),
+		[ config.locale ]
+	);
 	const dateText = useMemo(
 		() =>
 			formatter( config.locale, {
@@ -82,6 +102,13 @@ export default function BookingForm( { config, form } ) {
 	const [ endTime, setEndTime ] = useState( '' );
 	const [ qty, setQty ] = useState( 1 );
 	const [ message, setMessage ] = useState( '' );
+	// Step the customer opened again with "Change"; null follows the next step to do.
+	const [ editing, setEditing ] = useState( null );
+	// Hourly rentals: the pickup time step stays open (to fine-tune the minute) until the
+	// customer confirms it; then the rental length step opens.
+	const [ timeDone, setTimeDone ] = useState( false );
+	// Hourly rentals: whether the next calendar click picks a later return day.
+	const [ pickingReturn, setPickingReturn ] = useState( false );
 
 	const [ slots, setSlots ] = useState( {} );
 	const [ loadingSlots, setLoadingSlots ] = useState( false );
@@ -208,15 +235,17 @@ export default function BookingForm( { config, form } ) {
 		);
 	};
 
+	// Daily rentals pick the return day after the pickup day; hourly ones only after "Return on a later day".
+	const choosingReturn = !! start && ( hourly ? pickingReturn : ! end );
+
 	const isSelectable = ( date ) => {
-		// Hourly rentals keep a return day after the first click, so later days stay clickable as return days.
-		const choosingReturn = start && ( hourly || ! end );
 		return choosingReturn
 			? isValidReturn( date ) || canPickup( date )
 			: canPickup( date );
 	};
 
 	const clearTimes = () => {
+		setTimeDone( false );
 		setStartTime( '' );
 		setEndTime( '' );
 	};
@@ -229,35 +258,46 @@ export default function BookingForm( { config, form } ) {
 			dateText.format( parse( to ) )
 		);
 
-	// Hourly rentals: one click picks the day and shows the time fields at once; clicking a
-	// later day makes it the return day, keeping the pickup time.
+	// Hourly rentals: one click picks the pickup day and moves on to the time. After "Return on
+	// a later day", a click on a later day makes it the return day and keeps the pickup time.
 	const onSelectHourly = ( date ) => {
-		if ( start && date !== end && date >= start && isValidReturn( date ) ) {
+		setEditing( null );
+		setPickingReturn( false );
+		if (
+			pickingReturn &&
+			start &&
+			date >= start &&
+			isValidReturn( date )
+		) {
+			if ( date === end ) {
+				return;
+			}
 			setEnd( date );
 			setEndTime( '' );
-			setMessage(
-				date === start
-					? __( 'Choose the pickup and return times.', 'rentpilot' )
-					: rangeText( start, date ) +
-							' ' +
-							__(
-								'Choose the pickup and return times.',
-								'rentpilot'
-							)
-			);
+			setMessage( rangeText( start, date ) );
+			return;
+		}
+		if ( date === start && date === end ) {
 			return;
 		}
 		setStart( date );
 		setEnd( date );
 		clearTimes();
-		// Only mention a later return day when the maximum length allows one.
 		setMessage(
-			config.maxMinutes >= 1440
-				? __(
-						'Choose the pickup and return times. To return on a later day, click that day.',
-						'rentpilot'
-					)
-				: __( 'Choose the pickup and return times.', 'rentpilot' )
+			sprintf(
+				/* translators: %s: pickup date. */
+				__( 'Pickup date: %s. Now choose a pickup time.', 'rentpilot' ),
+				dateText.format( parse( date ) )
+			)
+		);
+	};
+
+	// Hourly rentals: reopen the calendar to pick a later return day.
+	const pickLaterDay = () => {
+		setEditing( 'date' );
+		setPickingReturn( true );
+		setMessage(
+			__( 'Click the day you want to return the rental.', 'rentpilot' )
 		);
 	};
 
@@ -301,7 +341,6 @@ export default function BookingForm( { config, form } ) {
 	 * @return {string} Note.
 	 */
 	const lengthNote = ( date ) => {
-		const choosingReturn = start && ( hourly || ! end );
 		const info = days[ date ];
 		if (
 			! choosingReturn ||
@@ -339,6 +378,7 @@ export default function BookingForm( { config, form } ) {
 			setMessage( returnPrompt( date ) );
 		} else if ( isValidReturn( date ) ) {
 			setEnd( date );
+			setEditing( null );
 			setMessage( rangeText( start, date ) );
 		} else {
 			setStart( date );
@@ -352,14 +392,6 @@ export default function BookingForm( { config, form } ) {
 					returnPrompt( date )
 			);
 		}
-	};
-
-	const clear = () => {
-		setStart( null );
-		setEnd( null );
-		clearTimes();
-		setQuote( null );
-		setMessage( '' );
 	};
 
 	const starts = hourly ? startTimes( slots[ start ] ) : [];
@@ -415,6 +447,70 @@ export default function BookingForm( { config, form } ) {
 			);
 		}
 	}
+
+	// Hourly rentals: the key lengths and their prices, fetched once per pickup time and return day.
+	const lengthOffset = start && end ? daysBetween( start, end ) * 1440 : 0;
+	const positions =
+		hourly && startTime
+			? keyPositions( {
+					ends,
+					lengthOf: ( minutes ) =>
+						lengthOffset + minutes - toMinutes( startTime ),
+					discounts: config.discounts || [],
+					package: config.package || 0,
+				} )
+			: [];
+	const endStamp = ( minutes ) =>
+		1440 === minutes
+			? `${ addDays( end, 1 ) } 00:00`
+			: `${ end } ${ fromMinutes( minutes ) }`;
+	const priceEnds = positions.map( ( position ) =>
+		endStamp( ends[ position ] )
+	);
+	const pricesKey = priceEnds.length
+		? `${ start } ${ startTime }|${ priceEnds.join( ',' ) }|${ qty }`
+		: '';
+	const [ prices, setPrices ] = useState( { key: '', items: null } );
+	useEffect( () => {
+		if ( ! pricesKey ) {
+			return undefined;
+		}
+		const [ priceStart, list ] = pricesKey.split( '|' );
+		const controller = new window.AbortController();
+		fetchPrices(
+			config.productId,
+			{ start: priceStart, ends: list.split( ',' ), qty },
+			controller.signal
+		)
+			.then( ( response ) =>
+				setPrices( { key: pricesKey, items: response.prices || [] } )
+			)
+			.catch( ( error ) => {
+				if ( error && 'AbortError' !== error.name ) {
+					setPrices( { key: pricesKey, items: [] } );
+				}
+			} );
+		return () => controller.abort();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- pricesKey holds start, ends and qty.
+	}, [ pricesKey, config.productId ] );
+
+	const pricesReady = !! pricesKey && prices.key === pricesKey;
+	const priced = positions.map( ( position, row ) => {
+		const item = pricesReady && prices.items ? prices.items[ row ] : null;
+		return item && item.rental
+			? { amount: item.rental.amount, bookable: item.bookable }
+			: null;
+	} );
+	const best = bestPosition( positions, priced );
+
+	// Pre-select the smart default once the prices are in (the shortest length if they fail).
+	const defaultEnd =
+		pricesReady && positions.length ? fromMinutes( ends[ best ] ) : '';
+	useEffect( () => {
+		if ( hourly && startTime && ! endTime && defaultEnd ) {
+			setEndTime( defaultEnd );
+		}
+	}, [ hourly, startTime, endTime, defaultEnd ] );
 
 	// What is sent to the server: dates, or local date and time.
 	let request = null;
@@ -500,25 +596,53 @@ export default function BookingForm( { config, form } ) {
 		? __( 'Choose your pickup date.', 'rentpilot' )
 		: __( 'Choose your pickup date, then your return date.', 'rentpilot' );
 
-	return (
-		<div className="rentpilot-booking">
-			{ /* WooCommerce's info notice, styled by the theme (rule W15). */ }
-			<div
-				className="woocommerce-info rentpilot-booking__hint"
-				role="status"
-				aria-live="polite"
-			>
-				{ message || hint }
-			</div>
+	// The open step: the one reopened with "Change", else the next one to do.
+	let next = null;
+	if ( ! start || ! end ) {
+		next = 'date';
+	} else if ( hourly ) {
+		next = startTime ? 'length' : 'time';
+	}
+	const openStep = editing || next;
+
+	let dateSummary = '';
+	if ( start && end && hourly ) {
+		dateSummary =
+			start === end
+				? weekdayText.format( parse( start ) )
+				: sprintf(
+						/* translators: 1: pickup date, 2: return date. */
+						__( '%1$s to %2$s', 'rentpilot' ),
+						weekdayText.format( parse( start ) ),
+						weekdayText.format( parse( end ) )
+					);
+	} else if ( start && end ) {
+		dateSummary = sprintf(
+			/* translators: 1: pickup date, 2: return date, 3: number of days. */
+			_n(
+				'%1$s to %2$s (%3$d day)',
+				'%1$s to %2$s (%3$d days)',
+				daysBetween( start, end ) + 1,
+				'rentpilot'
+			),
+			dayText.format( parse( start ) ),
+			dateText.format( parse( end ) ),
+			daysBetween( start, end ) + 1
+		);
+	}
+
+	const calendar = (
+		<>
+			<p className="rentpilot-step__hint">{ message || hint }</p>
 			{ availabilityError && (
 				<ul className="woocommerce-error" role="alert">
 					<li>{ availabilityError }</li>
 				</ul>
 			) }
-
 			<Calendar
 				month={ month }
 				minMonth={ minMonth }
+				today={ config.today }
 				days={ days }
 				locale={ config.locale }
 				startOfWeek={ config.startOfWeek }
@@ -532,50 +656,131 @@ export default function BookingForm( { config, form } ) {
 				loading={ loadingMonth }
 				idPrefix={ idPrefix }
 			/>
+		</>
+	);
 
-			{ start && (
-				<p className="rentpilot-booking__selection">
-					<span>
-						{ sprintf(
-							/* translators: %s: pickup date. */
-							__( 'Pickup: %s', 'rentpilot' ),
-							dateText.format( parse( start ) )
-						) }
-					</span>
-					{ end && (
-						<span>
-							{ sprintf(
-								/* translators: %s: return date. */
-								__( 'Return: %s', 'rentpilot' ),
-								dateText.format( parse( end ) )
-							) }
-						</span>
-					) }
-					<button
-						type="button"
-						className="rentpilot-booking__clear"
-						onClick={ clear }
-					>
-						{ __( 'Clear dates', 'rentpilot' ) }
-					</button>
-				</p>
+	return (
+		<div className="rentpilot-booking">
+			{ /* Read out what changed; the same text is shown in the date step. */ }
+			<p className="screen-reader-text" role="status" aria-live="polite">
+				{ message }
+			</p>
+
+			<Step
+				id="date"
+				number={ hourly ? 1 : 0 }
+				title={
+					hourly
+						? __( 'Pickup date', 'rentpilot' )
+						: __( 'Rental dates', 'rentpilot' )
+				}
+				open={ 'date' === openStep }
+				summary={ dateSummary }
+				onEdit={ () => {
+					setEditing( 'date' );
+					setPickingReturn( false );
+					setMessage( '' );
+				} }
+				idPrefix={ idPrefix }
+			>
+				{ calendar }
+			</Step>
+
+			{ hourly && (
+				<Step
+					id="time"
+					number={ 2 }
+					title={ __( 'Pickup time', 'rentpilot' ) }
+					open={
+						!! start &&
+						!! end &&
+						'date' !== openStep &&
+						( 'time' === editing || ! timeDone )
+					}
+					summary={ startTime }
+					onEdit={ () => {
+						setEditing( 'time' );
+						setTimeDone( false );
+					} }
+					idPrefix={ idPrefix }
+				>
+					<TimePicker
+						key={ start }
+						slots={
+							start && slots[ start ] ? slots[ start ].slots : []
+						}
+						value={ startTime }
+						onChange={ ( time ) => {
+							setStartTime( time );
+							setEndTime( '' );
+							setEditing( null );
+						} }
+						loading={ loadingSlots }
+						note={ timeNote }
+						idPrefix={ idPrefix }
+						onConfirm={ () => {
+							setTimeDone( true );
+							setEditing( null );
+						} }
+					/>
+				</Step>
 			) }
 
-			{ hourly && start && end && (
-				<TimeFields
-					starts={ starts }
-					ends={ ends }
-					startTime={ startTime }
-					endTime={ endTime }
-					onStartTime={ ( time ) => {
-						setStartTime( time );
-						setEndTime( '' );
+			{ hourly && (
+				<Step
+					id="length"
+					number={ 3 }
+					title={ __( 'Rental length', 'rentpilot' ) }
+					open={
+						'date' !== openStep &&
+						!! startTime &&
+						timeDone &&
+						'time' !== editing
+					}
+					summary={
+						timeDone && endTime && startTime
+							? lengthText(
+									lengthOffset +
+										toMinutes( endTime ) -
+										toMinutes( startTime )
+								)
+							: ''
+					}
+					onEdit={ () => {
+						setTimeDone( true );
+						setEditing( null );
 					} }
-					onEndTime={ setEndTime }
-					loading={ loadingSlots }
 					idPrefix={ idPrefix }
-					note={ timeNote }
-				/>
+				>
+					<LengthPicker
+						ends={ ends }
+						endTime={ endTime }
+						onEndTime={ setEndTime }
+						offset={ lengthOffset }
+						startTime={ startTime }
+						discounts={ config.discounts || [] }
+						positions={ positions }
+						priced={ priced }
+						loading={ ! pricesReady }
+						best={ best }
+						maxMinutes={ config.maxMinutes || 0 }
+						closes={
+							end && slots[ end ] && slots[ end ].closes
+								? toMinutes( slots[ end ].closes )
+								: null
+						}
+						money={ ( amount, precise ) =>
+							formatMoney( amount, config.currency, precise )
+						}
+						returnDay={
+							end ? weekdayText.format( parse( end ) ) : ''
+						}
+						onLaterDay={
+							config.maxMinutes >= 1440 ? pickLaterDay : null
+						}
+						idPrefix={ idPrefix }
+					/>
+				</Step>
 			) }
 
 			{ config.units > 1 ? (
@@ -609,6 +814,16 @@ export default function BookingForm( { config, form } ) {
 			) }
 
 			<Summary
+				returnBy={
+					hourly && request
+						? sprintf(
+								/* translators: 1: return time, 2: return day. */
+								__( '%1$s, %2$s', 'rentpilot' ),
+								endTime,
+								weekdayText.format( parse( end ) )
+							)
+						: ''
+				}
 				quote={ quote }
 				loading={ loadingQuote }
 				error={ quoteError }

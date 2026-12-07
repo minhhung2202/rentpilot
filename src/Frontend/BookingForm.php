@@ -120,7 +120,8 @@ final class BookingForm {
 			array(
 				'product'      => $product,
 				'config'       => $this->config( $product, $settings ),
-				'deposit_text' => $this->deposit_text( $settings ),
+				// On the product page the deposit is listed under the price (PriceDetails).
+				'deposit_text' => $woo_hooks ? '' : self::deposit_text( $settings ),
 				'woo_hooks'    => $woo_hooks,
 			),
 			WC()->template_path() . 'rentpilot/',
@@ -182,6 +183,15 @@ final class BookingForm {
 			'minDays'     => $limits->min_days(),
 			'maxDays'     => $limits->max_days(),
 			'notice'      => $this->notice_label( $settings ),
+			'discounts'   => $this->discounts( $settings ),
+			'package'     => $this->package_minutes( $settings ),
+			'currency'    => array(
+				'symbol'   => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
+				'position' => (string) get_option( 'woocommerce_currency_pos', 'left' ),
+				'decimals' => wc_get_price_decimals(),
+				'decimal'  => wc_get_price_decimal_separator(),
+				'thousand' => wc_get_price_thousand_separator(),
+			),
 			'startOfWeek' => (int) get_option( 'start_of_week', 1 ),
 			'locale'      => str_replace( '_', '-', determine_locale() ),
 			'today'       => current_datetime()->format( 'Y-m-d' ),
@@ -208,6 +218,38 @@ final class BookingForm {
 	}
 
 	/**
+	 * Duration discounts for the length picker: the length in minutes from which each applies.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return array<int, array{minutes: int, percent: float}>
+	 */
+	private function discounts( array $settings ): array {
+		$unit    = (string) ( $settings['pricing']['base_unit'] ?? 'hour' );
+		$minutes = RentalSettings::UNIT_MINUTES[ $unit ] ?? 60;
+		return array_map(
+			static function ( array $tier ) use ( $minutes ): array {
+				return array(
+					'minutes' => $tier['min'] * $minutes,
+					'percent' => $tier['discount'],
+				);
+			},
+			PriceDetails::discount_tiers( $settings )
+		);
+	}
+
+	/**
+	 * Length of the starting package of hourly rentals in minutes ("first 3 hours for £12"); 0 without one.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	private function package_minutes( array $settings ): int {
+		$first = (array) ( $settings['pricing']['first_hours'] ?? array() );
+		$hours = (int) ( $first['hours'] ?? 0 );
+		return PeriodFactory::uses_time( $settings ) && $hours > 0 && is_numeric( $first['price'] ?? '' ) ? $hours * 60 : 0;
+	}
+
+	/**
 	 * Minimum notice as text, such as "2 hours"; empty when there is none.
 	 *
 	 * @param array<string, mixed> $settings Rental settings.
@@ -225,7 +267,7 @@ final class BookingForm {
 	 * @param array<string, mixed> $settings Rental settings.
 	 * @return string
 	 */
-	private function deposit_text( array $settings ): string {
+	public static function deposit_text( array $settings ): string {
 		$amount = $settings['deposit']['amount'] ?? '';
 		if ( ! is_numeric( $amount ) || (float) $amount <= 0 ) {
 			return '';

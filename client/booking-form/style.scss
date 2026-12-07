@@ -4,22 +4,29 @@
  * Why custom (rule W15): core's jquery-ui-datepicker cannot pick a
  * date range or show how many items are free each day, and the
  * DatePicker of @wordpress/components picks one date only and would
- * add about 800 KB to the storefront. So the calendar is a small ARIA
- * date grid of our own.
+ * add about 800 KB to the storefront. No core component shows a grid
+ * of time slots or a length stepper either. So the calendar, the time
+ * buttons and the stepper are small pieces of our own.
  *
  * Colours come from the theme: text colour (currentcolor) and
- * theme.json presets when the theme has them. The two status tints are
+ * theme.json presets when the theme has them. The status colours are
  * custom properties themes can override. States never rely on colour
- * alone (strike-through, outline, legend). Errors use WooCommerce's own
- * notices.
+ * alone (strike-through, underline, legend, labels). Errors and
+ * notices use WooCommerce's own notices.
  */
 
 .rentpilot-booking-form {
-	--rentpilot-available: color-mix(in srgb, #2e7d32 12%, transparent);
-	--rentpilot-partial: color-mix(in srgb, #db9e17 20%, transparent);
+	--rentpilot-available: #2e7d32;
+	--rentpilot-partial: #c77c02;
+
+	/* Deal badges: theme secondary, else amber. Best/Confirm: green. */
+	--rentpilot-deal: var(--wp--preset--color--secondary, #c77c02);
+	--rentpilot-good: #2e7d32;
+	--rentpilot-good-text: #1d5a22;
 	--rentpilot-selected-bg: var(--wp--preset--color--contrast, #1e1e1e);
 	--rentpilot-selected-text: var(--wp--preset--color--base, #fff);
 	--rentpilot-line: color-mix(in srgb, currentcolor 20%, transparent);
+	--rentpilot-fill: color-mix(in srgb, currentcolor 6%, transparent);
 
 	margin-bottom: 2em;
 
@@ -28,28 +35,26 @@
 	}
 }
 
+/* Rental terms under the price (product page). */
+.rentpilot-price-details {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em;
+	margin: 0 0 1.5em;
+	padding: 0;
+	list-style: none;
+	font-size: 0.875em;
+
+	li {
+		margin: 0;
+		padding: 0.2em 0.75em;
+		border: 1px solid color-mix(in srgb, currentcolor 20%, transparent);
+		border-radius: 999px;
+	}
+}
+
 .rentpilot-booking {
-	max-width: 26rem;
-
-	&__hint {
-		margin-bottom: 0.75em;
-	}
-
-	&__selection {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25em 1em;
-		align-items: center;
-	}
-
-	&__clear {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		text-decoration: underline;
-		cursor: pointer;
-	}
+	max-width: 30rem;
 
 	&__qty input {
 		width: 5em;
@@ -57,8 +62,112 @@
 	}
 }
 
+/* Shared look of the chip-like buttons. */
+.rentpilot-times__slot {
+	min-height: 2.75em;
+	padding: 0.25em 0.5em;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	background: var(--rentpilot-fill);
+	color: inherit;
+	font: inherit;
+	line-height: 1.2;
+	cursor: pointer;
+
+	&:hover:not(:disabled):not([aria-disabled="true"]) {
+		border-color: currentcolor;
+	}
+
+	&:focus-visible {
+		outline: 2px solid currentcolor;
+		outline-offset: 1px;
+	}
+
+	&[aria-pressed="true"] {
+		background: var(--rentpilot-selected-bg);
+		color: var(--rentpilot-selected-text);
+		font-weight: 600;
+	}
+
+	&:disabled,
+	&[aria-disabled="true"] {
+		background: transparent;
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+}
+
+.rentpilot-step {
+	padding: 1em 0;
+	border-top: 1px solid var(--rentpilot-line);
+
+	&:first-child {
+		border-top: 0;
+		padding-top: 0;
+	}
+
+	&__header {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25em 0.75em;
+		align-items: center;
+	}
+
+	&__title {
+		display: flex;
+		gap: 0.5em;
+		align-items: center;
+		margin: 0;
+		font-size: 1.05em;
+	}
+
+	&.is-pending &__title {
+		opacity: 0.55;
+	}
+
+	&__number {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.6em;
+		height: 1.6em;
+		border: 1px solid currentcolor;
+		border-radius: 50%;
+		font-size: 0.85em;
+	}
+
+	&.is-open &__number,
+	&.is-done &__number {
+		border-color: var(--rentpilot-selected-bg);
+		background: var(--rentpilot-selected-bg);
+		color: var(--rentpilot-selected-text);
+	}
+
+	&__summary {
+		margin-left: auto;
+	}
+
+	&__edit {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	&__body {
+		margin-top: 0.75em;
+	}
+
+	&__hint {
+		margin: 0 0 0.75em;
+		font-size: 0.9em;
+	}
+}
+
 .rentpilot-calendar {
-	margin-bottom: 1em;
 
 	&__header {
 		display: flex;
@@ -69,12 +178,12 @@
 
 	&__title {
 		margin: 0;
-		font-size: 1.1em;
+		font-size: 1em;
 	}
 
 	&__nav {
-		min-width: 2.5em;
-		min-height: 2.5em;
+		min-width: 2.75em;
+		min-height: 2.75em;
 		padding: 0.25em 0.5em;
 		line-height: 1;
 
@@ -108,8 +217,9 @@
 	}
 
 	&__day {
+		position: relative;
 		width: 100%;
-		min-height: 2.5em;
+		min-height: 2.75em;
 		padding: 0;
 		border: 1px solid transparent;
 		border-radius: 4px;
@@ -117,6 +227,19 @@
 		color: inherit;
 		font: inherit;
 		cursor: pointer;
+
+		/* Status dot; some themes hide ::after on buttons. */
+		&::after {
+			content: "";
+			display: block;
+			position: absolute;
+			bottom: 0.3em;
+			left: 50%;
+			width: 0.35em;
+			height: 0.35em;
+			margin-left: -0.175em;
+			border-radius: 50%;
+		}
 
 		&:hover:not(.is-disabled),
 		&:focus-visible {
@@ -128,28 +251,44 @@
 			outline-offset: 1px;
 		}
 
-		&.is-available {
+		&.is-available,
+		&.is-partial {
+			background: var(--rentpilot-fill);
+		}
+
+		&.is-available::after {
 			background: var(--rentpilot-available);
 		}
 
-		&.is-partial {
+		&.is-partial::after {
 			background: var(--rentpilot-partial);
 		}
 
-		&.is-booked,
-		&.is-closed,
 		&.is-past {
+			opacity: 0.4;
+		}
+
+		&.is-booked,
+		&.is-closed {
 			opacity: 0.45;
 			text-decoration: line-through;
 		}
 
 		&.is-disabled {
 			cursor: not-allowed;
+
+			&::after {
+				display: none;
+			}
+		}
+
+		&.is-today {
+			box-shadow: inset 0 -2px 0 currentcolor;
 		}
 
 		&.is-in-range,
 		&.is-preview-end {
-			background: color-mix(in srgb, currentcolor 12%, transparent);
+			background: color-mix(in srgb, currentcolor 14%, transparent);
 		}
 
 		&.is-start,
@@ -159,6 +298,10 @@
 			opacity: 1;
 			text-decoration: none;
 			font-weight: 600;
+
+			&::after {
+				background: var(--rentpilot-selected-text);
+			}
 		}
 	}
 
@@ -171,15 +314,15 @@
 		font-size: 0.8em;
 		list-style: none;
 
-		li::before {
+		.is-available::before,
+		.is-partial::before {
 			content: "";
 			display: inline-block;
-			width: 0.9em;
-			height: 0.9em;
-			margin-right: 0.35em;
-			border: 1px solid var(--rentpilot-line);
-			border-radius: 2px;
-			vertical-align: -0.1em;
+			width: 0.5em;
+			height: 0.5em;
+			margin-right: 0.4em;
+			border-radius: 50%;
+			vertical-align: 0.05em;
 		}
 
 		.is-available::before {
@@ -194,28 +337,260 @@
 		.is-closed {
 			text-decoration: line-through;
 		}
+
+		.is-today {
+			text-decoration: underline;
+			text-decoration-thickness: 2px;
+		}
 	}
 }
 
 .rentpilot-times {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 1em;
 
-	&__field {
+	&__slots {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(3.25em, 1fr));
+		gap: 0.4em;
+	}
+
+	&__slot[aria-disabled="true"] {
+		text-decoration: line-through;
+	}
+
+	&__label {
+		margin: 0 0 0.3em;
+		font-size: 0.85em;
+		font-weight: 600;
+	}
+
+	&__minutes {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.4em;
+	}
+
+	&__slots + &__label {
+		margin-top: 0.75em;
+	}
+
+	&__picked {
 		display: flex;
-		flex-direction: column;
+		flex-wrap: wrap;
+		gap: 0.5em 1em;
+		align-items: center;
+		justify-content: space-between;
+		margin: 0.75em 0 0;
+		padding: 0.6em 0.75em;
+		border-radius: 4px;
+		background: var(--rentpilot-fill);
+	}
+
+	/* Theme button class kept; soft green like the Best value badge. */
+	&__confirm.button {
+		display: inline-flex;
+		gap: 0.4em;
+		align-items: center;
+		min-height: 2.25em;
+		margin: 0;
+		padding: 0.25em 0.9em;
+		border: 1px solid var(--rentpilot-good);
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--rentpilot-good) 14%, transparent);
+		color: var(--rentpilot-good-text);
+		font-size: 0.9em;
+		font-weight: 600;
+
+		&:hover,
+		&:focus {
+			border-color: var(--rentpilot-good);
+			background: color-mix(in srgb, var(--rentpilot-good) 24%, transparent);
+			color: var(--rentpilot-good-text);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--rentpilot-good);
+			outline-offset: 2px;
+		}
 	}
 
 	&__note {
-		flex-basis: 100%;
-		margin-top: 0;
+		margin: 0.6em 0 0;
 		font-size: 0.9em;
+	}
+}
+
+.rentpilot-length {
+
+	&__free {
+		margin: 0 0 0.6em;
+		font-size: 0.9em;
+	}
+
+	&__options {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4em;
+		margin: 0;
+		padding: 0;
+		border: 0;
+
+		&[aria-busy="true"] {
+			opacity: 0.8;
+		}
+	}
+
+	&__option {
+		display: flex;
+		gap: 0.75em;
+		align-items: center;
+		margin: 0;
+		padding: 0.6em 0.75em;
+		border: 1px solid var(--rentpilot-line);
+		border-radius: 6px;
+		cursor: pointer;
+
+		&:hover,
+		&:focus-within {
+			border-color: currentcolor;
+		}
+
+		&.is-checked {
+			border-color: currentcolor;
+			background: var(--rentpilot-fill);
+		}
+
+		&.is-disabled {
+			padding-left: 2.4em;
+			opacity: 0.5;
+			cursor: not-allowed;
+		}
+
+		input {
+			flex: none;
+			margin: 0;
+		}
+	}
+
+	&__what {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.3;
+	}
+
+	&__until,
+	&__per {
+		font-size: 0.85em;
+	}
+
+	&__badge {
+		flex: none;
+		padding: 0.05em 0.6em;
+		border: 1px solid var(--rentpilot-deal);
+		background: color-mix(in srgb, var(--rentpilot-deal) 15%, transparent);
+		border-radius: 999px;
+		font-size: 0.75em;
+		font-weight: 600;
+
+		/* Best value stands out; its text, not colour alone, says why. */
+		&.is-best {
+			border-color: var(--rentpilot-good);
+			background: color-mix(in srgb, var(--rentpilot-good) 14%, transparent);
+			color: var(--rentpilot-good-text);
+		}
+	}
+
+	&__price {
+		display: flex;
+		flex-direction: column;
+		margin-left: auto;
+		line-height: 1.3;
+		text-align: right;
+		white-space: nowrap;
+	}
+
+	&__other {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25em 0.75em;
+		align-items: center;
+		margin: 0.75em 0 0;
+		font-size: 0.9em;
+
+		/* Same frame as the length options above. */
+		select {
+			flex: 1 1 12em;
+			min-height: 2.75em;
+			padding: 0.4em 0.75em;
+			border: 1px solid var(--rentpilot-line);
+			border-radius: 6px;
+			background-color: transparent;
+			color: inherit;
+			font: inherit;
+			cursor: pointer;
+
+			&:hover,
+			&:focus {
+				border-color: currentcolor;
+			}
+
+			&:focus-visible {
+				outline: 2px solid currentcolor;
+				outline-offset: 1px;
+			}
+		}
+	}
+
+	&__nudge {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25em 0.6em;
+		align-items: center;
+		margin: 0.75em 0 0;
+		padding: 0.6em 0.75em;
+		border: 1px dashed var(--rentpilot-deal);
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--rentpilot-deal) 10%, transparent);
+		font-size: 0.9em;
+	}
+
+	&__nudge-icon {
+		flex: none;
+		color: var(--rentpilot-deal);
+	}
+
+	&__nudge-text {
+		flex: 1 1 12em;
+	}
+
+	&__nudge-action {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-weight: 600;
+		text-decoration: underline;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	&__later {
+		margin-top: 0.5em;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-size: 0.9em;
+		text-decoration: underline;
+		cursor: pointer;
 	}
 }
 
 .rentpilot-summary {
 	margin: 1em 0;
+	padding-top: 1em;
+	border-top: 1px solid var(--rentpilot-line);
 
 	&.is-loading {
 		opacity: 0.6;
@@ -228,25 +603,37 @@
 			display: flex;
 			justify-content: space-between;
 			gap: 1em;
-			padding: 0.25em 0;
+			padding: 0.2em 0;
 		}
 
 		dt,
 		dd {
 			margin: 0;
 		}
+
+		dd {
+			text-align: right;
+		}
 	}
 
-	&__time {
+	&__return,
+	&__deposit {
 		font-size: 0.9em;
 	}
 
-	&__time dd {
-		text-align: right;
+	&__deposit {
+		opacity: 0.8;
 	}
 
-	&__total {
-		border-top: 1px solid var(--rentpilot-line);
+	&__subtotal dd {
 		font-weight: 600;
+	}
+
+	&__lines > &__total {
+		margin-top: 0.3em;
+		padding-top: 0.4em;
+		border-top: 1px solid var(--rentpilot-line);
+		font-size: 1.25em;
+		font-weight: 700;
 	}
 }
