@@ -236,7 +236,7 @@ final class QuoteSummary {
 	 * @param float $value Value.
 	 * @return string
 	 */
-	private static function number( float $value ): string {
+	public static function number( float $value ): string {
 		return rtrim( rtrim( number_format( $value, 2, '.', '' ), '0' ), '.' );
 	}
 }

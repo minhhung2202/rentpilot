@@ -8,6 +8,7 @@
 namespace RentPilot\Cart;
 
 use RentPilot\Frontend\PeriodText;
+use RentPilot\Frontend\QuoteSummary;
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
 use RentPilot\Rental\Booking;
@@ -411,7 +412,64 @@ final class CartItems {
 				'value' => $row['value'],
 			);
 		}
-		return $item_data;
+		return array_merge( $item_data, $this->price_rows( $line ) );
+	}
+
+	/**
+	 * The duration discount and the security deposit of a cart line, so customers see both with
+	 * the item. The deposit itself stays a fee in the totals: it is not taxed, coupons do not
+	 * apply to it and it is refunded on its own fee line.
+	 *
+	 * @param RentalLine $line Rental line.
+	 * @return list<array{key: string, value: string}>
+	 */
+	private function price_rows( RentalLine $line ): array {
+		$period = $line->period();
+		$quote  = null === $period ? null : $this->prices->quote( $line->settings(), $period->minutes(), $line->qty() );
+		if ( null === $period || null === $quote ) {
+			return array();
+		}
+
+		$rows = array();
+		if ( $quote->discount() > 0 ) {
+			$product = $line->product();
+			$summary = new QuoteSummary(
+				static function ( float $price ) use ( $product ): float {
+					$args = array( 'price' => $price );
+					return (float) ( WC()->cart && WC()->cart->display_prices_including_tax()
+						? wc_get_price_including_tax( $product, $args )
+						: wc_get_price_excluding_tax( $product, $args ) );
+				},
+				array( self::class, 'plain_price' ),
+				wc_get_price_decimals()
+			);
+			// With a discount, the last summary line is the discount.
+			$lines  = $summary->lines( $quote, (string) ( $line->settings()['pricing']['base_unit'] ?? 'day' ), $line->qty() );
+			$last   = end( $lines );
+			$rows[] = array(
+				'key'   => __( 'Long rental discount', 'rentpilot' ),
+				/* translators: 1: discount percentage, 2: discount amount, such as "-£2". */
+				'value' => sprintf( __( '%1$s%% (%2$s)', 'rentpilot' ), QuoteSummary::number( $quote->discount() ), false === $last ? '' : $last['amount']['formatted'] ),
+			);
+		}
+		if ( $quote->deposit() > 0 ) {
+			$rows[] = array(
+				'key'   => __( 'Security deposit', 'rentpilot' ),
+				/* translators: %s: deposit amount. */
+				'value' => sprintf( __( '%s (refundable, added to the totals)', 'rentpilot' ), self::plain_price( $quote->deposit() ) ),
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * An amount as plain text in the store currency format, for item data rows.
+	 *
+	 * @param float $amount Amount.
+	 * @return string
+	 */
+	public static function plain_price( float $amount ): string {
+		return html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**
