@@ -3,13 +3,13 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: RentPilot – Rental System for WooCommerce 0.1.0\n"
-"Report-Msgid-Bugs-To: https://github.com/minhhung2202/rentpilot/issues\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/rentpilot\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-04T04:38:26+00:00\n"
+"POT-Creation-Date: 2026-12-07T02:25:18+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rentpilot\n"
@@ -100,8 +100,8 @@ msgstr ""
 
 #. translators: 1: date, 2: time.
 #: src/Admin/BookingRows.php:188
-#: src/Frontend/PeriodText.php:61
-#: src/Frontend/PeriodText.php:73
+#: src/Frontend/PeriodText.php:83
+#: src/Frontend/PeriodText.php:108
 #, php-format
 msgctxt "rental date and time"
 msgid "%1$s, %2$s"
@@ -428,7 +428,6 @@ msgid "Qty"
 msgstr ""
 
 #: src/Admin/RentalsListTable.php:60
-#: src/Frontend/PeriodText.php:31
 #: templates/emails/plain/rentpilot-rental-items.php:19
 #: templates/emails/rentpilot-rental-items.php:23
 #: templates/myaccount/rentals.php:37
@@ -437,7 +436,6 @@ msgid "Pickup"
 msgstr ""
 
 #: src/Admin/RentalsListTable.php:61
-#: src/Frontend/PeriodText.php:35
 #: templates/emails/plain/rentpilot-rental-items.php:22
 #: templates/emails/rentpilot-rental-items.php:26
 #: templates/myaccount/rentals.php:38
@@ -681,16 +679,16 @@ msgstr ""
 msgid "If you need to change your pickup, please contact us at {store_email}."
 msgstr ""
 
-#: src/Email/RentalRows.php:65
+#: src/Email/RentalRows.php:61
 msgid "Camera kit"
 msgstr ""
 
-#: src/Email/RentalRows.php:89
+#: src/Email/RentalRows.php:85
 msgid "midnight"
 msgstr ""
 
 #. translators: 1: opening time, 2: closing time.
-#: src/Email/RentalRows.php:92
+#: src/Email/RentalRows.php:88
 #, php-format
 msgid "Pickups and returns are possible between %1$s and %2$s."
 msgstr ""
@@ -749,6 +747,17 @@ msgstr ""
 #: src/Frontend/BookingForm.php:235
 #, php-format
 msgid "Refundable deposit: %s%% of the rental price."
+msgstr ""
+
+#: src/Frontend/PeriodText.php:33
+msgid "Rental period"
+msgstr ""
+
+#. translators: 1: pickup date (and time), 2: return date and/or time.
+#: src/Frontend/PeriodText.php:61
+#, php-format
+msgctxt "rental period"
+msgid "%1$s – %2$s"
 msgstr ""
 
 #. translators: 1: discount percentage, 2: rental length, such as "2 hours".
