@@ -17,12 +17,14 @@ defined( 'ABSPATH' ) || exit;
 final class OrderBatch {
 
 	/**
-	 * Orders by ID, in one query. Missing or deleted orders are left out.
+	 * Orders by ID, in one query. Missing or deleted orders are left out, and trashed orders
+	 * too unless asked for.
 	 *
-	 * @param int[] $ids Order IDs.
+	 * @param int[] $ids        Order IDs.
+	 * @param bool  $with_trash Whether to include trashed orders.
 	 * @return array<int, \WC_Order>
 	 */
-	public static function load( array $ids ): array {
+	public static function load( array $ids, bool $with_trash = false ): array {
 		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
 		if ( array() === $ids ) {
 			return array();
@@ -33,7 +35,7 @@ final class OrderBatch {
 				'post__in' => $ids,
 				'limit'    => -1,
 				'type'     => 'shop_order',
-				'status'   => array_keys( wc_get_order_statuses() ),
+				'status'   => array_merge( array_keys( wc_get_order_statuses() ), $with_trash ? array( 'trash' ) : array() ),
 			)
 		);
 		$by_id  = array();

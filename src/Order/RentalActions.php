@@ -534,13 +534,15 @@ final class RentalActions {
 		$now      = $now ?? self::now();
 		$marked   = 0;
 		$bookings = $this->bookings->find_past_end( $now );
-		$orders   = OrderBatch::load(
+		// Rentals of trashed orders still become overdue (their items are still out).
+		$orders = OrderBatch::load(
 			array_map(
 				static function ( Booking $booking ): int {
 					return $booking->order_id;
 				},
 				$bookings
-			)
+			),
+			true
 		);
 		foreach ( $bookings as $booking ) {
 			$order = $orders[ $booking->order_id ] ?? null;
