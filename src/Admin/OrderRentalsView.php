@@ -7,6 +7,7 @@
 
 namespace RentPilot\Admin;
 
+use RentPilot\Email\Notifier;
 use RentPilot\Order\MissedPickups;
 use RentPilot\Order\RentalActions;
 use RentPilot\Order\RentalItem;
@@ -168,6 +169,9 @@ final class OrderRentalsView {
 				if ( $booking->is_missed_pickup( $now ) ) {
 					$this->missed_pickup( $rental, $booking, $now );
 					break;
+				}
+				if ( Notifier::is_pickup_late( $booking, $rental->item(), $now ) ) {
+					echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'The pickup time has passed and no pickup was recorded. If the customer has the items, mark them as picked up with the time they were handed over.', 'rentpilot' ) . '</p></div>';
 				}
 				echo '<p class="rentpilot-rental__step">';
 				if ( ! $early ) {
