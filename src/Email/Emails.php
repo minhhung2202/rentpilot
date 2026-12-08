@@ -136,7 +136,13 @@ final class Emails {
 	 */
 	public function preview( $email ) {
 		if ( $email instanceof RentalEmail ) {
-			$email->rentals = RentalRows::sample( $email instanceof OverdueNotice || $email instanceof MissedPickupNotice );
+			$when = 'upcoming';
+			if ( $email instanceof OverdueNotice || $email instanceof MissedPickupNotice ) {
+				$when = 'ended';
+			} elseif ( $email instanceof PickupNotRecordedNotice ) {
+				$when = 'started';
+			}
+			$email->rentals = RentalRows::sample( $when );
 			$email->details = $email->sample_details();
 		}
 		return $email;
