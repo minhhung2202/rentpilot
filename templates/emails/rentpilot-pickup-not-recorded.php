@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/woocommerce/emails/rentpilot-pickup-not-recorded.php.
  *
  * @package RentPilot\Templates
- * @version 0.1.0
+ * @version 1.0.0
  *
  * @var WC_Order                                                            $order              Order.
  * @var list<array{name: string, qty: int, pickup: string, return: string}> $rentals            Rentals.

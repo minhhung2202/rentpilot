@@ -243,7 +243,7 @@ final class RentalsQuery {
 		/**
 		 * Filters the Rentals calendar data.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, mixed> $data    Calendar data: rows and truncated.
 		 * @param string               $from    First day, Y-m-d.

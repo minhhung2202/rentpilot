@@ -44,7 +44,7 @@ final class RentalPanelView {
 		/**
 		 * Fires at the end of the Rental product data panel, to add fields.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param \WC_Product          $product  Product being edited.
 		 * @param array<string, mixed> $settings Settings shown in the panel.

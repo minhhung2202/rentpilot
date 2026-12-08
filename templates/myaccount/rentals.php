@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/woocommerce/rentpilot/myaccount/rentals.php.
  *
  * @package RentPilot\Templates
- * @version 0.1.0
+ * @version 1.0.0
  *
  * @var list<array{name: string, url: string, qty: int, pickup: string, return: string, status: string, order_number: string, order_url: string}> $rentals Rentals of this page.
  * @var int  $current_page Current page.
@@ -21,7 +21,7 @@ $rentpilot_button_class = wc_wp_theme_get_element_class_name( 'button' ) ? ' ' .
 /**
  * Fires before the customer's rentals in My Account.
  *
- * @since 0.1.0
+ * @since 1.0.0
  *
  * @param bool $has_rentals Whether the customer has any rental.
  */

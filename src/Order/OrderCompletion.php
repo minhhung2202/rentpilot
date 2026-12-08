@@ -124,7 +124,7 @@ final class OrderCompletion {
 					/**
 					 * Filters whether RentPilot completes an order whose rentals are all settled or cancelled.
 					 *
-					 * @since 0.1.0
+					 * @since 1.0.0
 					 *
 					 * @param bool      $complete Whether to complete it.
 					 * @param \WC_Order $order    Order.

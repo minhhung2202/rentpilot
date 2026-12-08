@@ -235,7 +235,7 @@ final class OrderBookings {
 			 * Fires when a reserved rental is cancelled because its order failed, was cancelled,
 			 * refunded, trashed or deleted. Its items are free again.
 			 *
-			 * @since 0.1.0
+			 * @since 1.0.0
 			 *
 			 * @param Booking   $booking Cancelled booking.
 			 * @param \WC_Order $order   Order.
@@ -519,7 +519,7 @@ final class OrderBookings {
 				/**
 				 * Fires when a cancelled rental is reserved again because its order became active.
 				 *
-				 * @since 0.1.0
+				 * @since 1.0.0
 				 *
 				 * @param Booking   $booking Booking.
 				 * @param \WC_Order $order   Order.
@@ -581,7 +581,7 @@ final class OrderBookings {
 			/**
 			 * Fires when a rental is reserved for a placed order.
 			 *
-			 * @since 0.1.0
+			 * @since 1.0.0
 			 *
 			 * @param Booking   $booking Reserved booking.
 			 * @param \WC_Order $order   Order.

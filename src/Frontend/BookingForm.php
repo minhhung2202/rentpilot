@@ -148,7 +148,7 @@ final class BookingForm {
 		/**
 		 * Filters whether a rental product may be added to the cart. The cart integration adds the period check here.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param bool          $allowed Whether the product may be added. Default false.
 		 * @param RentalProduct $product Product.
@@ -200,7 +200,7 @@ final class BookingForm {
 			/**
 			 * Filters whether the booking form can send the chosen rental to the cart.
 			 *
-			 * @since 0.1.0
+			 * @since 1.0.0
 			 *
 			 * @param bool          $can_submit Whether the add-to-cart button can be used. Default false.
 			 * @param RentalProduct $product    Product.
@@ -211,7 +211,7 @@ final class BookingForm {
 		/**
 		 * Filters the settings passed to the booking form script.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, mixed> $config  Settings.
 		 * @param RentalProduct        $product Product.

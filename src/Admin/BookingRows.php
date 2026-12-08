@@ -98,7 +98,7 @@ final class BookingRows {
 			/**
 			 * Filters a booking row of the Rentals admin list and calendar.
 			 *
-			 * @since 0.1.0
+			 * @since 1.0.0
 			 *
 			 * @param array<string, mixed> $row     Row.
 			 * @param Booking              $booking Booking.

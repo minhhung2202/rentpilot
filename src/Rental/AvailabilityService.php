@@ -58,7 +58,7 @@ final class AvailabilityService {
 		/**
 		 * Filters how many items of a rental product are free for a period.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param int          $free       Free items.
 		 * @param int          $product_id Product ID.

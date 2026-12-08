@@ -123,7 +123,7 @@ final class StoreSchedule {
 		/**
 		 * Filters the days and hours a store hands out and takes back rentals.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, mixed> $schedule {
 		 *     @type int[]    $closed_weekdays Closed weekdays, 0 (Sunday) to 6 (Saturday).

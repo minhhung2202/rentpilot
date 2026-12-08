@@ -203,7 +203,7 @@ final class BookingController {
 		/**
 		 * Filters the longest range of days one availability request may ask for.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param int $days Days. Default 93.
 		 */
@@ -223,7 +223,7 @@ final class BookingController {
 		/**
 		 * Filters the availability of a rental product by day, as sent to the booking form.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, array{status: string, free: int}> $days    Days keyed by `Y-m-d`.
 		 * @param RentalProduct                                   $product Product.
@@ -265,7 +265,7 @@ final class BookingController {
 		/**
 		 * Filters the time slots of an hourly rental product on a day.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param list<array{time: string, free: int, can_start: bool}> $slots   Slots.
 		 * @param RentalProduct                                         $product Product.
@@ -346,7 +346,7 @@ final class BookingController {
 		/**
 		 * Filters the price quote sent to the booking form.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, mixed>            $data    Response data.
 		 * @param RentalProduct                   $product Product.
@@ -390,7 +390,7 @@ final class BookingController {
 		/**
 		 * Filters the prices of rental lengths sent to the booking form.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param list<array<string, mixed>> $prices  Prices, in the order asked for: end, bookable, rental
 		 *                                         ({amount, formatted} or null), discount (percent, 0 when the
@@ -477,7 +477,7 @@ final class BookingController {
 		/**
 		 * Filters the length, in minutes, of the start-time steps of an hourly rental.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param int           $minutes Minutes. Default: the product's "Pickup times every" setting.
 		 * @param RentalProduct $product Product.

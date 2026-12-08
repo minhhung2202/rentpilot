@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/woocommerce/emails/rentpilot-rental-items.php.
  *
  * @package RentPilot\Templates
- * @version 0.1.0
+ * @version 1.0.0
  *
  * @var list<array{name: string, qty: int, pickup: string, return: string}> $rentals Rentals.
  * @var string[]                                                            $columns Time columns to show: pickup, return.

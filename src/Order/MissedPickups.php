@@ -66,7 +66,7 @@ final class MissedPickups {
 		/**
 		 * Filters the order statuses whose missed pickups are reported.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string[] $statuses Order statuses, without the `wc-` prefix.
 		 */

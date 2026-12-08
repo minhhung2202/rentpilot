@@ -67,7 +67,7 @@ final class RentalsListTable extends \WP_List_Table {
 		/**
 		 * Filters the columns of the Rentals list.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, string> $columns Columns.
 		 */
@@ -307,7 +307,7 @@ final class RentalsListTable extends \WP_List_Table {
 		/**
 		 * Filters the content of an added Rentals list column. Return escaped HTML.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string               $html        Cell HTML.
 		 * @param string               $column_name Column.

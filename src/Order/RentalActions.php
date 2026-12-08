@@ -312,7 +312,7 @@ final class RentalActions {
 				/**
 				 * Fires when a returned rental is settled.
 				 *
-				 * @since 0.1.0
+				 * @since 1.0.0
 				 *
 				 * @param Booking                $booking    Completed booking.
 				 * @param \WC_Order_Item_Product $item       Order item.
@@ -626,7 +626,7 @@ final class RentalActions {
 			/**
 			 * Fires once per order when rentals of it have ended with no pickup recorded.
 			 *
-			 * @since 0.1.0
+			 * @since 1.0.0
 			 *
 			 * @param \WC_Order $order    Order.
 			 * @param Booking[] $bookings Reserved bookings whose rental has ended.
@@ -879,7 +879,7 @@ final class RentalActions {
 		 * Fires when a rental booking changes status (picked up, overdue, returned, completed,
 		 * cancelled, or back after an undo).
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param Booking        $booking Booking.
 		 * @param string         $from    Old status.
@@ -897,7 +897,7 @@ final class RentalActions {
 		 * Fires when a rental booking moves forward into a status; the hook name ends with the
 		 * status, for example `rentpilot_booking_overdue`. Not fired for undo steps.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param Booking        $booking Booking.
 		 * @param \WC_Order|null $order   Order.

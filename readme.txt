@@ -6,7 +6,7 @@ Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 11.2
 WC tested up to: 11.3
-Stable tag: 0.1.0
+Stable tag: 1.0.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -92,7 +92,7 @@ Rental data is kept unless you enable data removal on uninstall in the settings.
 
 == Changelog ==
 
-= 0.1.0 =
+= 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices, a starting package and long rental discounts.
 * Added - Availability by units with buffer time, booking limits, opening hours and closed dates.
 * Added - Booking form block and shortcode with live prices.

@@ -156,7 +156,7 @@ final class Notifier {
 		 * rentals booked by the day, it counts from the store's opening time on that day.
 		 * Reminders are checked hourly, so they may arrive up to an hour later.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param int    $hours Hours, 24 by default.
 		 * @param string $kind  "pickup" or "return".
@@ -177,7 +177,7 @@ final class Notifier {
 		 * the store's closing time on the pickup day. Checked hourly, so the email may arrive
 		 * up to an hour later.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param int $minutes Minutes, 60 by default.
 		 */
@@ -382,7 +382,7 @@ final class Notifier {
 			 * while the rentals are still running. Fires once per rental, also when the store email
 			 * is turned off.
 			 *
-			 * @since 0.1.0
+			 * @since 1.0.0
 			 *
 			 * @param \WC_Order $order    Order.
 			 * @param Booking[] $bookings Reserved bookings whose pickup was not recorded.
