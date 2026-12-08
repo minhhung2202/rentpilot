@@ -50,6 +50,13 @@ final class Booking {
 	const STATUS_CANCELLED = 'cancelled';
 
 	/**
+	 * Not a stored status: a reserved booking whose rental has ended with no pickup recorded.
+	 * The customer did not come, or the store forgot to record the pickup; only the store knows,
+	 * so the booking stays reserved until someone records the pickup or cancels it.
+	 */
+	const MISSED_PICKUP = 'missed_pickup';
+
+	/**
 	 * Row ID, 0 before it is saved.
 	 *
 	 * @var int
@@ -199,6 +206,26 @@ final class Booking {
 	 */
 	public function is_out(): bool {
 		return in_array( $this->status, self::out_statuses(), true );
+	}
+
+	/**
+	 * Whether the rental has ended while still reserved: no pickup was recorded.
+	 *
+	 * @param \DateTimeImmutable $now Current time.
+	 * @return bool
+	 */
+	public function is_missed_pickup( \DateTimeImmutable $now ): bool {
+		return self::STATUS_RESERVED === $this->status && $this->end <= $now;
+	}
+
+	/**
+	 * Status to show: the stored status, or MISSED_PICKUP for a missed pickup.
+	 *
+	 * @param \DateTimeImmutable $now Current time.
+	 * @return string
+	 */
+	public function display_status( \DateTimeImmutable $now ): string {
+		return $this->is_missed_pickup( $now ) ? self::MISSED_PICKUP : $this->status;
 	}
 
 	/**

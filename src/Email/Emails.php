@@ -35,6 +35,7 @@ final class Emails {
 		'RentPilot_Overdue'          => OverdueNotice::class,
 		'RentPilot_Return_Summary'   => ReturnSummary::class,
 		'RentPilot_Rental_Cancelled' => RentalCancelled::class,
+		'RentPilot_Missed_Pickup'    => MissedPickupNotice::class,
 	);
 
 	/**
@@ -67,6 +68,7 @@ final class Emails {
 		add_action( 'woocommerce_email_after_order_table', array( $this, 'order_email_section' ), 10, 4 );
 		add_action( 'rentpilot_booking_completed', array( $this, 'send_return_summary' ), 10, 2 );
 		add_action( 'rentpilot_booking_cancelled', array( $this, 'send_cancelled' ), 10, 2 );
+		add_action( 'rentpilot_pickups_missed', array( $this, 'send_missed_pickup' ), 10, 2 );
 	}
 
 	/**
@@ -130,7 +132,7 @@ final class Emails {
 	 */
 	public function preview( $email ) {
 		if ( $email instanceof RentalEmail ) {
-			$email->rentals = RentalRows::sample( $email instanceof OverdueNotice );
+			$email->rentals = RentalRows::sample( $email instanceof OverdueNotice || $email instanceof MissedPickupNotice );
 			$email->details = $email->sample_details();
 		}
 		return $email;
@@ -176,7 +178,7 @@ final class Emails {
 	 * @return string[]
 	 */
 	public function hidden_meta( $keys ) {
-		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE ) );
+		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE, RentalActions::META_MISSED_PICKUP ) );
 	}
 
 	/**
@@ -275,6 +277,27 @@ final class Emails {
 				'currency'    => $rental->order()->get_currency(),
 			)
 		);
+	}
+
+	/**
+	 * Tell the store about rentals of an order that ended with no pickup recorded.
+	 *
+	 * @param mixed $order    Order.
+	 * @param mixed $bookings Reserved bookings whose rental has ended.
+	 */
+	public function send_missed_pickup( $order, $bookings = array() ): void {
+		$email = self::email( MissedPickupNotice::class );
+		if ( ! $order instanceof \WC_Order || null === $email || ! $email->is_enabled() ) {
+			return;
+		}
+		$rentals = array();
+		foreach ( (array) $bookings as $booking ) {
+			$rental = $booking instanceof Booking ? RentalItem::find( $order, $booking->order_item_id ) : null;
+			if ( null !== $rental ) {
+				$rentals[] = $rental;
+			}
+		}
+		$email->trigger( $order, RentalRows::rows( $rentals ) );
 	}
 
 	/**

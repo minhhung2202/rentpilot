@@ -204,6 +204,9 @@ final class RentalsTab {
 		if ( Booking::STATUS_RESERVED === $booking->status && $order->has_status( array( 'pending', 'on-hold' ) ) ) {
 			return __( 'Awaiting payment', 'rentpilot' );
 		}
+		if ( $booking->is_missed_pickup( new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) ) ) {
+			return __( 'Not picked up', 'rentpilot' );
+		}
 		$labels = array(
 			Booking::STATUS_RESERVED  => __( 'Upcoming', 'rentpilot' ),
 			Booking::STATUS_PICKED_UP => __( 'With you', 'rentpilot' ),

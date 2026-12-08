@@ -92,6 +92,7 @@ final class Plugin {
 			static function () use ( $rentals, $notifier ): void {
 				$now = Order\RentalActions::now();
 				$rentals->check_overdue( $now );
+				$rentals->check_missed_pickups( $now );
 				$notifier->run( $now );
 			},
 			10,

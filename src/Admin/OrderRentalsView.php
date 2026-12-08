@@ -48,6 +48,7 @@ final class OrderRentalsView {
 		return array(
 			Booking::STATUS_HOLD      => __( 'In a cart', 'rentpilot' ),
 			Booking::STATUS_RESERVED  => __( 'Reserved', 'rentpilot' ),
+			Booking::MISSED_PICKUP    => __( 'Missed pickup', 'rentpilot' ),
 			Booking::STATUS_PICKED_UP => __( 'Picked up', 'rentpilot' ),
 			Booking::STATUS_OVERDUE   => __( 'Overdue', 'rentpilot' ),
 			Booking::STATUS_RETURNED  => __( 'Returned', 'rentpilot' ),
@@ -91,19 +92,30 @@ final class OrderRentalsView {
 		if ( null === $booking ) {
 			return;
 		}
-		$marks  = array(
+		$status = $booking->display_status( RentalActions::now() );
+		$marks  = self::status_marks();
+		$labels = self::status_labels();
+		printf(
+			' <mark class="order-status status-%1$s rentpilot-rental-status"><span>%2$s</span></mark>',
+			esc_attr( $marks[ $status ] ?? 'on-hold' ),
+			esc_html( $labels[ $status ] ?? $status )
+		);
+	}
+
+	/**
+	 * WooCommerce order-status mark used for each rental status.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function status_marks(): array {
+		return array(
 			Booking::STATUS_RESERVED  => 'on-hold',
+			Booking::MISSED_PICKUP    => 'failed',
 			Booking::STATUS_PICKED_UP => 'processing',
 			Booking::STATUS_OVERDUE   => 'failed',
 			Booking::STATUS_RETURNED  => 'pending',
 			Booking::STATUS_COMPLETED => 'completed',
 			Booking::STATUS_CANCELLED => 'cancelled',
-		);
-		$labels = self::status_labels();
-		printf(
-			' <mark class="order-status status-%1$s rentpilot-rental-status"><span>%2$s</span></mark>',
-			esc_attr( $marks[ $booking->status ] ?? 'on-hold' ),
-			esc_html( $labels[ $booking->status ] ?? $booking->status )
 		);
 	}
 
@@ -150,7 +162,11 @@ final class OrderRentalsView {
 	private function steps( RentalItem $rental, Booking $booking ): void {
 		switch ( $booking->status ) {
 			case Booking::STATUS_RESERVED:
-				$early = RentalActions::now() < $booking->start;
+				$now   = RentalActions::now();
+				$early = $now < $booking->start;
+				if ( $booking->is_missed_pickup( $now ) ) {
+					echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This rental has ended and no pickup was recorded. If the customer took the items, record the pickup and the return with the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back.', 'rentpilot' ) . '</p></div>';
+				}
 				echo '<p class="rentpilot-rental__step">';
 				$this->button( 'pick_up', __( 'Mark picked up', 'rentpilot' ), true, $early );
 				$this->button( 'cancel', __( 'Cancel rental', 'rentpilot' ) );

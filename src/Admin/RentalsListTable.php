@@ -7,6 +7,8 @@
 
 namespace RentPilot\Admin;
 
+use RentPilot\Rental\Booking;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -143,14 +145,14 @@ final class RentalsListTable extends \WP_List_Table {
 				'handout_today' => __( 'To hand out today', 'rentpilot' ),
 				'collect_today' => __( 'To collect today', 'rentpilot' ),
 			),
-			array_intersect_key( OrderRentalsView::status_labels(), array_flip( RentalsQuery::statuses() ) )
+			array_intersect_key( OrderRentalsView::status_labels(), array_flip( array_merge( array( Booking::MISSED_PICKUP ), RentalsQuery::statuses() ) ) )
 		);
 
 		$views = array();
 		foreach ( $labels as $view => $label ) {
 			$count = (int) ( $counts[ $view ] ?? 0 );
 			// Like Woo's order statuses, hide empty status views; keep All and the today views.
-			if ( 0 === $count && ! in_array( $view, array_merge( array( 'all' ), RentalsQuery::TODAY_VIEWS ), true ) ) {
+			if ( 0 === $count && ! in_array( $view, array( 'all', 'handout_today', 'collect_today' ), true ) ) {
 				continue;
 			}
 			$current        = $view === $this->filters['view'];
@@ -287,7 +289,7 @@ final class RentalsListTable extends \WP_List_Table {
 	 * @return string
 	 */
 	protected function column_status( $item ) {
-		$html = self::badge( (string) $item['status'] );
+		$html = self::badge( empty( $item['missed'] ) ? (string) $item['status'] : Booking::MISSED_PICKUP );
 		if ( ! empty( $item['conflict'] ) ) {
 			$html .= '<p class="rentpilot-rentals-conflict">' . esc_html__( 'Not enough items: an earlier rental is overdue.', 'rentpilot' ) . '</p>';
 		}
@@ -340,14 +342,7 @@ final class RentalsListTable extends \WP_List_Table {
 	 * @return string
 	 */
 	private static function badge( string $status ): string {
-		$marks  = array(
-			'reserved'  => 'on-hold',
-			'picked_up' => 'processing',
-			'overdue'   => 'failed',
-			'returned'  => 'pending',
-			'completed' => 'completed',
-			'cancelled' => 'cancelled',
-		);
+		$marks  = OrderRentalsView::status_marks();
 		$labels = OrderRentalsView::status_labels();
 		return sprintf(
 			'<mark class="order-status status-%1$s"><span>%2$s</span></mark>',

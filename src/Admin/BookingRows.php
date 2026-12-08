@@ -71,6 +71,7 @@ final class BookingRows {
 			$row = array(
 				'id'           => $booking->id,
 				'status'       => $booking->status,
+				'missed'       => $booking->is_missed_pickup( $now ),
 				'qty'          => $booking->qty,
 				'product_id'   => $booking->product_id,
 				'product'      => $this->product_name( $product, $item ),
