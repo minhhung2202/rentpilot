@@ -31,7 +31,7 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 
 **Return and settlement**
 
-* Rental statuses: reserved, picked up, returned, overdue, completed.
+* Rental statuses: reserved, picked up, returned, overdue, completed, plus missed pickups flagged for the store.
 * Mark rentals as picked up or returned from the order screen.
 * Late fee worked out from the actual return time, plus an optional damage fee.
 * Security deposit charged as its own line and refunded in full or in part through a WooCommerce refund.
@@ -85,3 +85,5 @@ Rental data is kept unless you enable data removal on uninstall in the settings.
 * Added - Rentals list, calendar and dashboard widget under the WooCommerce menu.
 * Added - Pickup and return reminders, overdue notice, rental cancelled and return summary emails.
 * Added - Rentals tab in My Account.
+* Added - Missed pickup status with an order note and a store email; pickup and return times can be entered after the fact.
+* Added - Orders whose rentals are all settled or cancelled are completed automatically, with one final rental summary email in place of WooCommerce's completed order email.
