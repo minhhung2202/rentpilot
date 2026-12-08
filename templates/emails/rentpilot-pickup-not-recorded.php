@@ -9,7 +9,8 @@
  *
  * @var WC_Order                                                            $order              Order.
  * @var list<array{name: string, qty: int, pickup: string, return: string}> $rentals            Rentals.
- * @var array<string, mixed>                                                $details            Extra values (none).
+ * @var array<string, mixed>                                                $details            Extra values: `orders`, list of
+ *                                                                                               {order, rentals} the email is about.
  * @var string                                                              $email_heading      Heading.
  * @var string                                                              $additional_content Additional content.
  * @var bool                                                                $sent_to_admin      Whether it is sent to the store.
@@ -23,28 +24,41 @@ defined( 'ABSPATH' ) || exit;
 do_action( 'woocommerce_email_header', $email_heading, $email ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core hook.
 ?>
 
-<p>
 <?php
-/* translators: 1: order number, 2: customer full name. */
-printf( esc_html__( 'The pickup time of these rentals of order #%1$s (%2$s) has passed and no pickup was recorded:', 'rentpilot' ), esc_html( $order->get_order_number() ), esc_html( $order->get_formatted_billing_full_name() ) );
-?>
-</p>
-
-<?php
-wc_get_template(
-	'emails/rentpilot-rental-items.php',
+$rentpilot_orders = isset( $details['orders'] ) && is_array( $details['orders'] ) ? $details['orders'] : array(
 	array(
+		'order'   => $order,
 		'rentals' => $rentals,
-		'columns' => array( 'pickup', 'return' ),
 	),
-	'',
-	$email->template_base
 );
 ?>
 
-<p><?php esc_html_e( 'If the customer has the items, mark them as picked up with the time they were handed over: the items then stay blocked until they are back, and the customer gets the return reminder. If the customer has not come yet, nothing needs to be done now.', 'rentpilot' ); ?></p>
+<p><?php esc_html_e( 'The pickup time of these rentals has passed and no pickup was recorded:', 'rentpilot' ); ?></p>
 
-<p><a href="<?php echo esc_url( $order->get_edit_order_url() ); ?>"><?php esc_html_e( 'Open the order', 'rentpilot' ); ?></a></p>
+<?php foreach ( $rentpilot_orders as $rentpilot_entry ) : ?>
+	<h2>
+		<?php
+		/* translators: 1: order number, 2: customer full name. */
+		printf( esc_html__( 'Order #%1$s (%2$s)', 'rentpilot' ), esc_html( $rentpilot_entry['order']->get_order_number() ), esc_html( $rentpilot_entry['order']->get_formatted_billing_full_name() ) );
+		?>
+	</h2>
+
+	<?php
+	wc_get_template(
+		'emails/rentpilot-rental-items.php',
+		array(
+			'rentals' => $rentpilot_entry['rentals'],
+			'columns' => array( 'pickup', 'return' ),
+		),
+		'',
+		$email->template_base
+	);
+	?>
+
+	<p><a href="<?php echo esc_url( $rentpilot_entry['order']->get_edit_order_url() ); ?>"><?php esc_html_e( 'Open the order', 'rentpilot' ); ?></a></p>
+<?php endforeach; ?>
+
+<p><?php esc_html_e( 'If the customer has the items, mark them as picked up with the time they were handed over: the items then stay blocked until they are back, and the customer gets the return reminder. If the customer has not come yet, nothing needs to be done now.', 'rentpilot' ); ?></p>
 
 <?php
 if ( $additional_content ) {
