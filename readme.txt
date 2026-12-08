@@ -72,11 +72,15 @@ When you mark the rental as returned, RentPilot shows the late fee and lets you 
 
 = What if a pickup is not recorded? =
 
-When the pickup time of a rental has passed and no pickup was recorded while the rental is still running, the order screen shows a warning and the store gets the "Rental pickup not recorded" email once. For rentals booked with times this happens one hour after the pickup time (developers can change it with the `rentpilot_pickup_late_minutes` filter); for rentals booked by the day, at closing time on the pickup day. Record the pickup if the customer has the items: they then stay blocked until they are back, and the customer gets the return reminder and, if late, the overdue notice.
+When the pickup time of a rental has passed and no pickup was recorded while the rental is still running, the order screen shows a warning and the store gets the "Rental pickup not recorded" email. The email is sent at most once per hourly check and lists every order with such rentals, and each rental is listed once. For rentals booked with times this happens one hour after the pickup time (developers can change it with the `rentpilot_pickup_late_minutes` filter), or at opening time the next day when that is after closing time; rentals shorter than that delay are not listed. For rentals booked by the day, it happens at closing time on the pickup day, or 18:00 when no opening hours are set. Record the pickup if the customer has the items: they then stay blocked until they are back, and the customer gets the return reminder and, if late, the overdue notice. Rentals listed in this email get no "Rental missed pickup" email later.
 
 = What is a missed pickup? =
 
-A rental whose end has passed while no pickup was recorded, in an order that is still processing or on hold. RentPilot adds an order note and sends the "Rental missed pickup" email to the store once per rental. Open the order to record the real pickup and return times, or cancel the rental. Completed orders are never flagged. If you do not record pickups, turn the email off under WooCommerce › Settings › Emails › Rental missed pickup.
+A rental whose end has passed while no pickup was recorded, in an order that is still processing or on hold. RentPilot adds an order note and sends the "Rental missed pickup" email to the store once per rental. Open the order to record the real pickup and return times, or cancel the rental. Completed orders are never flagged. If you do not record pickups, turn off both store emails under WooCommerce › Settings › Emails: "Rental pickup not recorded" and "Rental missed pickup".
+
+= How are weeks and months counted? =
+
+A week is 7 days and a month is 30 days. A week or month that has started is charged in full at the weekly or monthly price, when that is cheaper than the daily price.
 
 = When does RentPilot complete an order? =
 
