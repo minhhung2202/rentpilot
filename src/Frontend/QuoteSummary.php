@@ -239,4 +239,40 @@ final class QuoteSummary {
 	public static function number( float $value ): string {
 		return rtrim( rtrim( number_format( $value, 2, '.', '' ), '0' ), '.' );
 	}
+
+	/**
+	 * The units a date rental is billed as, longest first, such as 1 month and 1 week. Empty for
+	 * hourly rentals, which are billed by the minute.
+	 *
+	 * @param Quote $quote Quote.
+	 * @return list<array{unit: string, count: int}>
+	 */
+	public static function billed_units( Quote $quote ): array {
+		$units = array();
+		foreach ( $quote->breakdown()['units'] as $part ) {
+			if ( 'hour' === $part['unit'] || (int) $part['count'] <= 0 ) {
+				return array();
+			}
+			$units[] = array(
+				'unit'  => (string) $part['unit'],
+				'count' => (int) $part['count'],
+			);
+		}
+		return $units;
+	}
+
+	/**
+	 * Shortest rental length, in minutes, that a duration discount starts at. Date rentals are
+	 * charged per started unit, so a "2 weeks" discount already applies from the 8th day.
+	 *
+	 * @param string $unit Base unit: hour, day, week or month.
+	 * @param int    $min  Minimum length of the discount, in base units.
+	 * @return int Minutes.
+	 */
+	public static function discount_from( string $unit, int $min ): int {
+		if ( 'hour' === $unit || ! isset( RentalSettings::UNIT_MINUTES[ $unit ] ) ) {
+			return $min * 60;
+		}
+		return ( max( 1, $min ) - 1 ) * RentalSettings::UNIT_MINUTES[ $unit ] + 1440;
+	}
 }

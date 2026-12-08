@@ -903,7 +903,8 @@ final class RentalActions {
 	 * @return string
 	 */
 	private static function money( \WC_Order $order, float $amount ): string {
-		return wp_strip_all_tags( wc_price( $amount, array( 'currency' => $order->get_currency() ) ) );
+		// Notes and refund reasons are plain text: decode entities such as &pound;.
+		return html_entity_decode( wp_strip_all_tags( wc_price( $amount, array( 'currency' => $order->get_currency() ) ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
 	}
 
 	/**

@@ -8,7 +8,7 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { __, _x, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 import Calendar from './Calendar';
 import Step from './Step';
@@ -70,18 +70,12 @@ export default function BookingForm( { config, form } ) {
 	const hourly = 'time' === config.mode;
 	// Unit lengths and prices are shown in: the hour for hourly rentals, else the price unit.
 	const unit = hourly ? 'hour' : config.unit || 'day';
-	// Daily rentals: the longest length listed. Without a longest rental, up to the highest
-	// discount plus one price unit, and at least 60 days.
-	const topDiscount = Math.max(
-		0,
-		...( config.discounts || [] ).map( ( item ) => item.minutes )
-	);
+	// Daily rentals: the longest length listed. Without a longest rental, the booking window
+	// limits it (return days are loaded a few months at a time, as the list reaches them).
 	const dayCap =
-		config.maxDays ||
-		Math.max(
-			60,
-			Math.ceil( ( topDiscount + UNIT_MINUTES[ unit ] ) / 1440 )
-		);
+		config.maxDays || Math.max( 1, Math.ceil( config.maxMinutes / 1440 ) );
+	// The longest rental the store set, in minutes; 0 when only the booking window limits it.
+	const setMax = config.setMaxMinutes || 0;
 	const idPrefix = `rentpilot-${ config.productId }`;
 	const minMonth = monthStart( config.today );
 	const weekdayText = useMemo(
@@ -93,6 +87,19 @@ export default function BookingForm( { config, form } ) {
 			} ),
 		[ config.locale ]
 	);
+	const percentText = useMemo( () => {
+		let number;
+		try {
+			number = new window.Intl.NumberFormat( config.locale, {
+				maximumFractionDigits: 2,
+			} );
+		} catch {
+			number = new window.Intl.NumberFormat( undefined, {
+				maximumFractionDigits: 2,
+			} );
+		}
+		return ( value ) => number.format( value );
+	}, [ config.locale ] );
 	const dateText = useMemo(
 		() =>
 			formatter( config.locale, {
@@ -123,6 +130,15 @@ export default function BookingForm( { config, form } ) {
 	const [ timeDone, setTimeDone ] = useState( false );
 	// Hourly rentals: whether the next calendar click picks a later return day.
 	const [ pickingReturn, setPickingReturn ] = useState( false );
+	// The step the customer's last action opened, so the keyboard focus can follow it there.
+	const [ focusTarget, setFocusTarget ] = useState( { step: '', count: 0 } );
+	const focusStep = ( step ) =>
+		setFocusTarget( ( previous ) => ( {
+			step,
+			count: previous.count + 1,
+		} ) );
+	const focusFor = ( step ) =>
+		focusTarget.step === step ? focusTarget.count : 0;
 
 	const [ slots, setSlots ] = useState( {} );
 	const [ loadingSlots, setLoadingSlots ] = useState( false );
@@ -158,45 +174,6 @@ export default function BookingForm( { config, form } ) {
 			active = false;
 		};
 	}, [ month, reload, config.productId ] );
-
-	// Daily rentals: availability of every month a rental from the pickup day can reach, so the
-	// return days past the end of the shown month can be listed.
-	useEffect( () => {
-		if ( hourly || ! start ) {
-			return undefined;
-		}
-		const last = addDays( start, dayCap - 1 );
-		const missing = [];
-		for (
-			let first = monthStart( start );
-			first <= last;
-			first = addMonths( first, 1 )
-		) {
-			if ( ! loadedMonths.current.has( first ) ) {
-				missing.push( first );
-			}
-		}
-		let active = true;
-		missing.forEach( ( first ) =>
-			fetchAvailability( config.productId, first, monthEnd( first ) )
-				.then( ( response ) => {
-					loadedMonths.current.add( first );
-					if ( active ) {
-						setDays( ( previous ) => ( {
-							...previous,
-							...response.days,
-						} ) );
-					}
-				} )
-				.catch(
-					( error ) =>
-						active && setAvailabilityError( errorMessage( error ) )
-				)
-		);
-		return () => {
-			active = false;
-		};
-	}, [ hourly, start, reload, config.productId, dayCap ] );
 
 	// Reload the calendar days once per requested period. Time slots are kept, so the chosen
 	// times and the server's message stay on screen; the quote stays the final check.
@@ -328,6 +305,7 @@ export default function BookingForm( { config, form } ) {
 			setEnd( date );
 			setEndTime( '' );
 			setMessage( rangeText( start, date ) );
+			focusStep( startTime && timeDone ? 'length' : 'time' );
 			return;
 		}
 		if ( date === start && date === end ) {
@@ -336,6 +314,7 @@ export default function BookingForm( { config, form } ) {
 		setStart( date );
 		setEnd( date );
 		clearTimes();
+		focusStep( 'time' );
 		setMessage(
 			sprintf(
 				/* translators: %s: pickup date. */
@@ -349,6 +328,7 @@ export default function BookingForm( { config, form } ) {
 	const pickLaterDay = () => {
 		setEditing( 'date' );
 		setPickingReturn( true );
+		focusStep( 'date' );
 		setMessage(
 			__( 'Click the day you want to return the rental.', 'rentpilot' )
 		);
@@ -393,6 +373,7 @@ export default function BookingForm( { config, form } ) {
 			}
 			setStart( date );
 			setEnd( null );
+			focusStep( 'length' );
 			setMessage(
 				sprintf(
 					/* translators: %s: pickup date. */
@@ -464,11 +445,13 @@ export default function BookingForm( { config, form } ) {
 	// enough free items (or a month not loaded yet).
 	const returnDays = [];
 	let blockedOn = '';
+	let missingOn = '';
 	if ( ! hourly && start ) {
 		for ( let count = 1; count <= dayCap; count++ ) {
 			const date = addDays( start, count - 1 );
 			const info = days[ date ];
-			if ( ! info ) {
+			if ( ! info || ! loadedMonths.current.has( monthStart( date ) ) ) {
+				missingOn = date;
 				break;
 			}
 			if ( info.free < qty ) {
@@ -480,6 +463,41 @@ export default function BookingForm( { config, form } ) {
 			}
 		}
 	}
+
+	// Daily rentals: load the next months the return-day list reaches, up to three at a time
+	// (the availability route allows about three months per request). Only what the list needs
+	// is loaded, so a booking a few days ahead stops it early.
+	const [ moreError, setMoreError ] = useState( '' );
+	const [ loadingMore, setLoadingMore ] = useState( false );
+	const [ retryMore, setRetryMore ] = useState( 0 );
+	const moreRequest = useRef( 0 );
+	useEffect( () => {
+		if ( ! missingOn ) {
+			return;
+		}
+		const first = monthStart( missingOn );
+		const months = [ first, addMonths( first, 1 ), addMonths( first, 2 ) ];
+		const request = ++moreRequest.current;
+		setLoadingMore( true );
+		setMoreError( '' );
+		fetchAvailability( config.productId, first, monthEnd( months[ 2 ] ) )
+			.then( ( response ) => {
+				months.forEach( ( item ) => loadedMonths.current.add( item ) );
+				// Kept even when the pickup day changed meanwhile: the days are still right.
+				setDays( ( previous ) => ( {
+					...previous,
+					...response.days,
+				} ) );
+			} )
+			.catch(
+				( error ) =>
+					request === moreRequest.current &&
+					setMoreError( errorMessage( error ) )
+			)
+			.finally(
+				() => request === moreRequest.current && setLoadingMore( false )
+			);
+	}, [ missingOn, retryMore, reload, config.productId ] );
 
 	// The return points of the length step and their lengths in minutes: return times of the
 	// pickup day (hourly) or return days (daily).
@@ -552,7 +570,13 @@ export default function BookingForm( { config, form } ) {
 	const priced = positions.map( ( position, row ) => {
 		const item = pricesReady && prices.items ? prices.items[ row ] : null;
 		return item && item.rental
-			? { amount: item.rental.amount, bookable: item.bookable }
+			? {
+					amount: item.rental.amount,
+					bookable: item.bookable,
+					// From the server: the discount really applied and the units charged.
+					discount: Number( item.discount ) || 0,
+					billed: item.billed || null,
+				}
 			: null;
 	} );
 	const best = bestPosition( positions, priced );
@@ -562,13 +586,56 @@ export default function BookingForm( { config, form } ) {
 	if ( pricesReady && positions.length ) {
 		defaultEnd = hourly ? fromMinutes( ends[ best ] ) : returnDays[ best ];
 	}
+	// After a quantity change made the chosen length unavailable, the customer chooses again:
+	// no default is picked for them until the pickup changes.
+	const pickupKey = `${ start }|${ hourly ? end : '' }|${ startTime }`;
+	const [ lostFor, setLostFor ] = useState( '' );
+	const lengthLost = '' !== lostFor && lostFor === pickupKey;
 	useEffect( () => {
+		if ( lengthLost ) {
+			return;
+		}
 		if ( hourly && startTime && ! endTime && defaultEnd ) {
 			setEndTime( defaultEnd );
 		} else if ( ! hourly && start && ! end && defaultEnd ) {
 			setEnd( defaultEnd );
 		}
-	}, [ hourly, start, end, startTime, endTime, defaultEnd ] );
+	}, [ hourly, start, end, startTime, endTime, defaultEnd, lengthLost ] );
+
+	// A new quantity keeps the chosen length while it is still free; otherwise it is cleared
+	// with a message (shown in the length step and read out), never silently.
+	const shownQty = useRef( qty );
+	useEffect( () => {
+		if ( shownQty.current === qty ) {
+			return;
+		}
+		shownQty.current = qty;
+		const lost = hourly
+			? !! endTime && ! ends.includes( toMinutes( endTime ) )
+			: !! end && ! returnDays.includes( end );
+		if ( ! lost ) {
+			return;
+		}
+		if ( hourly ) {
+			setEndTime( '' );
+		} else {
+			setEnd( null );
+		}
+		setLostFor( pickupKey );
+		setMessage(
+			sprintf(
+				/* translators: %d: number of items. */
+				_n(
+					'The chosen rental length is not free for %d item. Please choose another length.',
+					'The chosen rental length is not free for %d items. Please choose another length.',
+					qty,
+					'rentpilot'
+				),
+				qty
+			)
+		);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- Runs only when the quantity changes.
+	}, [ qty ] );
 
 	// What is sent to the server: dates, or local date and time.
 	let request = null;
@@ -676,50 +743,58 @@ export default function BookingForm( { config, form } ) {
 		dateSummary = weekdayText.format( parse( start ) );
 	}
 
-	// Hourly rentals: why the longest rental does not fit on the return day.
+	// Why the list ends: past closing time or a booking (hourly, same day), or a booking (daily).
+	// A disabled row shows the longest rental the store set when it does not fit; without one
+	// only the "free until" note is shown.
 	let cut = null;
 	const lastEnd = ends[ ends.length - 1 ];
-	if (
+	const laterDayAllowed = config.maxMinutes >= 1440;
+	const closes =
+		hourly && end && slots[ end ] && slots[ end ].closes
+			? toMinutes( slots[ end ].closes )
+			: null;
+	const closing = null !== closes && lastEnd >= closes;
+	const tooShort =
+		setMax > 0 && lengths.length && lengths[ lengths.length - 1 ] < setMax;
+	if ( hourly && ends.length && ! lengthOffset && closing ) {
+		// Past closing time a longer rental is still possible with "Return on a later day".
+		if ( tooShort && ! laterDayAllowed ) {
+			cut = {
+				length: setMax,
+				reason: sprintf(
+					/* translators: %s: closing time. */
+					__( 'past closing time (%s)', 'rentpilot' ),
+					fromMinutes( closes )
+				),
+				free: '',
+			};
+		}
+	} else if (
 		hourly &&
 		ends.length &&
 		! lengthOffset &&
-		config.maxMinutes > 0 &&
-		lengths[ lengths.length - 1 ] < config.maxMinutes
+		( tooShort || ! setMax )
 	) {
-		const closes =
-			end && slots[ end ] && slots[ end ].closes
-				? toMinutes( slots[ end ].closes )
-				: null;
-		const closing = null !== closes && lastEnd >= closes;
 		cut = {
-			length: config.maxMinutes,
-			reason: closing
-				? sprintf(
-						/* translators: %s: closing time. */
-						__( 'past closing time (%s)', 'rentpilot' ),
-						fromMinutes( closes )
-					)
-				: sprintf(
-						/* translators: %s: time or day the next booking starts. */
-						__( 'booked from %s', 'rentpilot' ),
-						fromMinutes( lastEnd )
-					),
-			free: closing
-				? ''
-				: sprintf(
-						/* translators: %s: last free time or day. */
-						__(
-							'Free until %s, the next booking starts then.',
-							'rentpilot'
-						),
-						fromMinutes( lastEnd )
-					),
+			length: tooShort ? setMax : 0,
+			reason: sprintf(
+				/* translators: %s: time or day the next booking starts. */
+				__( 'booked from %s', 'rentpilot' ),
+				fromMinutes( lastEnd )
+			),
+			free: sprintf(
+				/* translators: %s: last free time or day. */
+				__(
+					'Free until %s, the next booking starts then.',
+					'rentpilot'
+				),
+				fromMinutes( lastEnd )
+			),
 		};
 	} else if ( ! hourly && blockedOn && returnDays.length ) {
-		const longest = lengths[ lengths.length - 1 ];
-		if ( ! config.maxMinutes || longest < config.maxMinutes ) {
+		if ( ! setMax || tooShort ) {
 			cut = {
-				length: config.maxMinutes || longest + 1440,
+				length: setMax,
 				reason: sprintf(
 					/* translators: %s: time or day the next booking starts. */
 					__( 'booked from %s', 'rentpilot' ),
@@ -767,6 +842,11 @@ export default function BookingForm( { config, form } ) {
 			quote && quote.rental && ! loadingQuote
 				? quote.rental.amount
 				: null,
+		currentDiscount:
+			quote && quote.rental && ! loadingQuote
+				? Number( quote.discount ) || 0
+				: null,
+		percent: percentText,
 		money: ( amount, precise ) =>
 			formatMoney( amount, config.currency, precise ),
 		idPrefix,
@@ -834,8 +914,10 @@ export default function BookingForm( { config, form } ) {
 					setEditing( 'date' );
 					setPickingReturn( false );
 					setMessage( '' );
+					focusStep( 'date' );
 				} }
 				idPrefix={ idPrefix }
+				focus={ focusFor( 'date' ) }
 			>
 				{ calendar }
 			</Step>
@@ -855,8 +937,10 @@ export default function BookingForm( { config, form } ) {
 					onEdit={ () => {
 						setEditing( 'time' );
 						setTimeDone( false );
+						focusStep( 'time' );
 					} }
 					idPrefix={ idPrefix }
+					focus={ focusFor( 'time' ) }
 				>
 					<TimePicker
 						key={ start }
@@ -875,6 +959,7 @@ export default function BookingForm( { config, form } ) {
 						onConfirm={ () => {
 							setTimeDone( true );
 							setEditing( null );
+							focusStep( 'length' );
 						} }
 					/>
 				</Step>
@@ -899,14 +984,18 @@ export default function BookingForm( { config, form } ) {
 					onEdit={ () => {
 						setTimeDone( true );
 						setEditing( null );
+						focusStep( 'length' );
 					} }
 					idPrefix={ idPrefix }
+					focus={ focusFor( 'length' ) }
 				>
 					<LengthPicker
 						{ ...lengthProps }
-						onPick={ ( position ) =>
-							setEndTime( fromMinutes( ends[ position ] ) )
-						}
+						onPick={ ( position ) => {
+							setEndTime( fromMinutes( ends[ position ] ) );
+							setLostFor( '' );
+						} }
+						notice={ lengthLost && ! endTime ? message : '' }
 						until={ ( position ) =>
 							lengthOffset
 								? sprintf(
@@ -932,9 +1021,7 @@ export default function BookingForm( { config, form } ) {
 							'No rental length fits from this pickup time. Please choose another time.',
 							'rentpilot'
 						) }
-						onLaterDay={
-							config.maxMinutes >= 1440 ? pickLaterDay : null
-						}
+						onLaterDay={ laterDayAllowed ? pickLaterDay : null }
 					/>
 				</Step>
 			) }
@@ -948,13 +1035,19 @@ export default function BookingForm( { config, form } ) {
 					summary={
 						index >= 0 ? lengthText( lengths[ index ], unit ) : ''
 					}
-					onEdit={ () => setEditing( null ) }
+					onEdit={ () => {
+						setEditing( null );
+						focusStep( 'length' );
+					} }
 					idPrefix={ idPrefix }
+					focus={ focusFor( 'length' ) }
 				>
 					<LengthPicker
 						{ ...lengthProps }
+						notice={ lengthLost && ! end ? message : '' }
 						onPick={ ( position ) => {
 							setEnd( returnDays[ position ] );
+							setLostFor( '' );
 							setMessage(
 								rangeText( start, returnDays[ position ] )
 							);
@@ -975,8 +1068,11 @@ export default function BookingForm( { config, form } ) {
 						}
 						unit={ unit }
 						selectLabel={ __( 'Or return on', 'rentpilot' ) }
+						error={ moreError }
+						onRetry={ () => setRetryMore( ( value ) => value + 1 ) }
+						loadingMore={ loadingMore && !! returnDays.length }
 						emptyText={
-							loadingMonth
+							loadingMonth || loadingMore
 								? __( 'Loading return days…', 'rentpilot' )
 								: __(
 										'No rental length fits from this pickup day. Please choose another day.',

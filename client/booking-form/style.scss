@@ -125,6 +125,16 @@
 		align-items: center;
 		margin: 0;
 		font-size: 1.05em;
+
+		// Focused by script when a step opens; show it for keyboard users only.
+		&:focus {
+			outline: none;
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 2px;
+		}
 	}
 
 	&.is-pending &__title {
@@ -588,6 +598,17 @@
 		color: inherit;
 		font: inherit;
 		font-size: 0.9em;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	// The theme styles the error box; only the retry link inside it is ours.
+	&__retry {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
 		text-decoration: underline;
 		cursor: pointer;
 	}

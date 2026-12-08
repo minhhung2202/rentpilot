@@ -44,7 +44,8 @@ do_action( 'rentpilot_before_account_rentals', $has_rentals );
 		<tbody>
 			<?php foreach ( $rentals as $rentpilot_rental ) : ?>
 				<tr class="woocommerce-orders-table__row">
-					<th class="woocommerce-orders-table__cell" data-title="<?php esc_attr_e( 'Product', 'rentpilot' ); ?>" scope="row">
+					<?php /* A td, not a row th: WooCommerce's small-screen styles hide th cells in the body. */ ?>
+					<td class="woocommerce-orders-table__cell woocommerce-orders-table__cell-rentpilot-product" data-title="<?php esc_attr_e( 'Product', 'rentpilot' ); ?>">
 						<?php if ( '' !== $rentpilot_rental['url'] ) : ?>
 							<a href="<?php echo esc_url( $rentpilot_rental['url'] ); ?>"><?php echo esc_html( $rentpilot_rental['name'] ); ?></a>
 						<?php else : ?>
@@ -53,7 +54,7 @@ do_action( 'rentpilot_before_account_rentals', $has_rentals );
 						<?php if ( $rentpilot_rental['qty'] > 1 ) : ?>
 							<?php echo esc_html( '× ' . $rentpilot_rental['qty'] ); ?>
 						<?php endif; ?>
-					</th>
+					</td>
 					<td class="woocommerce-orders-table__cell" data-title="<?php esc_attr_e( 'Pickup', 'rentpilot' ); ?>"><?php echo esc_html( $rentpilot_rental['pickup'] ); ?></td>
 					<td class="woocommerce-orders-table__cell" data-title="<?php esc_attr_e( 'Return', 'rentpilot' ); ?>"><?php echo esc_html( $rentpilot_rental['return'] ); ?></td>
 					<td class="woocommerce-orders-table__cell" data-title="<?php esc_attr_e( 'Status', 'rentpilot' ); ?>"><?php echo esc_html( $rentpilot_rental['status'] ); ?></td>

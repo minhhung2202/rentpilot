@@ -31,13 +31,13 @@ final class Emails {
 	 * Email classes, by the key they are registered under.
 	 */
 	const CLASSES = array(
-		'RentPilot_Pickup_Reminder'  => PickupReminder::class,
-		'RentPilot_Return_Reminder'  => ReturnReminder::class,
-		'RentPilot_Overdue'          => OverdueNotice::class,
-		'RentPilot_Return_Summary'   => ReturnSummary::class,
-		'RentPilot_Rental_Cancelled' => RentalCancelled::class,
-		'RentPilot_Missed_Pickup'    => MissedPickupNotice::class,
-		'RentPilot_Pickup_Late'      => PickupNotRecordedNotice::class,
+		'RentPilot_Pickup_Reminder'     => PickupReminder::class,
+		'RentPilot_Return_Reminder'     => ReturnReminder::class,
+		'RentPilot_Overdue'             => OverdueNotice::class,
+		'RentPilot_Return_Summary'      => ReturnSummary::class,
+		'RentPilot_Rental_Cancelled'    => RentalCancelled::class,
+		'RentPilot_Missed_Pickup'       => MissedPickupNotice::class,
+		'RentPilot_Pickup_Not_Recorded' => PickupNotRecordedNotice::class,
 	);
 
 	/**
@@ -362,7 +362,8 @@ final class Emails {
 	}
 
 	/**
-	 * Tell the store about rentals of an order that ended with no pickup recorded.
+	 * Tell the store about rentals of an order that ended with no pickup recorded. Rentals the
+	 * store was already told about with the "pickup not recorded" email are left out.
 	 *
 	 * @param mixed $order    Order.
 	 * @param mixed $bookings Reserved bookings whose rental has ended.
@@ -375,9 +376,16 @@ final class Emails {
 		$rentals = array();
 		foreach ( (array) $bookings as $booking ) {
 			$rental = $booking instanceof Booking ? RentalItem::find( $order, $booking->order_item_id ) : null;
-			if ( null !== $rental ) {
+			if ( null === $rental ) {
+				continue;
+			}
+			$start = $booking->start->setTimezone( new \DateTimeZone( 'UTC' ) )->format( BookingRepository::DATETIME );
+			if ( (string) wc_get_order_item_meta( $booking->order_item_id, Notifier::META_PICKUP_LATE, true ) !== $start ) {
 				$rentals[] = $rental;
 			}
+		}
+		if ( array() === $rentals ) {
+			return;
 		}
 		$email->trigger( $order, RentalRows::rows( $rentals ) );
 	}

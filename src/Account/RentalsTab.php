@@ -205,8 +205,13 @@ final class RentalsTab {
 		if ( Booking::STATUS_RESERVED === $booking->status && $order->has_status( array( 'pending', 'on-hold' ) ) ) {
 			return __( 'Awaiting payment', 'rentpilot' );
 		}
-		if ( MissedPickups::is_reported( $booking, $order, new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) ) ) {
+		$now = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		if ( MissedPickups::is_reported( $booking, $order, $now ) ) {
 			return __( 'Not picked up', 'rentpilot' );
+		}
+		// The store completed the order without recording the pickup: the rental is over.
+		if ( Booking::STATUS_RESERVED === $booking->status && $booking->end <= $now && $order->has_status( 'completed' ) ) {
+			return __( 'Completed', 'rentpilot' );
 		}
 		$labels = array(
 			Booking::STATUS_RESERVED  => __( 'Upcoming', 'rentpilot' ),

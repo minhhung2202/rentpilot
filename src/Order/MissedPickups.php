@@ -29,6 +29,13 @@ final class MissedPickups {
 	const ORDER_STATUSES = array( 'processing', 'on-hold' );
 
 	/**
+	 * Missed pickups by order worked out in this request.
+	 *
+	 * @var array<int, int>|null
+	 */
+	private static $by_order = null;
+
+	/**
 	 * Whether a booking is a missed pickup to report.
 	 *
 	 * @param Booking            $booking Booking.
@@ -47,6 +54,15 @@ final class MissedPickups {
 	 * @return bool
 	 */
 	public static function reports_order( \WC_Order $order ): bool {
+		return $order->has_status( self::order_statuses() );
+	}
+
+	/**
+	 * Order statuses whose missed pickups are reported.
+	 *
+	 * @return string[] Statuses, without the `wc-` prefix.
+	 */
+	public static function order_statuses(): array {
 		/**
 		 * Filters the order statuses whose missed pickups are reported.
 		 *
@@ -54,38 +70,56 @@ final class MissedPickups {
 		 *
 		 * @param string[] $statuses Order statuses, without the `wc-` prefix.
 		 */
-		$statuses = (array) apply_filters( 'rentpilot_missed_pickup_order_statuses', self::ORDER_STATUSES );
-		return $order->has_status( $statuses );
+		return array_values( array_map( 'strval', (array) apply_filters( 'rentpilot_missed_pickup_order_statuses', self::ORDER_STATUSES ) ) );
 	}
 
 	/**
-	 * Number of missed pickups by order ID, for the counts and the Rentals list view.
+	 * Number of missed pickups by order ID, for the counts and the Rentals list view. Worked
+	 * out once per request; the database picks the orders by status, so only orders the store
+	 * is still working on are loaded.
 	 *
 	 * @param BookingRepository  $bookings Bookings storage.
 	 * @param \DateTimeImmutable $now      Current time.
 	 * @return array<int, int> Order ID => missed pickups.
 	 */
 	public static function by_order( BookingRepository $bookings, \DateTimeImmutable $now ): array {
-		$counts = $bookings->ended_reserved_by_order( $now );
-		if ( array() === $counts ) {
-			return array();
+		if ( null !== self::$by_order ) {
+			return self::$by_order;
 		}
-		$found = array();
-		foreach ( array_chunk( array_keys( $counts ), 500 ) as $ids ) {
-			$orders = wc_get_orders(
-				array(
-					'post__in' => $ids,
-					'type'     => 'shop_order',
-					'status'   => array_keys( wc_get_order_statuses() ),
-					'limit'    => -1,
-				)
-			);
-			foreach ( is_array( $orders ) ? $orders : array() as $order ) {
-				if ( self::reports_order( $order ) ) {
-					$found[ $order->get_id() ] = $counts[ $order->get_id() ];
+		$counts   = $bookings->ended_reserved_by_order( $now );
+		$statuses = self::order_statuses();
+		$found    = array();
+		if ( array() !== $counts && array() !== $statuses ) {
+			foreach ( array_chunk( array_keys( $counts ), 500 ) as $ids ) {
+				$matches = wc_get_orders(
+					array(
+						'post__in' => $ids,
+						'type'     => 'shop_order',
+						'status'   => array_map(
+							static function ( string $status ): string {
+								return 'wc-' . $status;
+							},
+							$statuses
+						),
+						'limit'    => -1,
+					)
+				);
+				foreach ( is_array( $matches ) ? $matches : array() as $match ) {
+					$order_id = $match->get_id();
+					if ( isset( $counts[ $order_id ] ) ) {
+						$found[ $order_id ] = $counts[ $order_id ];
+					}
 				}
 			}
 		}
+		self::$by_order = $found;
 		return $found;
+	}
+
+	/**
+	 * Forget the counts worked out in this request (after a change, and in tests).
+	 */
+	public static function flush(): void {
+		self::$by_order = null;
 	}
 }

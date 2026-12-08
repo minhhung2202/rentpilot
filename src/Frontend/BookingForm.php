@@ -173,29 +173,30 @@ final class BookingForm {
 		$limits = RentalLimits::for_product( $product, $settings );
 
 		$config = array(
-			'productId'   => $product->get_id(),
-			'mode'        => PeriodFactory::uses_time( $settings ) ? 'time' : 'day',
-			'unit'        => $this->price_unit( $settings ),
-			'units'       => AvailabilityService::units( $settings ),
-			'minMinutes'  => $rules->min_minutes( $settings ),
-			'maxMinutes'  => $rules->max_minutes( $settings ),
-			'minLabel'    => $limits->min_label(),
-			'maxLabel'    => $limits->max_label(),
-			'minDays'     => $limits->min_days(),
-			'maxDays'     => $limits->max_days(),
-			'notice'      => $this->notice_label( $settings ),
-			'discounts'   => $this->discounts( $settings ),
-			'package'     => $this->package_minutes( $settings ),
-			'currency'    => array(
+			'productId'     => $product->get_id(),
+			'mode'          => PeriodFactory::uses_time( $settings ) ? 'time' : 'day',
+			'unit'          => $this->price_unit( $settings ),
+			'units'         => AvailabilityService::units( $settings ),
+			'minMinutes'    => $rules->min_minutes( $settings ),
+			'maxMinutes'    => $rules->max_minutes( $settings ),
+			'setMaxMinutes' => $rules->set_max_minutes( $settings ),
+			'minLabel'      => $limits->min_label(),
+			'maxLabel'      => $limits->max_label(),
+			'minDays'       => $limits->min_days(),
+			'maxDays'       => $limits->max_days(),
+			'notice'        => $this->notice_label( $settings ),
+			'discounts'     => $this->discounts( $settings ),
+			'package'       => $this->package_minutes( $settings ),
+			'currency'      => array(
 				'symbol'   => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
 				'position' => (string) get_option( 'woocommerce_currency_pos', 'left' ),
 				'decimals' => wc_get_price_decimals(),
 				'decimal'  => wc_get_price_decimal_separator(),
 				'thousand' => wc_get_price_thousand_separator(),
 			),
-			'startOfWeek' => (int) get_option( 'start_of_week', 1 ),
-			'locale'      => str_replace( '_', '-', determine_locale() ),
-			'today'       => current_datetime()->format( 'Y-m-d' ),
+			'startOfWeek'   => (int) get_option( 'start_of_week', 1 ),
+			'locale'        => str_replace( '_', '-', determine_locale() ),
+			'today'         => current_datetime()->format( 'Y-m-d' ),
 			/**
 			 * Filters whether the booking form can send the chosen rental to the cart.
 			 *
@@ -204,7 +205,7 @@ final class BookingForm {
 			 * @param bool          $can_submit Whether the add-to-cart button can be used. Default false.
 			 * @param RentalProduct $product    Product.
 			 */
-			'canSubmit'   => (bool) apply_filters( 'rentpilot_booking_form_can_submit', false, $product ),
+			'canSubmit'     => (bool) apply_filters( 'rentpilot_booking_form_can_submit', false, $product ),
 		);
 
 		/**
@@ -219,18 +220,19 @@ final class BookingForm {
 	}
 
 	/**
-	 * Duration discounts for the length picker: the length in minutes from which each applies.
+	 * Duration discounts for the length picker: the length in minutes from which each applies
+	 * (date rentals are charged per started unit, see QuoteSummary::discount_from()). The picker
+	 * uses them to list those lengths; the discount shown comes from the server's prices.
 	 *
 	 * @param array<string, mixed> $settings Rental settings.
 	 * @return array<int, array{minutes: int, percent: float}>
 	 */
 	private function discounts( array $settings ): array {
-		$unit    = (string) ( $settings['pricing']['base_unit'] ?? 'hour' );
-		$minutes = RentalSettings::UNIT_MINUTES[ $unit ] ?? 60;
+		$unit = (string) ( $settings['pricing']['base_unit'] ?? 'hour' );
 		return array_map(
-			static function ( array $tier ) use ( $minutes ): array {
+			static function ( array $tier ) use ( $unit ): array {
 				return array(
-					'minutes' => $tier['min'] * $minutes,
+					'minutes' => QuoteSummary::discount_from( $unit, (int) $tier['min'] ),
 					'percent' => $tier['discount'],
 				);
 			},
