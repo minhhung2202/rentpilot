@@ -182,7 +182,7 @@ final class Emails {
 	 * @return string[]
 	 */
 	public function hidden_meta( $keys ) {
-		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE, Notifier::META_PICKUP_LATE, RentalActions::META_MISSED_PICKUP ) );
+		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE, Notifier::META_PICKUP_LATE, Notifier::META_PICKUP_LATE_EMAILED, Notifier::META_PICKUP_LATE_RETRY, RentalActions::META_MISSED_PICKUP ) );
 	}
 
 	/**
@@ -380,7 +380,7 @@ final class Emails {
 				continue;
 			}
 			$start = $booking->start->setTimezone( new \DateTimeZone( 'UTC' ) )->format( BookingRepository::DATETIME );
-			if ( (string) wc_get_order_item_meta( $booking->order_item_id, Notifier::META_PICKUP_LATE, true ) !== $start ) {
+			if ( (string) wc_get_order_item_meta( $booking->order_item_id, Notifier::META_PICKUP_LATE_EMAILED, true ) !== $start ) {
 				$rentals[] = $rental;
 			}
 		}
