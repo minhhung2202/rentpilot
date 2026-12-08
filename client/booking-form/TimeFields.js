@@ -478,6 +478,7 @@ export function bestPosition( positions, priced ) {
  * @param {string}                                        props.error           Why more return points could not be loaded; empty when none.
  * @param {?(() => void)}                                 props.onRetry         Loads them again.
  * @param {boolean}                                       props.loadingMore     Whether more return points are loading.
+ * @param {string}                                        props.notice          Why the chosen length was cleared; empty when it was not.
  * @param {string}                                        props.idPrefix        Prefix of element IDs, unique per form.
  * @return {Element} Picker.
  */
@@ -504,6 +505,7 @@ export function LengthPicker( {
 	error = '',
 	onRetry = null,
 	loadingMore = false,
+	notice = '',
 	idPrefix,
 } ) {
 	const text = ( minutes ) => lengthText( minutes, unit );
@@ -536,7 +538,9 @@ export function LengthPicker( {
 		return (
 			<div className="rentpilot-length">
 				{ loadError || (
-					<p className="rentpilot-times__note">{ emptyText }</p>
+					<p className="rentpilot-times__note">
+						{ notice || emptyText }
+					</p>
 				) }
 				{ laterDay }
 			</div>
@@ -727,6 +731,7 @@ export function LengthPicker( {
 				<p className="rentpilot-length__free">{ cut.free }</p>
 			) }
 			{ loadError }
+			{ notice && <p className="rentpilot-times__note">{ notice }</p> }
 
 			<fieldset
 				className="rentpilot-length__options"

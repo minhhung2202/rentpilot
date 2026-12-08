@@ -8,7 +8,7 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { __, _x, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 import Calendar from './Calendar';
 import Step from './Step';
@@ -586,13 +586,56 @@ export default function BookingForm( { config, form } ) {
 	if ( pricesReady && positions.length ) {
 		defaultEnd = hourly ? fromMinutes( ends[ best ] ) : returnDays[ best ];
 	}
+	// After a quantity change made the chosen length unavailable, the customer chooses again:
+	// no default is picked for them until the pickup changes.
+	const pickupKey = `${ start }|${ hourly ? end : '' }|${ startTime }`;
+	const [ lostFor, setLostFor ] = useState( '' );
+	const lengthLost = '' !== lostFor && lostFor === pickupKey;
 	useEffect( () => {
+		if ( lengthLost ) {
+			return;
+		}
 		if ( hourly && startTime && ! endTime && defaultEnd ) {
 			setEndTime( defaultEnd );
 		} else if ( ! hourly && start && ! end && defaultEnd ) {
 			setEnd( defaultEnd );
 		}
-	}, [ hourly, start, end, startTime, endTime, defaultEnd ] );
+	}, [ hourly, start, end, startTime, endTime, defaultEnd, lengthLost ] );
+
+	// A new quantity keeps the chosen length while it is still free; otherwise it is cleared
+	// with a message (shown in the length step and read out), never silently.
+	const shownQty = useRef( qty );
+	useEffect( () => {
+		if ( shownQty.current === qty ) {
+			return;
+		}
+		shownQty.current = qty;
+		const lost = hourly
+			? !! endTime && ! ends.includes( toMinutes( endTime ) )
+			: !! end && ! returnDays.includes( end );
+		if ( ! lost ) {
+			return;
+		}
+		if ( hourly ) {
+			setEndTime( '' );
+		} else {
+			setEnd( null );
+		}
+		setLostFor( pickupKey );
+		setMessage(
+			sprintf(
+				/* translators: %d: number of items. */
+				_n(
+					'The chosen rental length is not free for %d item. Please choose another length.',
+					'The chosen rental length is not free for %d items. Please choose another length.',
+					qty,
+					'rentpilot'
+				),
+				qty
+			)
+		);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- Runs only when the quantity changes.
+	}, [ qty ] );
 
 	// What is sent to the server: dates, or local date and time.
 	let request = null;
@@ -948,9 +991,11 @@ export default function BookingForm( { config, form } ) {
 				>
 					<LengthPicker
 						{ ...lengthProps }
-						onPick={ ( position ) =>
-							setEndTime( fromMinutes( ends[ position ] ) )
-						}
+						onPick={ ( position ) => {
+							setEndTime( fromMinutes( ends[ position ] ) );
+							setLostFor( '' );
+						} }
+						notice={ lengthLost && ! endTime ? message : '' }
 						until={ ( position ) =>
 							lengthOffset
 								? sprintf(
@@ -999,8 +1044,10 @@ export default function BookingForm( { config, form } ) {
 				>
 					<LengthPicker
 						{ ...lengthProps }
+						notice={ lengthLost && ! end ? message : '' }
 						onPick={ ( position ) => {
 							setEnd( returnDays[ position ] );
+							setLostFor( '' );
 							setMessage(
 								rangeText( start, returnDays[ position ] )
 							);
