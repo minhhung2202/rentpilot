@@ -193,23 +193,26 @@ class HoldService {
 	 * @param \DateTimeImmutable   $now           Current time.
 	 * @param string|null          $origin        Set to what the reservation was before: `created`, `hold`,
 	 *                                            `order` (already this order's) or `taken` (an unpaid order's).
+	 * @param bool                 $check_rules   Whether to apply the booking rules (notice, how far ahead,
+	 *                                            opening days). False for an order that is already paid:
+	 *                                            only free items matter then.
 	 * @return Booking|null The reservation, null when the items are no longer free.
 	 * @throws \RuntimeException When the product's bookings cannot be locked.
 	 */
-	public function reserve( int $product_id, array $settings, BookingRules $rules, RentalPeriod $period, int $qty, int $booking_id, int $order_id, int $order_item_id, \DateTimeImmutable $now, ?string &$origin = null ): ?Booking {
+	public function reserve( int $product_id, array $settings, BookingRules $rules, RentalPeriod $period, int $qty, int $booking_id, int $order_id, int $order_item_id, \DateTimeImmutable $now, ?string &$origin = null, bool $check_rules = true ): ?Booking {
 		$origin = null;
 		$state  = '';
 
 		$booking = $this->bookings->with_product_lock(
 			$product_id,
-			function () use ( $product_id, $settings, $rules, $period, $qty, $booking_id, $order_id, $order_item_id, $now, &$state ): ?Booking {
+			function () use ( $product_id, $settings, $rules, $period, $qty, $booking_id, $order_id, $order_item_id, $now, $check_rules, &$state ): ?Booking {
 				$found = $booking_id > 0 ? $this->bookings->get( $booking_id ) : null;
 				if ( null !== $found && Booking::STATUS_RESERVED === $found->status && $found->order_id === $order_id && $found->product_id === $product_id ) {
 					$state = 'order';
 				} else {
 					$found = $this->line_booking( $booking_id, $product_id );
 					$state = null === $found ? 'created' : ( Booking::STATUS_HOLD === $found->status ? 'hold' : 'taken' );
-					if ( array() !== $rules->check( $settings, $period, $now ) ) {
+					if ( $check_rules && array() !== $rules->check( $settings, $period, $now ) ) {
 						return null;
 					}
 				}
