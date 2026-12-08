@@ -219,18 +219,19 @@ final class BookingForm {
 	}
 
 	/**
-	 * Duration discounts for the length picker: the length in minutes from which each applies.
+	 * Duration discounts for the length picker: the length in minutes from which each applies
+	 * (date rentals are charged per started unit, see QuoteSummary::discount_from()). The picker
+	 * uses them to list those lengths; the discount shown comes from the server's prices.
 	 *
 	 * @param array<string, mixed> $settings Rental settings.
 	 * @return array<int, array{minutes: int, percent: float}>
 	 */
 	private function discounts( array $settings ): array {
-		$unit    = (string) ( $settings['pricing']['base_unit'] ?? 'hour' );
-		$minutes = RentalSettings::UNIT_MINUTES[ $unit ] ?? 60;
+		$unit = (string) ( $settings['pricing']['base_unit'] ?? 'hour' );
 		return array_map(
-			static function ( array $tier ) use ( $minutes ): array {
+			static function ( array $tier ) use ( $unit ): array {
 				return array(
-					'minutes' => $tier['min'] * $minutes,
+					'minutes' => QuoteSummary::discount_from( $unit, (int) $tier['min'] ),
 					'percent' => $tier['discount'],
 				);
 			},

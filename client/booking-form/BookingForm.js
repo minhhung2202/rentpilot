@@ -93,6 +93,19 @@ export default function BookingForm( { config, form } ) {
 			} ),
 		[ config.locale ]
 	);
+	const percentText = useMemo( () => {
+		let number;
+		try {
+			number = new window.Intl.NumberFormat( config.locale, {
+				maximumFractionDigits: 2,
+			} );
+		} catch {
+			number = new window.Intl.NumberFormat( undefined, {
+				maximumFractionDigits: 2,
+			} );
+		}
+		return ( value ) => number.format( value );
+	}, [ config.locale ] );
 	const dateText = useMemo(
 		() =>
 			formatter( config.locale, {
@@ -565,7 +578,13 @@ export default function BookingForm( { config, form } ) {
 	const priced = positions.map( ( position, row ) => {
 		const item = pricesReady && prices.items ? prices.items[ row ] : null;
 		return item && item.rental
-			? { amount: item.rental.amount, bookable: item.bookable }
+			? {
+					amount: item.rental.amount,
+					bookable: item.bookable,
+					// From the server: the discount really applied and the units charged.
+					discount: Number( item.discount ) || 0,
+					billed: item.billed || null,
+				}
 			: null;
 	} );
 	const best = bestPosition( positions, priced );
@@ -780,6 +799,11 @@ export default function BookingForm( { config, form } ) {
 			quote && quote.rental && ! loadingQuote
 				? quote.rental.amount
 				: null,
+		currentDiscount:
+			quote && quote.rental && ! loadingQuote
+				? Number( quote.discount ) || 0
+				: null,
+		percent: percentText,
 		money: ( amount, precise ) =>
 			formatMoney( amount, config.currency, precise ),
 		idPrefix,

@@ -374,10 +374,16 @@ final class BookingController {
 		foreach ( (array) $request['ends'] as $end ) {
 			$result   = $this->quotes->quote( $product->get_id(), $settings, $rules, $start, (string) $end, $qty, $now );
 			$quote    = $result->quote();
+			$billed   = null === $quote ? array() : QuoteSummary::billed_units( $quote );
 			$prices[] = array(
 				'end'      => (string) $end,
 				'bookable' => $result->is_bookable(),
 				'rental'   => null === $quote ? null : $this->money( $product, $quote->rental(), true ),
+				'discount' => null === $quote ? 0.0 : $quote->discount(),
+				'billed'   => array(
+					'units' => $billed,
+					'label' => $this->billed_label( $billed ),
+				),
 			);
 		}
 
@@ -386,13 +392,32 @@ final class BookingController {
 		 *
 		 * @since 0.1.0
 		 *
-		 * @param list<array{end: string, bookable: bool, rental: array{amount: float, formatted: string}|null}> $prices  Prices, in the order asked for.
-		 * @param RentalProduct                                                                                   $product Product.
-		 * @param string                                                                                          $start   Start, `Y-m-d H:i`.
+		 * @param list<array<string, mixed>> $prices  Prices, in the order asked for: end, bookable, rental
+		 *                                         ({amount, formatted} or null), discount (percent, 0 when the
+		 *                                         price did not come from a discount) and billed ({units, label}:
+		 *                                         the units a date rental is charged as, such as 1 month and 1 week).
+		 * @param RentalProduct             $product Product.
+		 * @param string                    $start   Start: `Y-m-d H:i` for hourly rentals, `Y-m-d` for date rentals.
 		 */
 		$prices = (array) apply_filters( 'rentpilot_length_prices', $prices, $product, $start );
 
 		return $this->response( array( 'prices' => $prices ) );
+	}
+
+	/**
+	 * Billed units as text, such as "1 month and 1 week"; empty when there are none.
+	 *
+	 * @param list<array{unit: string, count: int}> $units Billed units.
+	 * @return string
+	 */
+	private function billed_label( array $units ): string {
+		$labels = array_map(
+			static function ( array $part ): string {
+				return UnitLabels::count( $part['unit'], $part['count'] );
+			},
+			$units
+		);
+		return array() === $labels ? '' : wp_sprintf( '%l', $labels );
 	}
 
 	/**
