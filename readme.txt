@@ -14,16 +14,34 @@ Rent products by the hour, day, week or month with availability calendar, securi
 
 == Description ==
 
-RentPilot turns WooCommerce products into rentable items. Customers pick a rental period, see the price update instantly and check out with the regular WooCommerce cart and checkout, including the Cart and Checkout blocks.
+RentPilot turns WooCommerce products into rentable items. Customers pick a rental period, see the price update instantly and check out with the regular WooCommerce cart and checkout, including the Cart and Checkout blocks. The store then follows each rental from pickup to return and settles late fees, damage fees and the deposit in one step.
 
-Planned for 1.0:
+**Pricing**
 
-* Hourly, daily, weekly and monthly pricing, including "first N hours, then per extra hour" and duration tiers.
-* Availability by quantity, with buffer time between rentals, store closed days and advance booking limits.
-* Security deposits, late fees and damage fees.
-* Rental lifecycle: reserved, picked up, returned, overdue.
-* Admin availability calendar and rental list under the WooCommerce menu.
-* Reminder emails and a "My Rentals" tab in My Account.
+* Hourly, daily, weekly and monthly prices in one product.
+* A starting package ("first 3 hours for £12, then £5 per hour"), billed to the minute.
+* Long rental discounts; the customer always pays the cheapest valid price.
+
+**Availability**
+
+* Units available per product, with buffer time between rentals.
+* Minimum and maximum rental length, minimum notice and how far ahead customers can book.
+* Store opening days and hours, and closed dates, under WooCommerce › Settings › Products › Rentals.
+* Items are held while they are in the cart and reserved when the order is placed, so the same item is never booked twice.
+
+**Return and settlement**
+
+* Rental statuses: reserved, picked up, returned, overdue, completed.
+* Mark rentals as picked up or returned from the order screen.
+* Late fee worked out from the actual return time, plus an optional damage fee.
+* Security deposit charged as its own line and refunded in full or in part through a WooCommerce refund.
+
+**Store and customer screens**
+
+* WooCommerce › Rentals: list of rentals with filters, a month and week calendar, and a dashboard widget for today's pickups and returns.
+* Pickup and return reminder emails, overdue notice, rental cancelled and return summary emails.
+* A "Rentals" tab in My Account.
+* Booking form as a block and as the `[rentpilot_booking_form]` shortcode for classic themes; templates can be overridden in the theme.
 
 == Installation ==
 
@@ -31,11 +49,26 @@ Planned for 1.0:
 2. Upload the `rentpilot` folder to `/wp-content/plugins/`, or install the zip from Plugins › Add New › Upload Plugin.
 3. Activate RentPilot from the Plugins screen.
 
+= Getting started =
+
+1. Go to Products › Add New and choose "Rental product" as the product type.
+2. In the Rental tab, set the prices, the number of units and the booking rules.
+3. Optional: set your opening days, hours and closed dates under WooCommerce › Settings › Products › Rentals.
+4. Follow your rentals under WooCommerce › Rentals.
+
 == Frequently Asked Questions ==
 
 = Does RentPilot work with the Cart and Checkout blocks? =
 
 Yes. RentPilot declares compatibility with the Cart and Checkout blocks and with High-Performance Order Storage (HPOS).
+
+= How long does a cart keep a rental? =
+
+As long as WooCommerce's "Hold stock (minutes)" setting under WooCommerce › Settings › Products › Inventory, or 60 minutes when it is empty. Developers can change it with the `rentpilot_hold_minutes` filter.
+
+= When is the deposit refunded? =
+
+When you mark the rental as returned, RentPilot shows the late fee and lets you add a damage fee. The rest of the deposit is refunded through a regular WooCommerce refund, and the customer gets a return summary email.
 
 = What happens to my data if I delete the plugin? =
 
@@ -44,6 +77,11 @@ Rental data is kept unless you enable data removal on uninstall in the settings.
 == Changelog ==
 
 = 0.1.0 =
-* Added - Plugin foundation with HPOS and Cart/Checkout Blocks compatibility.
-* Added - Rental product type with hourly, daily, weekly and monthly prices, first-hours pricing and duration discounts.
-* Added - Booking rules, units available, security deposit and late fee settings per product.
+* Added - Rental product type with hourly, daily, weekly and monthly prices, a starting package and long rental discounts.
+* Added - Availability by units with buffer time, booking limits, opening hours and closed dates.
+* Added - Booking form block and shortcode with live prices.
+* Added - Cart holds, reservations at checkout and deposit fees, in classic and block cart and checkout.
+* Added - Pickup, return, overdue and completed statuses with late fee, damage fee and deposit refund.
+* Added - Rentals list, calendar and dashboard widget under the WooCommerce menu.
+* Added - Pickup and return reminders, overdue notice, rental cancelled and return summary emails.
+* Added - Rentals tab in My Account.
