@@ -161,16 +161,17 @@ final class Notifier {
 	}
 
 	/**
-	 * Closing time used for late pickups when the store has set no opening hours (18:00), so
-	 * the store is not emailed at midnight and one-day rentals are checked too.
+	 * Time rentals booked by the day are checked for late pickups when the store has set no
+	 * closing time (18:00), so the store is not emailed at midnight and one-day rentals are
+	 * checked too.
 	 */
 	const DEFAULT_CLOSES = 1080;
 
 	/**
 	 * When a pickup counts as late: the pickup time plus pickup_late_minutes(), or for a
 	 * rental booked by the day, the store's closing time on the pickup day (18:00 when no
-	 * opening hours are set). When the late time of a rental booked with times falls after
-	 * closing time, it moves to opening time on the next day.
+	 * closing time is set). When the late time of a rental booked with times falls after
+	 * closing time, it moves to opening time on the next day the store is open.
 	 *
 	 * @param Booking                $booking Booking.
 	 * @param \WC_Order_Item_Product $item    Order item.
@@ -180,20 +181,30 @@ final class Notifier {
 		$schedule = self::schedule( $item );
 		$closes   = $schedule->closes();
 		$opens    = $schedule->opens();
-		if ( 1440 === $closes && 0 === $opens ) {
-			$closes = self::DEFAULT_CLOSES;
-		}
-		$day = $booking->start->setTimezone( wp_timezone() )->setTime( 0, 0 );
+		$day      = $booking->start->setTimezone( wp_timezone() )->setTime( 0, 0 );
 
 		if ( 'yes' !== $item->get_meta( OrderBookings::META_USES_TIME ) ) {
+			// No closing time set: check at 18:00 (or at midnight when the store opens later).
+			if ( 1440 === $closes && $opens < self::DEFAULT_CLOSES ) {
+				$closes = self::DEFAULT_CLOSES;
+			}
 			return $day->setTime( intdiv( $closes, 60 ), $closes % 60 );
 		}
 
-		$late    = $booking->start->modify( '+' . self::pickup_late_minutes() . ' minutes' );
+		$late = $booking->start->modify( '+' . self::pickup_late_minutes() . ' minutes' );
+		if ( 1440 === $closes ) {
+			return $late;
+		}
 		$closing = $day->setTime( intdiv( $closes, 60 ), $closes % 60 );
-		if ( $closes < 1440 && $booking->start < $closing && $late > $closing ) {
+		if ( $booking->start < $closing && $late > $closing ) {
 			// Picked up shortly before closing: check when the store opens again.
-			return $day->modify( '+1 day' )->setTime( intdiv( $opens, 60 ), $opens % 60 );
+			$next = $day->modify( '+1 day' );
+			$days = 0;
+			while ( $days < 31 && $schedule->is_closed( $next ) ) {
+				$next = $next->modify( '+1 day' );
+				++$days;
+			}
+			return $next->setTime( intdiv( $opens, 60 ), $opens % 60 );
 		}
 		return $late;
 	}
