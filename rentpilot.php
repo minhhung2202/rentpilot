@@ -2,7 +2,7 @@
 /**
  * Plugin Name:          RentPilot – Rental System for WooCommerce
  * Plugin URI:           https://woocommerce.com/products/rentpilot/
- * Description:          Rent products by the hour, day, week or month with availability calendar, security deposits and late fees.
+ * Description:          Rent products by the hour, day, week or month, with live prices, availability by units and pickup and return tracking.
  * Version:              1.0.0
  * Author:               Minh Hung
  * Author URI:           https://github.com/minhhung2202
