@@ -101,7 +101,7 @@ final class LateFee {
 		/**
 		 * Filters the late fee of a returned rental.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param float                $fee      Late fee.
 		 * @param array<string, mixed> $rule     Late fee rule: type, amount, grace_minutes.

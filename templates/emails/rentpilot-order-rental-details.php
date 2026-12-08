@@ -6,7 +6,7 @@
  * This template can be overridden by copying it to yourtheme/woocommerce/emails/rentpilot-order-rental-details.php.
  *
  * @package RentPilot\Templates
- * @version 0.1.0
+ * @version 1.0.0
  *
  * @var WC_Order $order         Order.
  * @var float    $deposit       Security deposit of the order's rentals.

@@ -77,7 +77,7 @@ final class RentalsTab {
 		 * Filters the URL slug of the My Account rentals page. Save the permalinks after
 		 * changing it.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string $slug Slug.
 		 */
@@ -127,7 +127,7 @@ final class RentalsTab {
 		/**
 		 * Filters how many rentals the My Account rentals page shows per page.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param int $per_page Rentals per page.
 		 */

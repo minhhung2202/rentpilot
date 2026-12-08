@@ -163,7 +163,7 @@ final class SettingsSection {
 		/**
 		 * Filters the fields of the Rentals settings section.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<int, array<string, mixed>> $fields Settings API fields.
 		 */

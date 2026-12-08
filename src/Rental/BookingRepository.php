@@ -278,26 +278,30 @@ class BookingRepository {
 		if ( array() === $statuses ) {
 			return array();
 		}
-		$out  = Booking::out_statuses();
-		$args = array_merge(
-			array( Schema::bookings_table(), $this->format( $to ), $this->format( $from ) ),
-			$out,
-			array( $this->format( $now ) ),
-			$statuses,
-			array( $product_id, $product_id, max( 1, $limit ) )
+		$out     = array_values( array_intersect( Booking::out_statuses(), $statuses ) );
+		$table   = Schema::bookings_table();
+		$product = $product_id > 0 ? 'product_id = %d AND ' : '';
+		$first   = $product_id > 0 ? array( $table, $product_id ) : array( $table );
+		$in      = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		$in_out  = implode( ', ', array_fill( 0, count( $out ), '%s' ) );
+
+		// The product prefix and two disjoint branches (instead of OR) let each part use an index.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The interpolated parts hold only placeholders.
+		$sql = $wpdb->prepare(
+			"SELECT * FROM %i WHERE {$product}start_gmt < %s AND blocked_until_gmt > %s AND status IN ( {$in} )",
+			array_merge( $first, array( $this->format( $to ), $this->format( $from ) ), $statuses )
 		);
+		if ( array() !== $out ) {
+			// Items still out after their time block until they are back.
+			$sql .= ' UNION ALL ' . $wpdb->prepare(
+				"SELECT * FROM %i WHERE {$product}start_gmt < %s AND blocked_until_gmt <= %s AND blocked_until_gmt <= %s AND status IN ( {$in_out} )",
+				array_merge( $first, array( $this->format( $to ), $this->format( $from ), $this->format( $now ) ), $out )
+			);
+		}
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				'SELECT * FROM %i
-				WHERE start_gmt < %s
-				AND ( blocked_until_gmt > %s OR ( status IN ( ' . implode( ', ', array_fill( 0, count( $out ), '%s' ) ) . ' ) AND blocked_until_gmt <= %s ) )
-				AND status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )
-				AND ( %d = 0 OR product_id = %d )
-				ORDER BY product_id, start_gmt
-				LIMIT %d',
-				$args
-			),
+			$sql . $wpdb->prepare( ' ORDER BY product_id, start_gmt, id LIMIT %d', max( 1, $limit ) ), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Both parts are prepared above.
 			ARRAY_A
 		);
 		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );
@@ -339,29 +343,28 @@ class BookingRepository {
 
 		$from = $this->format( $from );
 		$to   = $this->format( $to );
-		$row  = $wpdb->get_row(
+		// Three indexed counts (status_start, status_end) instead of one scan of the table.
+		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				'SELECT
-					SUM( status = %s AND start_gmt >= %s AND start_gmt < %s ) AS handout,
-					SUM( status IN ( %s, %s ) AND end_gmt > %s AND end_gmt <= %s ) AS collect,
-					SUM( status = %s ) AS overdue
-				FROM %i WHERE status IN ( %s, %s, %s )',
-				Booking::STATUS_RESERVED,
-				$from,
-				$to,
-				Booking::STATUS_PICKED_UP,
-				Booking::STATUS_OVERDUE,
-				$from,
-				$to,
-				Booking::STATUS_OVERDUE,
+					( SELECT COUNT(*) FROM %i WHERE status = %s AND start_gmt >= %s AND start_gmt < %s ) AS handout,
+					( SELECT COUNT(*) FROM %i WHERE status IN ( %s, %s ) AND end_gmt > %s AND end_gmt <= %s ) AS collect,
+					( SELECT COUNT(*) FROM %i WHERE status = %s ) AS overdue',
 				Schema::bookings_table(),
 				Booking::STATUS_RESERVED,
+				$from,
+				$to,
+				Schema::bookings_table(),
 				Booking::STATUS_PICKED_UP,
+				Booking::STATUS_OVERDUE,
+				$from,
+				$to,
+				Schema::bookings_table(),
 				Booking::STATUS_OVERDUE
 			),
 			ARRAY_A
 		);
-		$row  = is_array( $row ) ? $row : array();
+		$row = is_array( $row ) ? $row : array();
 		return array(
 			'handout' => (int) ( $row['handout'] ?? 0 ),
 			'collect' => (int) ( $row['collect'] ?? 0 ),

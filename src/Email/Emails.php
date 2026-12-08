@@ -136,7 +136,13 @@ final class Emails {
 	 */
 	public function preview( $email ) {
 		if ( $email instanceof RentalEmail ) {
-			$email->rentals = RentalRows::sample( $email instanceof OverdueNotice || $email instanceof MissedPickupNotice );
+			$when = 'upcoming';
+			if ( $email instanceof OverdueNotice || $email instanceof MissedPickupNotice ) {
+				$when = 'ended';
+			} elseif ( $email instanceof PickupNotRecordedNotice ) {
+				$when = 'started';
+			}
+			$email->rentals = RentalRows::sample( $when );
 			$email->details = $email->sample_details();
 		}
 		return $email;
@@ -203,7 +209,7 @@ final class Emails {
 		/**
 		 * Filters the customer emails that get the rental section.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string[] $email_ids Email IDs.
 		 */
@@ -309,7 +315,7 @@ final class Emails {
 		 * Filters whether WooCommerce's "Completed order" email is also sent for an order that
 		 * RentPilot completed after its last rental (the final return summary is sent either way).
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param bool      $send  Whether to send it. Default false.
 		 * @param \WC_Order $order Order.

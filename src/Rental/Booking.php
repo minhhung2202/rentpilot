@@ -255,7 +255,7 @@ final class Booking {
 		/**
 		 * Filters the booking statuses that make an item unavailable for other rentals.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string[] $statuses Statuses.
 		 */

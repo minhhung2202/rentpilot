@@ -6,7 +6,7 @@ Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 11.2
 WC tested up to: 11.3
-Stable tag: 0.1.0
+Stable tag: 1.0.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -72,7 +72,7 @@ When you mark the rental as returned, RentPilot shows the late fee and lets you 
 
 = What if a pickup is not recorded? =
 
-When the pickup time of a rental has passed and no pickup was recorded while the rental is still running, the order screen shows a warning and the store gets the "Rental pickup not recorded" email. The email is sent at most once per hourly check and lists every order with such rentals, and each rental is listed once. For rentals booked with times this happens one hour after the pickup time (developers can change it with the `rentpilot_pickup_late_minutes` filter), or at opening time on the next open day when that is after closing time; rentals shorter than that delay are not listed. For rentals booked by the day, it happens at closing time on the pickup day, or 18:00 when no closing time is set. Record the pickup if the customer has the items: they then stay blocked until they are back, and the customer gets the return reminder and, if late, the overdue notice. Rentals listed in a sent email get no "Rental missed pickup" email later; with this email turned off, the store still gets the "Rental missed pickup" email.
+When the pickup time of a rental has passed and no pickup was recorded while the rental is still running, the order screen shows a warning and the store gets the "Rental pickup not recorded" email. The email is sent at most once per hourly check and lists every order with such rentals, and each rental is listed once. For rentals booked with times this happens one hour after the pickup time (developers can change it with the `rentpilot_pickup_late_minutes` filter), or at opening time on the next open day when that is after closing time (if an opening time is set); rentals shorter than that delay are not listed. For rentals booked by the day, it happens at closing time on the pickup day; when no closing time is set, at 18:00, or one hour after opening time when the store opens later. Record the pickup if the customer has the items: they then stay blocked until they are back, and the customer gets the return reminder and, if late, the overdue notice. Rentals listed in a sent email get no "Rental missed pickup" email later; with this email turned off, the store still gets the "Rental missed pickup" email.
 
 = What is a missed pickup? =
 
@@ -92,7 +92,7 @@ Rental data is kept unless you enable data removal on uninstall in the settings.
 
 == Changelog ==
 
-= 0.1.0 =
+= 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices, a starting package and long rental discounts.
 * Added - Availability by units with buffer time, booking limits, opening hours and closed dates.
 * Added - Booking form block and shortcode with live prices.

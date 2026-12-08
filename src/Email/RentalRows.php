@@ -51,11 +51,16 @@ final class RentalRows {
 	/**
 	 * Sample rows for the email preview in WooCommerce › Settings › Emails.
 	 *
-	 * @param bool $past Rental that already ended (for the overdue email).
+	 * @param string $when "upcoming", "started" (pickup passed, still running) or "ended".
 	 * @return list<array{name: string, qty: int, pickup: string, return: string}>
 	 */
-	public static function sample( bool $past = false ): array {
-		$start = new \DateTimeImmutable( $past ? '-4 days 10:00' : 'tomorrow 10:00', wp_timezone() );
+	public static function sample( string $when = 'upcoming' ): array {
+		$starts = array(
+			'upcoming' => 'tomorrow 10:00',
+			'started'  => 'yesterday 10:00',
+			'ended'    => '-4 days 10:00',
+		);
+		$start  = new \DateTimeImmutable( $starts[ $when ] ?? $starts['upcoming'], wp_timezone() );
 		return array(
 			array(
 				'name'   => __( 'Camera kit', 'rentpilot' ),

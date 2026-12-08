@@ -90,7 +90,7 @@ final class PriceCalculator {
 		 * The result is split evenly over the items and rounded per item, so that a cart line
 		 * (item price × quantity) always matches the quote.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param float                $price    Rental price for all items.
 		 * @param array<string, mixed> $settings Rental settings.

@@ -122,7 +122,7 @@ final class PriceDetails {
 		/**
 		 * Filters the lines shown under the price of a rental product.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string[]      $lines   Plain-text lines.
 		 * @param RentalProduct $product Product.

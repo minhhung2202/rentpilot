@@ -105,7 +105,7 @@ final class ProductPanel {
 		 * Keys are dotted field paths (such as `pricing.rates.day`), values are messages.
 		 * Return a non-empty array to stop the settings from being saved.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, string> $errors   Field errors.
 		 * @param array<string, mixed>  $settings Validated settings.
@@ -131,7 +131,7 @@ final class ProductPanel {
 		/**
 		 * Fires after valid rental settings were set on a product (before the product is saved).
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param RentalProduct        $product  Product.
 		 * @param array<string, mixed> $settings Settings.

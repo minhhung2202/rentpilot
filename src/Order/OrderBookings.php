@@ -235,7 +235,7 @@ final class OrderBookings {
 			 * Fires when a reserved rental is cancelled because its order failed, was cancelled,
 			 * refunded, trashed or deleted. Its items are free again.
 			 *
-			 * @since 0.1.0
+			 * @since 1.0.0
 			 *
 			 * @param Booking   $booking Cancelled booking.
 			 * @param \WC_Order $order   Order.
@@ -500,8 +500,8 @@ final class OrderBookings {
 	private function restore_order( \WC_Order $order ): void {
 		$now = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		foreach ( $this->bookings->find_by_order( $order->get_id() ) as $booking ) {
-			$item = $order->get_item( $booking->order_item_id );
-			if ( Booking::STATUS_CANCELLED !== $booking->status || ! $item instanceof \WC_Order_Item_Product || '' !== (string) $item->get_meta( RentalItem::META_CANCELLED ) ) {
+			$item = OrderBatch::line( $order, $booking->order_item_id );
+			if ( Booking::STATUS_CANCELLED !== $booking->status || null === $item || '' !== (string) $item->get_meta( RentalItem::META_CANCELLED ) ) {
 				continue;
 			}
 
@@ -519,7 +519,7 @@ final class OrderBookings {
 				/**
 				 * Fires when a cancelled rental is reserved again because its order became active.
 				 *
-				 * @since 0.1.0
+				 * @since 1.0.0
 				 *
 				 * @param Booking   $booking Booking.
 				 * @param \WC_Order $order   Order.
@@ -581,7 +581,7 @@ final class OrderBookings {
 			/**
 			 * Fires when a rental is reserved for a placed order.
 			 *
-			 * @since 0.1.0
+			 * @since 1.0.0
 			 *
 			 * @param Booking   $booking Reserved booking.
 			 * @param \WC_Order $order   Order.

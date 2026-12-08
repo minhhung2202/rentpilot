@@ -114,7 +114,7 @@ final class Plugin {
 		/**
 		 * Fires after RentPilot has loaded. Modules (product type, pricing, availability…) hook in here.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param Plugin $plugin Plugin instance.
 		 */

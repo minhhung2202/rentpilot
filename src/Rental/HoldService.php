@@ -68,7 +68,7 @@ class HoldService {
 		/**
 		 * Filters how many minutes a rental stays held in a cart after the customer's last visit.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param int $minutes Minutes. Default: WooCommerce's "Hold stock (minutes)", or 60 when empty.
 		 */

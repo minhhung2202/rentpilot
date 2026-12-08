@@ -206,15 +206,18 @@ final class RentalsQuery {
 		$truncated = count( $bookings ) > self::MAX_CALENDAR_BOOKINGS;
 		$bookings  = array_slice( $bookings, 0, self::MAX_CALENDAR_BOOKINGS );
 
+		// Rows of all products at once, so orders and products are read once per page.
 		$by_product = array();
 		if ( $product > 0 ) {
 			$by_product[ $product ] = array();
 		}
-		foreach ( $bookings as $booking ) {
-			$by_product[ $booking->product_id ][] = $booking;
+		$built = $this->rows->rows( $bookings, $now, $this->bookings->products_with_late_items( $now ) );
+		foreach ( $bookings as $index => $booking ) {
+			if ( isset( $built[ $index ] ) ) {
+				$by_product[ $booking->product_id ][] = $built[ $index ];
+			}
 		}
 
-		$late = $this->bookings->products_with_late_items( $now );
 		$rows = array();
 		foreach ( $by_product as $product_id => $items ) {
 			$item   = wc_get_product( $product_id );
@@ -222,7 +225,7 @@ final class RentalsQuery {
 				'product_id' => (int) $product_id,
 				'product'    => $item instanceof \WC_Product ? $item->get_name() : __( '(deleted product)', 'rentpilot' ),
 				'units'      => $item instanceof RentalProduct ? (int) RentalSettings::get( $item )['units'] : 0,
-				'bookings'   => $this->rows->rows( $items, $now, $late ),
+				'bookings'   => $items,
 			);
 		}
 		usort(
@@ -240,7 +243,7 @@ final class RentalsQuery {
 		/**
 		 * Filters the Rentals calendar data.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, mixed> $data    Calendar data: rows and truncated.
 		 * @param string               $from    First day, Y-m-d.

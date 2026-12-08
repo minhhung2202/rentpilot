@@ -6,7 +6,7 @@
  * Keep the `rentpilot-booking-form__app` element and its `data-config` attribute: the date picker mounts there.
  *
  * @package RentPilot\Templates
- * @version 0.1.0
+ * @version 1.0.0
  *
  * @var RentPilot\Product\RentalProduct $product      Product.
  * @var array<string, mixed>            $config       Booking form settings for the script.
@@ -26,7 +26,7 @@ if ( $woo_hooks ) {
 	/**
 	 * Fires at the start of the rental booking form.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param RentPilot\Product\RentalProduct $product Product.
 	 */
@@ -60,7 +60,7 @@ if ( $woo_hooks ) {
 	/**
 	 * Fires at the end of the rental booking form.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param RentPilot\Product\RentalProduct $product Product.
 	 */

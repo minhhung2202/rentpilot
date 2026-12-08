@@ -195,7 +195,7 @@ final class RentalsPage {
 		/**
 		 * Fires after the Rentals screen is printed.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string $tab Current tab: list or calendar.
 		 */

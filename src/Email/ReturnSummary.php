@@ -81,7 +81,7 @@ final class ReturnSummary extends RentalEmail {
 		/**
 		 * WooCommerce's filter of this email's subject (see WC_Email::get_subject()).
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string    $subject Subject.
 		 * @param \WC_Order $order   Order.
@@ -103,7 +103,7 @@ final class ReturnSummary extends RentalEmail {
 		/**
 		 * WooCommerce's filter of this email's heading (see WC_Email::get_heading()).
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string    $heading Heading.
 		 * @param \WC_Order $order   Order.

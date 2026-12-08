@@ -122,7 +122,7 @@ final class RentalSettings {
 		/**
 		 * Filters the default rental settings of a new rental product.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param array<string, mixed> $defaults Default settings.
 		 */
@@ -178,7 +178,7 @@ final class RentalSettings {
 		/**
 		 * Filters how many days ahead a rental product can be booked.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param int         $days    Days ahead. Default 365.
 		 * @param \WC_Product $product Product.

@@ -97,7 +97,7 @@ class RentalProduct extends \WC_Product_Simple {
 		/**
 		 * Filters the price HTML of a rental product.
 		 *
-		 * @since 0.1.0
+		 * @since 1.0.0
 		 *
 		 * @param string        $html    Price HTML, with the rental unit.
 		 * @param RentalProduct $product Product.
