@@ -13,7 +13,8 @@ CLAUDE.md
 CLAUDE.local.md
 /.claude/
 /CHECKLIST.md
-/docs/
+/docs/*
+!/docs/pdf/
 /notes/
 
 # Local dev tooling (owner keeps the repo to plugin files only)
