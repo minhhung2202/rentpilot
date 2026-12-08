@@ -123,6 +123,15 @@ export default function BookingForm( { config, form } ) {
 	const [ timeDone, setTimeDone ] = useState( false );
 	// Hourly rentals: whether the next calendar click picks a later return day.
 	const [ pickingReturn, setPickingReturn ] = useState( false );
+	// The step the customer's last action opened, so the keyboard focus can follow it there.
+	const [ focusTarget, setFocusTarget ] = useState( { step: '', count: 0 } );
+	const focusStep = ( step ) =>
+		setFocusTarget( ( previous ) => ( {
+			step,
+			count: previous.count + 1,
+		} ) );
+	const focusFor = ( step ) =>
+		focusTarget.step === step ? focusTarget.count : 0;
 
 	const [ slots, setSlots ] = useState( {} );
 	const [ loadingSlots, setLoadingSlots ] = useState( false );
@@ -328,6 +337,7 @@ export default function BookingForm( { config, form } ) {
 			setEnd( date );
 			setEndTime( '' );
 			setMessage( rangeText( start, date ) );
+			focusStep( startTime && timeDone ? 'length' : 'time' );
 			return;
 		}
 		if ( date === start && date === end ) {
@@ -336,6 +346,7 @@ export default function BookingForm( { config, form } ) {
 		setStart( date );
 		setEnd( date );
 		clearTimes();
+		focusStep( 'time' );
 		setMessage(
 			sprintf(
 				/* translators: %s: pickup date. */
@@ -349,6 +360,7 @@ export default function BookingForm( { config, form } ) {
 	const pickLaterDay = () => {
 		setEditing( 'date' );
 		setPickingReturn( true );
+		focusStep( 'date' );
 		setMessage(
 			__( 'Click the day you want to return the rental.', 'rentpilot' )
 		);
@@ -393,6 +405,7 @@ export default function BookingForm( { config, form } ) {
 			}
 			setStart( date );
 			setEnd( null );
+			focusStep( 'length' );
 			setMessage(
 				sprintf(
 					/* translators: %s: pickup date. */
@@ -834,8 +847,10 @@ export default function BookingForm( { config, form } ) {
 					setEditing( 'date' );
 					setPickingReturn( false );
 					setMessage( '' );
+					focusStep( 'date' );
 				} }
 				idPrefix={ idPrefix }
+				focus={ focusFor( 'date' ) }
 			>
 				{ calendar }
 			</Step>
@@ -855,8 +870,10 @@ export default function BookingForm( { config, form } ) {
 					onEdit={ () => {
 						setEditing( 'time' );
 						setTimeDone( false );
+						focusStep( 'time' );
 					} }
 					idPrefix={ idPrefix }
+					focus={ focusFor( 'time' ) }
 				>
 					<TimePicker
 						key={ start }
@@ -875,6 +892,7 @@ export default function BookingForm( { config, form } ) {
 						onConfirm={ () => {
 							setTimeDone( true );
 							setEditing( null );
+							focusStep( 'length' );
 						} }
 					/>
 				</Step>
@@ -899,8 +917,10 @@ export default function BookingForm( { config, form } ) {
 					onEdit={ () => {
 						setTimeDone( true );
 						setEditing( null );
+						focusStep( 'length' );
 					} }
 					idPrefix={ idPrefix }
+					focus={ focusFor( 'length' ) }
 				>
 					<LengthPicker
 						{ ...lengthProps }
@@ -948,8 +968,12 @@ export default function BookingForm( { config, form } ) {
 					summary={
 						index >= 0 ? lengthText( lengths[ index ], unit ) : ''
 					}
-					onEdit={ () => setEditing( null ) }
+					onEdit={ () => {
+						setEditing( null );
+						focusStep( 'length' );
+					} }
 					idPrefix={ idPrefix }
+					focus={ focusFor( 'length' ) }
 				>
 					<LengthPicker
 						{ ...lengthProps }
