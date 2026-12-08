@@ -7,12 +7,10 @@
 
 namespace RentPilot\Admin;
 
-use RentPilot\Email\Notifier;
 use RentPilot\Order\MissedPickups;
 use RentPilot\Order\RentalActions;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\Booking;
-use RentPilot\Rental\Settlement;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -94,7 +92,11 @@ final class OrderRentalsView {
 		if ( null === $booking ) {
 			return;
 		}
-		$status = MissedPickups::is_reported( $booking, $rental->order(), RentalActions::now() ) ? Booking::MISSED_PICKUP : $booking->status;
+		$now    = RentalActions::now();
+		$status = MissedPickups::is_reported( $booking, $rental->order(), $now ) ? Booking::MISSED_PICKUP : $booking->status;
+		if ( $booking->is_late( $now ) ) {
+			$status = Booking::STATUS_OVERDUE;
+		}
 		$marks  = self::status_marks();
 		$labels = self::status_labels();
 		printf(
@@ -128,6 +130,21 @@ final class OrderRentalsView {
 	 * @param Booking $booking Booking.
 	 */
 	private function status( Booking $booking ): void {
+		$rows = $this->times( $booking );
+
+		// A completed rental shows its times in its summary table.
+		if ( array() !== $rows && Booking::STATUS_COMPLETED !== $booking->status ) {
+			$this->meta_table( $rows );
+		}
+	}
+
+	/**
+	 * Pickup and return times of a booking, as table rows.
+	 *
+	 * @param Booking $booking Booking.
+	 * @return array<string, string>
+	 */
+	public function times( Booking $booking ): array {
 		$rows = array();
 		if ( null !== $booking->picked_up ) {
 			$rows[ __( 'Picked up', 'rentpilot' ) ] = RentalActions::local( $booking->picked_up );
@@ -135,11 +152,7 @@ final class OrderRentalsView {
 		if ( null !== $booking->returned ) {
 			$rows[ __( 'Returned', 'rentpilot' ) ] = RentalActions::local( $booking->returned );
 		}
-
-		// A completed rental shows its times in the settlement summary table.
-		if ( array() !== $rows && Booking::STATUS_COMPLETED !== $booking->status ) {
-			$this->meta_table( $rows );
-		}
+		return $rows;
 	}
 
 	/**
@@ -147,7 +160,7 @@ final class OrderRentalsView {
 	 *
 	 * @param array<string, string> $rows Label => value HTML (already escaped).
 	 */
-	private function meta_table( array $rows ): void {
+	public function meta_table( array $rows ): void {
 		echo '<table cellspacing="0" class="display_meta"><tbody>';
 		foreach ( $rows as $label => $value ) {
 			echo '<tr><th>' . esc_html( $label ) . ':</th><td>' . wp_kses_post( $value ) . '</td></tr>';
@@ -170,9 +183,15 @@ final class OrderRentalsView {
 					$this->missed_pickup( $rental, $booking, $now );
 					break;
 				}
-				if ( Notifier::is_pickup_late( $booking, $rental->item(), $now ) ) {
-					echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'The pickup time has passed and no pickup was recorded. If the customer has the items, mark them as picked up with the time they were handed over.', 'rentpilot' ) . '</p></div>';
-				}
+				/**
+				 * Fires before the pickup step of a reserved rental, to print notices.
+				 *
+				 * @since 1.0.0
+				 *
+				 * @param RentalItem $rental  Rental item.
+				 * @param Booking    $booking Booking.
+				 */
+				do_action( 'rentpilot_order_rental_before_pickup', $rental, $booking );
 				echo '<p class="rentpilot-rental__step">';
 				if ( ! $early ) {
 					$this->time_field( $rental, __( 'Picked up at', 'rentpilot' ), $booking->start, $now );
@@ -188,10 +207,17 @@ final class OrderRentalsView {
 
 			case Booking::STATUS_PICKED_UP:
 			case Booking::STATUS_OVERDUE:
-				$fee = $this->actions->late_fee( $rental, $booking, RentalActions::now() );
-				if ( $fee > 0 ) {
-					$this->meta_table( array( __( 'Late fee if returned now', 'rentpilot' ) => $this->money( $rental, $fee ) ) );
-				}
+				/**
+				 * Fires before the return step of a rental that is out, such as to show the late
+				 * fee if the items came back now.
+				 *
+				 * @since 1.0.0
+				 *
+				 * @param OrderRentalsView $view    View, for its helpers.
+				 * @param RentalItem       $rental  Rental item.
+				 * @param Booking          $booking Booking.
+				 */
+				do_action( 'rentpilot_order_rental_before_return', $this, $rental, $booking );
 				echo '<p class="rentpilot-rental__step">';
 				$this->time_field( $rental, __( 'Returned at', 'rentpilot' ), $booking->picked_up ?? $booking->start, RentalActions::now() );
 				$this->button( 'return', __( 'Mark returned', 'rentpilot' ), true );
@@ -202,22 +228,41 @@ final class OrderRentalsView {
 				break;
 
 			case Booking::STATUS_RETURNED:
-				$panel = 'rentpilot-' . $rental->id() . '-settle';
+				if ( has_action( 'rentpilot_order_rental_returned' ) ) {
+					/**
+					 * Prints the step of a returned rental in place of the "Complete rental"
+					 * button, such as a deposit settlement.
+					 *
+					 * @since 1.0.0
+					 *
+					 * @param OrderRentalsView $view    View, for its helpers.
+					 * @param RentalItem       $rental  Rental item.
+					 * @param Booking          $booking Booking.
+					 */
+					do_action( 'rentpilot_order_rental_returned', $this, $rental, $booking );
+					break;
+				}
 				echo '<p class="rentpilot-rental__step">';
-				printf(
-					'<button type="button" class="button button-primary" data-toggle="%1$s" aria-controls="%1$s" aria-expanded="false">%2$s</button>',
-					esc_attr( $panel ),
-					esc_html__( 'Settle return', 'rentpilot' )
-				);
+				$this->button( 'complete', __( 'Complete rental', 'rentpilot' ), true );
 				$this->button( 'undo_return', __( 'Undo return', 'rentpilot' ) );
 				echo '</p>';
-				printf( '<div id="%s" class="rentpilot-rental__settle" hidden>', esc_attr( $panel ) );
-				$this->settle_form( $rental, $panel );
-				echo '</div>';
 				break;
 
 			case Booking::STATUS_COMPLETED:
-				$this->summary( $rental, $booking );
+				if ( has_action( 'rentpilot_order_rental_completed' ) ) {
+					/**
+					 * Prints the summary of a completed rental, such as its settlement.
+					 *
+					 * @since 1.0.0
+					 *
+					 * @param OrderRentalsView $view    View, for its helpers.
+					 * @param RentalItem       $rental  Rental item.
+					 * @param Booking          $booking Booking.
+					 */
+					do_action( 'rentpilot_order_rental_completed', $this, $rental, $booking );
+					break;
+				}
+				$this->meta_table( $this->times( $booking ) );
 				break;
 		}
 	}
@@ -276,140 +321,6 @@ final class OrderRentalsView {
 	}
 
 	/**
-	 * Settlement form of a returned rental, opened from the "Settle return" button like
-	 * WooCommerce's refund form in the same table.
-	 *
-	 * @param RentalItem $rental Rental item.
-	 * @param string     $panel  Panel element ID.
-	 */
-	private function settle_form( RentalItem $rental, string $panel ): void {
-		$id         = 'rentpilot-' . $rental->id();
-		$refundable = $rental->deposit_refundable();
-		$late       = $rental->amount( RentalItem::META_LATE_FEE_CALCULATED );
-		$settlement = new Settlement( $refundable, $late, 0, wc_get_price_decimals() );
-		$order      = $rental->order();
-
-		if ( ! $rental->is_paid() ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This order is not paid yet, so there is no deposit to refund: every fee is owed by the customer. Settle after the payment arrives to take the fees from the deposit.', 'rentpilot' ) . '</p></div>';
-		}
-
-		echo '<table class="form-table rentpilot-rental__settlement" role="presentation"><tbody>';
-		echo '<tr><th scope="row">' . esc_html__( 'Deposit paid', 'rentpilot' ) . '</th><td>' . wp_kses_post( $this->money( $rental, $rental->deposit_paid() ) ) . '</td></tr>';
-		echo '<tr><th scope="row">' . esc_html__( 'Deposit that can be refunded', 'rentpilot' ) . '</th><td>' . wp_kses_post( $this->money( $rental, $refundable ) ) . '</td></tr>';
-		printf(
-			'<tr><th scope="row"><label for="%1$s-late">%2$s</label></th><td><input type="number" id="%1$s-late" data-field="late_fee" class="short wc_input_price" min="0" step="any" value="%3$s" aria-describedby="%1$s-late-help"> <span id="%1$s-late-help" class="description">%4$s</span></td></tr>',
-			esc_attr( $id ),
-			esc_html__( 'Late fee', 'rentpilot' ),
-			esc_attr( wc_format_decimal( $late, wc_get_price_decimals() ) ),
-			/* translators: %s: calculated late fee. */
-			wp_kses_post( sprintf( __( 'Calculated: %s. Lower it to waive part of the fee.', 'rentpilot' ), $this->money( $rental, $late ) ) )
-		);
-		printf(
-			'<tr><th scope="row"><label for="%1$s-damage">%2$s</label></th><td><input type="number" id="%1$s-damage" data-field="damage_fee" class="short wc_input_price" min="0" step="any" value="0"></td></tr>',
-			esc_attr( $id ),
-			esc_html__( 'Damage fee', 'rentpilot' )
-		);
-		printf(
-			'<tr><th scope="row"><label for="%1$s-note">%2$s</label></th><td><textarea id="%1$s-note" data-field="damage_note" rows="2" class="large-text"></textarea></td></tr>',
-			esc_attr( $id ),
-			esc_html__( 'Damage note', 'rentpilot' )
-		);
-		printf(
-			'<tr><th scope="row">%1$s</th><td><output data-refund data-deposit="%2$s" data-symbol="%3$s" aria-live="polite">%4$s</output></td></tr>',
-			esc_html__( 'Refund to customer', 'rentpilot' ),
-			esc_attr( (string) $refundable ),
-			esc_attr( html_entity_decode( get_woocommerce_currency_symbol( $order->get_currency() ), ENT_QUOTES, 'UTF-8' ) ),
-			wp_kses_post( $this->money( $rental, $settlement->refund() ) )
-		);
-		echo '</tbody></table>';
-
-		if ( RentalActions::gateway_refunds( $order ) ) {
-			printf(
-				'<p><label><input type="checkbox" data-field="via_gateway" value="yes" checked> %s</label></p>',
-				/* translators: %s: payment method name. */
-				esc_html( sprintf( __( 'Refund through %s', 'rentpilot' ), $order->get_payment_method_title() ) )
-			);
-		} elseif ( $refundable > 0 ) {
-			echo '<p class="description">' . esc_html__( 'The payment method cannot refund online: the refund is recorded and you pay the customer back yourself.', 'rentpilot' ) . '</p>';
-		}
-
-		echo '<p class="rentpilot-rental__step">';
-		$this->button( 'settle', __( 'Settle', 'rentpilot' ), true );
-		printf(
-			'<button type="button" class="button" data-toggle="%1$s" aria-controls="%1$s">%2$s</button>',
-			esc_attr( $panel ),
-			esc_html__( 'Cancel', 'rentpilot' )
-		);
-		echo '</p>';
-	}
-
-	/**
-	 * Times and settlement summary of a completed rental, with the payment request for owed fees.
-	 *
-	 * @param RentalItem $rental  Rental item.
-	 * @param Booking    $booking Booking.
-	 */
-	private function summary( RentalItem $rental, Booking $booking ): void {
-		$rows = array();
-		if ( null !== $booking->picked_up ) {
-			$rows[ __( 'Picked up', 'rentpilot' ) ] = RentalActions::local( $booking->picked_up );
-		}
-		if ( null !== $booking->returned ) {
-			$rows[ __( 'Returned', 'rentpilot' ) ] = RentalActions::local( $booking->returned );
-		}
-		$rows           += array(
-			__( 'Late fee', 'rentpilot' )         => $this->money( $rental, $rental->amount( RentalItem::META_LATE_FEE ) ),
-			__( 'Damage fee', 'rentpilot' )       => $this->money( $rental, $rental->amount( RentalItem::META_DAMAGE_FEE ) ),
-			__( 'Deposit kept', 'rentpilot' )     => $this->money( $rental, $rental->amount( RentalItem::META_DEPOSIT_KEPT ) ),
-			__( 'Deposit refunded', 'rentpilot' ) => $this->money( $rental, $rental->amount( RentalItem::META_DEPOSIT_REFUNDED ) ),
-		);
-		$late_calculated = $rental->amount( RentalItem::META_LATE_FEE_CALCULATED );
-		if ( $late_calculated > $rental->amount( RentalItem::META_LATE_FEE ) ) {
-			$rows[ __( 'Late fee waived', 'rentpilot' ) ] = $this->money( $rental, $late_calculated - $rental->amount( RentalItem::META_LATE_FEE ) );
-		}
-		$note = $rental->value( RentalItem::META_DAMAGE_NOTE );
-		if ( '' !== $note ) {
-			$rows[ __( 'Damage note', 'rentpilot' ) ] = nl2br( esc_html( $note ) );
-		}
-		$owed = $rental->amount( RentalItem::META_OWED );
-		if ( $owed > 0 ) {
-			$rows[ __( 'Not covered by the deposit', 'rentpilot' ) ] = $this->money( $rental, $owed );
-		}
-		$this->meta_table( $rows );
-
-		if ( $owed <= 0 ) {
-			return;
-		}
-
-		$request = wc_get_order( absint( $rental->value( RentalItem::META_PAYMENT_ORDER_ID ) ) );
-		if ( $request instanceof \WC_Order ) {
-			$link = sprintf(
-				'<a href="%1$s">%2$s</a>',
-				esc_url( $request->get_edit_order_url() ),
-				/* translators: %s: order number. */
-				esc_html( sprintf( __( 'order #%s', 'rentpilot' ), $request->get_order_number() ) )
-			);
-			echo '<p>' . wp_kses_post(
-				sprintf(
-					/* translators: 1: link to the order, 2: order status. */
-					__( 'Payment requested in %1$s (%2$s).', 'rentpilot' ),
-					$link,
-					esc_html( wc_get_order_status_name( $request->get_status() ) )
-				)
-			) . '</p>';
-			return;
-		}
-
-		echo '<p class="rentpilot-rental__step">';
-		printf(
-			'<label><input type="checkbox" data-field="email" value="yes" checked> %s</label>',
-			esc_html__( 'Email the payment link to the customer', 'rentpilot' )
-		);
-		$this->button( 'request_payment', __( 'Request payment', 'rentpilot' ), true );
-		echo '</p>';
-	}
-
-	/**
 	 * Optional time of a pickup or return, for recording it after the fact. Empty means now,
 	 * so a page left open never records an old time by default.
 	 *
@@ -418,7 +329,7 @@ final class OrderRentalsView {
 	 * @param \DateTimeImmutable $min    Earliest time allowed.
 	 * @param \DateTimeImmutable $max    Latest time allowed (now).
 	 */
-	private function time_field( RentalItem $rental, string $label, \DateTimeImmutable $min, \DateTimeImmutable $max ): void {
+	public function time_field( RentalItem $rental, string $label, \DateTimeImmutable $min, \DateTimeImmutable $max ): void {
 		$id   = 'rentpilot-' . $rental->id() . '-time';
 		$zone = wp_timezone();
 		printf(
@@ -439,7 +350,7 @@ final class OrderRentalsView {
 	 * @param bool   $primary  Primary button.
 	 * @param bool   $disabled Disabled until it can be used.
 	 */
-	private function button( string $op, string $label, bool $primary = false, bool $disabled = false ): void {
+	public function button( string $op, string $label, bool $primary = false, bool $disabled = false ): void {
 		printf(
 			'<button type="button" class="button%1$s" data-op="%2$s"%4$s>%3$s</button>',
 			$primary ? ' button-primary' : '',
@@ -456,7 +367,7 @@ final class OrderRentalsView {
 	 * @param float      $amount Amount.
 	 * @return string HTML.
 	 */
-	private function money( RentalItem $rental, float $amount ): string {
+	public function money( RentalItem $rental, float $amount ): string {
 		return wc_price( $amount, array( 'currency' => $rental->order()->get_currency() ) );
 	}
 }

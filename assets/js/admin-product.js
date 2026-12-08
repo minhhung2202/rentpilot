@@ -4,7 +4,6 @@
  * - Shows the tax fields of the General tab for rental products.
  * - Shows only the prices that fit the "Rented by" unit: that unit and longer ones,
  *   plus "first hours" pricing for hourly rentals.
- * - Adds and removes rows of the duration discount table.
  * - Shows the amount fields of a select only when it is not set to "none".
  * - Notes under longer-unit prices that the maximum rental makes them a cap only, or unused.
  */
@@ -45,7 +44,6 @@
 	// Prices that fit the base unit. Same rule as RentalSettings::priced_units() on the server.
 	const units = [ 'hour', 'day', 'week', 'month' ];
 	const $baseUnit = $panel.find( '#rentpilot_pricing_base_unit' );
-	const $tierFrom = $panel.find( '.rentpilot-tiers__from' );
 
 	function showPricesForBaseUnit() {
 		const base = $baseUnit.val();
@@ -64,7 +62,6 @@
 		} );
 		$panel.find( '.rentpilot-first-hours' ).toggle( 'hour' === base );
 		$panel.find( '.rentpilot-hourly-only' ).toggle( 'hour' === base );
-		$tierFrom.text( $tierFrom.data( 'label-' + base ) || $tierFrom.text() );
 	}
 
 	// Longer-unit prices against the maximum rental. Same rule as Frontend\PriceDetails on the
@@ -105,22 +102,4 @@
 		showRateNotes();
 	} );
 	$maxValue.add( $maxUnit ).on( 'input change', showRateNotes );
-
-	// Duration discount rows.
-	const $rows = $panel.find( '.rentpilot-tiers__rows' );
-	const $add = $panel.find( '.rentpilot-tiers__add' );
-	const template = $( '#rentpilot-tier-template' ).html();
-	let nextIndex = $rows.children( 'tr' ).length;
-
-	$add.on( 'click', function () {
-		const $row = $( template.replace( /__INDEX__/g, String( nextIndex ) ) );
-		nextIndex++;
-		$rows.append( $row );
-		$row.find( 'input' ).first().trigger( 'focus' );
-	} );
-
-	$rows.on( 'click', '.rentpilot-tiers__remove', function () {
-		$( this ).closest( 'tr' ).remove();
-		$add.trigger( 'focus' );
-	} );
 } )( jQuery );

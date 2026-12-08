@@ -9,16 +9,14 @@ namespace RentPilot\Admin;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use RentPilot\Order\MissedPickups;
-use RentPilot\Product\RentalProduct;
-use RentPilot\Product\RentalSettings;
 use RentPilot\Rental\Booking;
 use RentPilot\Rental\BookingRepository;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Turns the screen's filters into booking queries and rows: the rentals list, the counts of
- * its views and the calendar.
+ * Turns the screen's filters into booking queries and rows: the rentals list and the counts
+ * of its views.
  */
 final class RentalsQuery {
 
@@ -27,16 +25,6 @@ final class RentalsQuery {
 	 * besides the status views.
 	 */
 	const TODAY_VIEWS = array( 'handout_today', 'collect_today', Booking::MISSED_PICKUP );
-
-	/**
-	 * Most days the calendar shows at once.
-	 */
-	const MAX_CALENDAR_DAYS = 62;
-
-	/**
-	 * Most bookings the calendar shows at once.
-	 */
-	const MAX_CALENDAR_BOOKINGS = 2000;
 
 	/**
 	 * Most orders a search matches.
@@ -143,6 +131,13 @@ final class RentalsQuery {
 			$query['statuses']  = array( Booking::STATUS_RESERVED );
 			$query['end_to']    = $now;
 			$query['order_ids'] = array_keys( MissedPickups::by_order( $this->bookings, $now ) );
+		} elseif ( Booking::STATUS_OVERDUE === $view ) {
+			// Picked-up rentals past their end are overdue even before an overdue check stores it.
+			$query['statuses'] = Booking::out_statuses();
+			$query['end_to']   = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		} elseif ( Booking::STATUS_PICKED_UP === $view ) {
+			$query['statuses'] = array( $view );
+			$query['end_from'] = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		} elseif ( in_array( $view, self::statuses(), true ) ) {
 			$query['statuses'] = array( $view );
 		}
@@ -178,79 +173,29 @@ final class RentalsQuery {
 	 */
 	public function view_counts(): array {
 		$today  = Today::window();
+		$now    = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		$counts = $this->bookings->status_counts();
-		$days   = $this->bookings->today_counts( $today['from'], $today['to'] );
+		$late   = $this->bookings->search(
+			array(
+				'statuses' => array( Booking::STATUS_PICKED_UP ),
+				'end_to'   => $now,
+				'limit'    => 1,
+			)
+		)['total'];
+		if ( $late > 0 ) {
+			$counts[ Booking::STATUS_PICKED_UP ] = max( 0, ( $counts[ Booking::STATUS_PICKED_UP ] ?? 0 ) - $late );
+			$counts[ Booking::STATUS_OVERDUE ]   = ( $counts[ Booking::STATUS_OVERDUE ] ?? 0 ) + $late;
+		}
+		$days = $this->bookings->today_counts( $today['from'], $today['to'] );
 		return array_merge(
 			array(
 				'all'                  => array_sum( $counts ),
 				'handout_today'        => $days['handout'],
 				'collect_today'        => $days['collect'],
-				Booking::MISSED_PICKUP => array_sum( MissedPickups::by_order( $this->bookings, new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) ) ),
+				Booking::MISSED_PICKUP => array_sum( MissedPickups::by_order( $this->bookings, $now ) ),
 			),
 			$counts
 		);
-	}
-
-	/**
-	 * Calendar data: rental products that have bookings in the days (or the one asked for), with
-	 * the bookings that block their items then.
-	 *
-	 * @param string $from    First local day, Y-m-d.
-	 * @param string $to      Last local day, Y-m-d.
-	 * @param int    $product Product ID, 0 for all.
-	 * @return array{rows: list<array{product_id: int, product: string, units: int, bookings: list<array<string, mixed>>}>, truncated: bool}
-	 */
-	public function calendar( string $from, string $to, int $product = 0 ): array {
-		$now       = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
-		$bookings  = $this->bookings->in_window( Today::start_of( $from ), Today::end_of( $to ), $now, $product, self::MAX_CALENDAR_BOOKINGS + 1 );
-		$truncated = count( $bookings ) > self::MAX_CALENDAR_BOOKINGS;
-		$bookings  = array_slice( $bookings, 0, self::MAX_CALENDAR_BOOKINGS );
-
-		// Rows of all products at once, so orders and products are read once per page.
-		$by_product = array();
-		if ( $product > 0 ) {
-			$by_product[ $product ] = array();
-		}
-		$built = $this->rows->rows( $bookings, $now, $this->bookings->products_with_late_items( $now ) );
-		foreach ( $bookings as $index => $booking ) {
-			if ( isset( $built[ $index ] ) ) {
-				$by_product[ $booking->product_id ][] = $built[ $index ];
-			}
-		}
-
-		$rows = array();
-		foreach ( $by_product as $product_id => $items ) {
-			$item   = wc_get_product( $product_id );
-			$rows[] = array(
-				'product_id' => (int) $product_id,
-				'product'    => $item instanceof \WC_Product ? $item->get_name() : __( '(deleted product)', 'rentpilot' ),
-				'units'      => $item instanceof RentalProduct ? (int) RentalSettings::get( $item )['units'] : 0,
-				'bookings'   => $items,
-			);
-		}
-		usort(
-			$rows,
-			static function ( array $a, array $b ): int {
-				return strcasecmp( $a['product'], $b['product'] );
-			}
-		);
-
-		$data = array(
-			'rows'      => $rows,
-			'truncated' => $truncated,
-		);
-
-		/**
-		 * Filters the Rentals calendar data.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @param array<string, mixed> $data    Calendar data: rows and truncated.
-		 * @param string               $from    First day, Y-m-d.
-		 * @param string               $to      Last day, Y-m-d.
-		 * @param int                  $product Product ID, 0 for all.
-		 */
-		return (array) apply_filters( 'rentpilot_admin_calendar', $data, $from, $to, $product );
 	}
 
 	/**

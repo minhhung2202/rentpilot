@@ -52,16 +52,6 @@ final class RentalSettings {
 	const PICKUP_STEPS = array( 15, 30, 60 );
 
 	/**
-	 * Deposit types.
-	 */
-	const DEPOSIT_TYPES = array( 'none', 'fixed', 'percent' );
-
-	/**
-	 * Late fee types: none, per started hour or per started day.
-	 */
-	const LATE_FEE_TYPES = array( 'none', 'hour', 'day' );
-
-	/**
 	 * How many days ahead customers can book. Not a product setting, to keep the form short;
 	 * filterable for stores that need another window.
 	 */
@@ -74,7 +64,7 @@ final class RentalSettings {
 	 */
 	public static function defaults(): array {
 		$defaults = array(
-			'pricing'  => array(
+			'pricing' => array(
 				'base_unit'   => 'day',
 				'rates'       => array(
 					'hour'  => '',
@@ -86,9 +76,8 @@ final class RentalSettings {
 					'hours' => 0,
 					'price' => '',
 				),
-				'tiers'       => array(),
 			),
-			'rules'    => array(
+			'rules'   => array(
 				'min_duration' => array(
 					'value' => 1,
 					'unit'  => 'day',
@@ -107,16 +96,7 @@ final class RentalSettings {
 				),
 				'pickup_step'  => 30,
 			),
-			'units'    => 1,
-			'deposit'  => array(
-				'type'   => 'none',
-				'amount' => '',
-			),
-			'late_fee' => array(
-				'type'          => 'none',
-				'amount'        => '',
-				'grace_minutes' => 0,
-			),
+			'units'   => 1,
 		);
 
 		/**
@@ -206,6 +186,48 @@ final class RentalSettings {
 	 */
 	public static function to_minutes( array $duration ): int {
 		return (int) $duration['value'] * ( self::UNIT_MINUTES[ $duration['unit'] ] ?? 0 );
+	}
+
+	/**
+	 * Settings to save: the validated ones, plus stored keys that the active code does not know,
+	 * such as those of an add-on that is deactivated for now.
+	 *
+	 * @param array<string, mixed> $validated Validated settings.
+	 * @param array<string, mixed> $stored    Settings stored so far.
+	 * @return array<string, mixed>
+	 */
+	public static function keep_unknown( array $validated, array $stored ): array {
+		$defaults = self::defaults();
+		foreach ( $stored as $key => $value ) {
+			if ( ! array_key_exists( $key, $validated ) ) {
+				if ( ! array_key_exists( $key, $defaults ) ) {
+					$validated[ $key ] = $value;
+				}
+				continue;
+			}
+			if ( is_array( $value ) && is_array( $validated[ $key ] ) && ! self::is_list( $validated[ $key ] ) && ! self::is_list( $value ) ) {
+				$known             = is_array( $defaults[ $key ] ?? null ) ? $defaults[ $key ] : array();
+				$validated[ $key ] = self::keep_unknown_nested( $validated[ $key ], $value, $known );
+			}
+		}
+		return $validated;
+	}
+
+	/**
+	 * One level of keep_unknown().
+	 *
+	 * @param array<string, mixed> $validated Validated settings.
+	 * @param array<string, mixed> $stored    Stored settings.
+	 * @param array<string, mixed> $known     Defaults of this level.
+	 * @return array<string, mixed>
+	 */
+	private static function keep_unknown_nested( array $validated, array $stored, array $known ): array {
+		foreach ( $stored as $key => $value ) {
+			if ( ! array_key_exists( $key, $validated ) && ! array_key_exists( $key, $known ) ) {
+				$validated[ $key ] = $value;
+			}
+		}
+		return $validated;
 	}
 
 	/**

@@ -10,7 +10,7 @@
  *
  * @var RentPilot\Product\RentalProduct $product      Product.
  * @var array<string, mixed>            $config       Booking form settings for the script.
- * @var string                          $deposit_text Deposit note, plain text; empty when there is no deposit or on the product page, where the price details list it.
+ * @var string[]                        $notes        Plain-text notes, such as a security deposit; empty on the product page, where the price details list them.
  * @var bool                            $woo_hooks    Whether WooCommerce add-to-cart form hooks run (product page).
  */
 
@@ -38,9 +38,9 @@ if ( $woo_hooks ) {
 		<noscript><p><?php esc_html_e( 'Please enable JavaScript to choose your rental dates.', 'rentpilot' ); ?></p></noscript>
 	</div>
 
-	<?php if ( '' !== $deposit_text ) : ?>
-		<p class="rentpilot-booking-form__deposit"><?php echo esc_html( $deposit_text ); ?></p>
-	<?php endif; ?>
+	<?php foreach ( $notes as $rentpilot_note ) : ?>
+		<p class="rentpilot-booking-form__note"><?php echo esc_html( $rentpilot_note ); ?></p>
+	<?php endforeach; ?>
 
 	<?php
 	if ( $woo_hooks ) {

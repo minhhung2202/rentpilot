@@ -133,16 +133,8 @@ final class OrderRentals {
 				'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
 				'action'   => self::ACTION,
 				'nonce'    => wp_create_nonce( self::ACTION ),
-				'money'    => array(
-					'decimals' => wc_get_price_decimals(),
-					'decimal'  => wc_get_price_decimal_separator(),
-					'thousand' => wc_get_price_thousand_separator(),
-					'format'   => html_entity_decode( get_woocommerce_price_format(), ENT_QUOTES, 'UTF-8' ),
-				),
 				'messages' => array(
 					'cancel'  => __( "Cancel this rental and email the customer? Its items become free for other customers and no money is refunded.\n\nRefunding the customer? Use the Refund button instead: it frees the items too. Use Cancel rental only to keep the money (no-show, cancellation fee).", 'rentpilot' ),
-					/* translators: %s: amount. */
-					'settle'  => __( 'Settle this return and refund %s to the customer?', 'rentpilot' ),
 					'failed'  => __( 'The request failed. Reload the page and try again.', 'rentpilot' ),
 					'working' => __( 'Saving…', 'rentpilot' ),
 					'editing' => __( 'Save or cancel your changes to the order items first.', 'rentpilot' ),
@@ -193,23 +185,27 @@ final class OrderRentals {
 				case 'undo_return':
 					$this->actions->undo_return( $rental );
 					break;
-				case 'settle':
-					$this->actions->settle(
-						$rental,
-						self::posted_amount( 'late_fee' ),
-						self::posted_amount( 'damage_fee' ),
-						isset( $_POST['damage_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['damage_note'] ) ) : '',
-						isset( $_POST['via_gateway'] ) && 'yes' === sanitize_key( wp_unslash( $_POST['via_gateway'] ) )
-					);
+				case 'complete':
+					$this->actions->complete( $rental );
 					break;
 				case 'cancel':
 					$this->actions->cancel( $rental );
 					break;
-				case 'request_payment':
-					$this->actions->request_payment( $rental, isset( $_POST['email'] ) && 'yes' === sanitize_key( wp_unslash( $_POST['email'] ) ) );
-					break;
 				default:
-					throw new LifecycleException( __( 'Unknown rental action.', 'rentpilot' ) );
+					/**
+					 * Runs a rental action added by an add-on. The nonce and the capability are
+					 * checked already. Return true when the action was handled; throw a
+					 * LifecycleException with a message for the merchant when it fails.
+					 *
+					 * @since 1.0.0
+					 *
+					 * @param bool       $handled Whether an add-on handled the action. Default false.
+					 * @param string     $op      Action key.
+					 * @param RentalItem $rental  Rental item.
+					 */
+					if ( true !== apply_filters( 'rentpilot_rental_admin_action', false, $op, $rental ) ) {
+						throw new LifecycleException( __( 'Unknown rental action.', 'rentpilot' ) );
+					}
 			}
 		} catch ( LifecycleException $e ) {
 			wp_send_json_error( array( 'message' => $e->getMessage() ), 409 );
@@ -253,18 +249,6 @@ final class OrderRentals {
 			throw new LifecycleException( __( 'Enter a valid date and time.', 'rentpilot' ) );
 		}
 		return $time->setTimezone( new \DateTimeZone( 'UTC' ) );
-	}
-
-	/**
-	 * A posted amount, never below 0.
-	 *
-	 * @param string $key Field.
-	 * @return float
-	 */
-	private static function posted_amount( string $key ): float {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in handle().
-		$value = isset( $_POST[ $key ] ) ? wc_format_decimal( sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) ) : '';
-		return max( 0.0, (float) $value );
 	}
 
 	/**

@@ -1,14 +1,13 @@
 *** RentPilot Changelog ***
 
 2026-12-08 - version 1.0.0
-* Added - Rental product type with hourly, daily, weekly and monthly prices, a starting package and long rental discounts.
+* Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
 * Added - Availability by units with buffer time, booking limits, opening hours and closed dates.
 * Added - Booking form block and shortcode with live prices.
-* Added - Cart holds, reservations at checkout and deposit fees, in classic and block cart and checkout.
-* Added - Pickup, return, overdue and completed statuses with late fee, damage fee and deposit refund.
-* Added - Rentals list, calendar and dashboard widget under the WooCommerce menu.
-* Added - Pickup and return reminders, overdue notice, rental cancelled and return summary emails.
+* Added - Cart holds and reservations at checkout, in classic and block cart and checkout.
+* Added - Pickup, return, overdue, completed and cancelled statuses, recorded from the order screen.
+* Added - Rentals list with today's pickups, returns and missed pickups under the WooCommerce menu.
+* Added - Pickup and return times and opening hours in customer order emails.
 * Added - Rentals tab in My Account.
-* Added - Missed pickup status with an order note and a store email; pickup and return times can be entered after the fact.
-* Added - Rental pickup not recorded email to the store, one digest per hourly check, and the rentpilot_pickups_not_recorded action.
-* Added - Orders whose rentals are all settled or cancelled are completed automatically, with one final rental summary email in place of WooCommerce's completed order email.
+* Added - Missed pickup status; pickup and return times can be entered after the fact.
+* Added - Actions and filters for add-ons.

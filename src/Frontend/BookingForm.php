@@ -118,11 +118,10 @@ final class BookingForm {
 		return wc_get_template_html(
 			'single-product/add-to-cart/rental.php',
 			array(
-				'product'      => $product,
-				'config'       => $this->config( $product, $settings ),
-				// On the product page the deposit is listed under the price (PriceDetails).
-				'deposit_text' => $woo_hooks ? '' : self::deposit_text( $settings ),
-				'woo_hooks'    => $woo_hooks,
+				'product'   => $product,
+				'config'    => $this->config( $product, $settings ),
+				'notes'     => $woo_hooks ? array() : $this->notes( $product, $settings ),
+				'woo_hooks' => $woo_hooks,
 			),
 			WC()->template_path() . 'rentpilot/',
 			RENTPILOT_PATH . 'templates/'
@@ -185,7 +184,8 @@ final class BookingForm {
 			'minDays'       => $limits->min_days(),
 			'maxDays'       => $limits->max_days(),
 			'notice'        => $this->notice_label( $settings ),
-			'discounts'     => $this->discounts( $settings ),
+			// Long-rental discounts ({minutes, percent}), added by add-ons; the picker lists those lengths.
+			'discounts'     => array(),
 			'package'       => $this->package_minutes( $settings ),
 			'currency'      => array(
 				'symbol'   => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
@@ -217,27 +217,6 @@ final class BookingForm {
 		 * @param RentalProduct        $product Product.
 		 */
 		return (array) apply_filters( 'rentpilot_booking_form_config', $config, $product );
-	}
-
-	/**
-	 * Duration discounts for the length picker: the length in minutes from which each applies
-	 * (date rentals are charged per started unit, see QuoteSummary::discount_from()). The picker
-	 * uses them to list those lengths; the discount shown comes from the server's prices.
-	 *
-	 * @param array<string, mixed> $settings Rental settings.
-	 * @return array<int, array{minutes: int, percent: float}>
-	 */
-	private function discounts( array $settings ): array {
-		$unit = (string) ( $settings['pricing']['base_unit'] ?? 'hour' );
-		return array_map(
-			static function ( array $tier ) use ( $unit ): array {
-				return array(
-					'minutes' => QuoteSummary::discount_from( $unit, (int) $tier['min'] ),
-					'percent' => $tier['discount'],
-				);
-			},
-			PriceDetails::discount_tiers( $settings )
-		);
 	}
 
 	/**
@@ -277,26 +256,23 @@ final class BookingForm {
 	}
 
 	/**
-	 * Short text about the security deposit, empty when there is none.
+	 * Notes under a booking form outside the product page (where they are listed under the
+	 * price), such as a security deposit.
 	 *
+	 * @param RentalProduct        $product  Product.
 	 * @param array<string, mixed> $settings Rental settings.
-	 * @return string
+	 * @return string[]
 	 */
-	public static function deposit_text( array $settings ): string {
-		$amount = $settings['deposit']['amount'] ?? '';
-		if ( ! is_numeric( $amount ) || (float) $amount <= 0 ) {
-			return '';
-		}
-
-		switch ( $settings['deposit']['type'] ?? 'none' ) {
-			case 'fixed':
-				/* translators: %s: deposit amount per item. */
-				return sprintf( __( 'Refundable deposit: %s per item.', 'rentpilot' ), html_entity_decode( wp_strip_all_tags( wc_price( (float) $amount ) ), ENT_QUOTES, 'UTF-8' ) );
-			case 'percent':
-				/* translators: %s: deposit as a percentage of the rental price. */
-				return sprintf( __( 'Refundable deposit: %s%% of the rental price.', 'rentpilot' ), wc_format_localized_decimal( (string) (float) $amount ) );
-			default:
-				return '';
-		}
+	private function notes( RentalProduct $product, array $settings ): array {
+		/**
+		 * Filters the plain-text notes under a booking form placed outside the product page.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param string[]             $notes    Notes.
+		 * @param RentalProduct        $product  Product.
+		 * @param array<string, mixed> $settings Rental settings.
+		 */
+		return array_values( array_filter( array_map( 'strval', (array) apply_filters( 'rentpilot_booking_form_notes', array(), $product, $settings ) ) ) );
 	}
 }
