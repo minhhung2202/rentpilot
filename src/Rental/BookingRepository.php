@@ -112,6 +112,28 @@ class BookingRepository {
 	}
 
 	/**
+	 * IDs of the orders that have reserved (not yet picked up) bookings, in ascending order.
+	 *
+	 * @param int $after_id Only orders with a higher ID, for paging.
+	 * @param int $limit    Most IDs to return.
+	 * @return int[]
+	 */
+	public function reserved_order_ids( int $after_id, int $limit ): array {
+		global $wpdb;
+
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT DISTINCT order_id FROM %i WHERE status = %s AND order_id > %d ORDER BY order_id LIMIT %d',
+				Schema::bookings_table(),
+				Booking::STATUS_RESERVED,
+				max( 0, $after_id ),
+				max( 1, $limit )
+			)
+		);
+		return array_map( 'intval', (array) $ids );
+	}
+
+	/**
 	 * Bookings of a product that block any part of a time window: blocking status,
 	 * unexpired hold, and start/blocked-until overlapping the window. An item that is still
 	 * out (picked up or overdue) after its blocked-until time blocks every later window.

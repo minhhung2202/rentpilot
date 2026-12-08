@@ -280,20 +280,39 @@ final class OrderBookings {
 	 * abandoned checkout does not block them for good. WooCommerce cancels such orders itself
 	 * only when stock management is on. Orders created in the admin are left alone, like
 	 * WooCommerce does. Runs from WP-Cron; the order itself is not changed.
+	 *
+	 * Only orders that still hold reserved items are looked at, so old pending orders whose
+	 * items were already released (or that never had rentals) never crowd out new ones.
 	 */
 	public function release_unpaid_orders(): void {
-		$orders = wc_get_orders(
-			array(
-				'status'       => array( 'pending' ),
-				'date_created' => '<' . ( time() - HoldService::hold_minutes() * MINUTE_IN_SECONDS ),
-				'limit'        => 100,
-				'orderby'      => 'date',
-				'order'        => 'ASC',
-			)
-		);
-		foreach ( (array) $orders as $order ) {
-			if ( $order instanceof \WC_Order && in_array( $order->get_created_via(), array( 'checkout', 'store-api' ), true ) ) {
-				$this->release( $order->get_id(), $order );
+		$cutoff   = time() - HoldService::hold_minutes() * MINUTE_IN_SECONDS;
+		$after_id = 0;
+		$page     = 200;
+
+		// At most 50 pages (10,000 orders with reserved items) per run.
+		for ( $round = 0; $round < 50; $round++ ) {
+			$ids = $this->bookings->reserved_order_ids( $after_id, $page );
+			if ( array() === $ids ) {
+				return;
+			}
+			$after_id = (int) max( $ids );
+
+			$orders = wc_get_orders(
+				array(
+					'post__in'     => $ids,
+					'status'       => array( 'pending' ),
+					'date_created' => '<' . $cutoff,
+					'limit'        => -1,
+				)
+			);
+			foreach ( (array) $orders as $order ) {
+				if ( $order instanceof \WC_Order && in_array( $order->get_created_via(), array( 'checkout', 'store-api' ), true ) ) {
+					$this->release( $order->get_id(), $order );
+				}
+			}
+
+			if ( count( $ids ) < $page ) {
+				return;
 			}
 		}
 	}
