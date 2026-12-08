@@ -145,6 +145,18 @@ a.rentpilot-calendar__bar.is-reserved:focus {
 	color: #1d2327;
 }
 
+/* Ended, no pickup recorded: core warning yellow. */
+.rentpilot-calendar__bar.is-missed-pickup,
+.rentpilot-calendar__key.is-missed-pickup {
+	background: #dba617;
+	color: #1d2327;
+}
+
+a.rentpilot-calendar__bar.is-missed-pickup:hover,
+a.rentpilot-calendar__bar.is-missed-pickup:focus {
+	color: #1d2327;
+}
+
 .rentpilot-calendar__bar.is-overdue,
 .rentpilot-calendar__bar.has-conflict,
 .rentpilot-calendar__key.is-overdue {
