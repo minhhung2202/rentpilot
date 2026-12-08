@@ -156,8 +156,8 @@ final class RentalSettingsValidator {
 		);
 
 		$max_minutes = RentalSettings::to_minutes( $rules['max_duration'] );
-		if ( $max_minutes > 0 && $max_minutes < RentalSettings::to_minutes( $rules['min_duration'] ) && ! isset( $this->errors['rules.max_duration'] ) ) {
-			$this->errors['rules.max_duration'] = __( 'The maximum rental length must be longer than the minimum.', 'rentpilot' );
+		if ( $max_minutes > 0 && $max_minutes < RentalSettings::to_minutes( $rules['min_duration'] ) && ! isset( $this->errors['rules.max_duration.value'] ) ) {
+			$this->errors['rules.max_duration.value'] = __( 'The maximum rental length must be longer than the minimum.', 'rentpilot' );
 		}
 
 		return $rules;
