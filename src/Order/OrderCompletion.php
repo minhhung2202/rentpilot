@@ -109,6 +109,17 @@ final class OrderCompletion {
 					if ( self::SETTLED !== $state ) {
 						return;
 					}
+					$owed = self::unpaid_fees( $order );
+					if ( $owed > 0 ) {
+						$order->add_order_note(
+							sprintf(
+								/* translators: %s: amount still owed. */
+								__( 'All rentals of this order are settled, but %s of fees is still owed. Complete the order once it is paid.', 'rentpilot' ),
+								html_entity_decode( wp_strip_all_tags( wc_price( $owed, array( 'currency' => $order->get_currency() ) ) ), ENT_QUOTES, get_bloginfo( 'charset' ) )
+							)
+						);
+						return;
+					}
 
 					/**
 					 * Filters whether RentPilot completes an order whose rentals are all settled or cancelled.
@@ -161,6 +172,28 @@ final class OrderCompletion {
 			return;
 		}
 		$order->add_order_note( __( 'A rental settlement was reopened, but the order stays completed. Settle the return again, or change the order status yourself.', 'rentpilot' ) );
+	}
+
+	/**
+	 * Fees the customer still owes for the order's settled rentals: owed amounts with no paid
+	 * payment request.
+	 *
+	 * @param \WC_Order $order Order.
+	 * @return float
+	 */
+	private static function unpaid_fees( \WC_Order $order ): float {
+		$owed = 0.0;
+		foreach ( RentalItem::all( $order ) as $rental ) {
+			$amount = $rental->amount( RentalItem::META_OWED );
+			if ( $amount <= 0 ) {
+				continue;
+			}
+			$request = wc_get_order( absint( $rental->value( RentalItem::META_PAYMENT_ORDER_ID ) ) );
+			if ( ! $request instanceof \WC_Order || ! $request->is_paid() ) {
+				$owed += $amount;
+			}
+		}
+		return $owed;
 	}
 
 	/**
