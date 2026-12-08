@@ -30,7 +30,10 @@ delete_option( 'rentpilot_closed_weekdays' );
 delete_option( 'rentpilot_closed_dates' );
 delete_option( 'rentpilot_opens' );
 delete_option( 'rentpilot_closes' );
-foreach ( array( 'rentpilot_pickup_reminder', 'rentpilot_return_reminder', 'rentpilot_overdue', 'rentpilot_return_summary', 'rentpilot_rental_cancelled' ) as $rentpilot_email_id ) {
-	delete_option( 'woocommerce_' . $rentpilot_email_id . '_settings' );
+// Settings of every RentPilot email (WooCommerce stores them as woocommerce_{email id}_settings),
+// found by name so an email added later is never missed.
+$rentpilot_email_options = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'woocommerce_rentpilot_' ) . '%' . $wpdb->esc_like( '_settings' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.
+foreach ( $rentpilot_email_options as $rentpilot_email_option ) {
+	delete_option( $rentpilot_email_option );
 }
 delete_option( 'rentpilot_remove_data_on_uninstall' );
