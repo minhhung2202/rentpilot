@@ -168,6 +168,9 @@ final class OrderRentalsView {
 					echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This rental has ended and no pickup was recorded. If the customer took the items, record the pickup and the return with the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back.', 'rentpilot' ) . '</p></div>';
 				}
 				echo '<p class="rentpilot-rental__step">';
+				if ( ! $early ) {
+					$this->time_field( $rental, __( 'Picked up at', 'rentpilot' ), $booking->start, $now );
+				}
 				$this->button( 'pick_up', __( 'Mark picked up', 'rentpilot' ), true, $early );
 				$this->button( 'cancel', __( 'Cancel rental', 'rentpilot' ) );
 				if ( $early ) {
@@ -184,6 +187,7 @@ final class OrderRentalsView {
 					$this->meta_table( array( __( 'Late fee if returned now', 'rentpilot' ) => $this->money( $rental, $fee ) ) );
 				}
 				echo '<p class="rentpilot-rental__step">';
+				$this->time_field( $rental, __( 'Returned at', 'rentpilot' ), $booking->picked_up ?? $booking->start, RentalActions::now() );
 				$this->button( 'return', __( 'Mark returned', 'rentpilot' ), true );
 				if ( Booking::STATUS_PICKED_UP === $booking->status ) {
 					$this->button( 'undo_pick_up', __( 'Undo pickup', 'rentpilot' ) );
@@ -344,6 +348,28 @@ final class OrderRentalsView {
 		);
 		$this->button( 'request_payment', __( 'Request payment', 'rentpilot' ), true );
 		echo '</p>';
+	}
+
+	/**
+	 * Optional time of a pickup or return, for recording it after the fact. Empty means now,
+	 * so a page left open never records an old time by default.
+	 *
+	 * @param RentalItem         $rental Rental item.
+	 * @param string             $label  Label.
+	 * @param \DateTimeImmutable $min    Earliest time allowed.
+	 * @param \DateTimeImmutable $max    Latest time allowed (now).
+	 */
+	private function time_field( RentalItem $rental, string $label, \DateTimeImmutable $min, \DateTimeImmutable $max ): void {
+		$id   = 'rentpilot-' . $rental->id() . '-time';
+		$zone = wp_timezone();
+		printf(
+			'<label for="%1$s">%2$s</label> <input type="datetime-local" id="%1$s" data-field="time" min="%3$s" max="%4$s" aria-describedby="%1$s-help"> <span id="%1$s-help" class="description">%5$s</span>',
+			esc_attr( $id ),
+			esc_html( $label ),
+			esc_attr( $min->setTimezone( $zone )->format( 'Y-m-d\\TH:i' ) ),
+			esc_attr( $max->setTimezone( $zone )->format( 'Y-m-d\\TH:i' ) ),
+			esc_html__( 'Leave empty for now.', 'rentpilot' )
+		);
 	}
 
 	/**
