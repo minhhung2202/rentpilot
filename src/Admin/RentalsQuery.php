@@ -158,7 +158,9 @@ final class RentalsQuery {
 
 		$search = trim( (string) ( $args['search'] ?? '' ) );
 		if ( '' !== $search ) {
-			$query['order_ids'] = self::matching_orders( $search );
+			$found = self::matching_orders( $search );
+			// Within a view limited to some orders (missed pickups), search those orders only.
+			$query['order_ids'] = isset( $query['order_ids'] ) ? array_values( array_intersect( (array) $query['order_ids'], $found ) ) : $found;
 		}
 
 		$now    = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
