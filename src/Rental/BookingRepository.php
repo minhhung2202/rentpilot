@@ -285,17 +285,24 @@ class BookingRepository {
 		$in      = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
 		$in_out  = implode( ', ', array_fill( 0, count( $out ), '%s' ) );
 
-		// The product prefix and two disjoint branches (instead of OR) let each part use an index.
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The interpolated parts hold only placeholders.
-		$sql = $wpdb->prepare(
-			"SELECT * FROM %i WHERE {$product}start_gmt < %s AND blocked_until_gmt > %s AND status IN ( {$in} )",
-			array_merge( $first, array( $this->format( $to ), $this->format( $from ) ), $statuses )
-		);
-		if ( array() !== $out ) {
-			// Items still out after their time block until they are back.
-			$sql .= ' UNION ALL ' . $wpdb->prepare(
+		if ( $product_id > 0 && array() !== $out ) {
+			// One product: two disjoint branches (instead of OR) let each part use the product index.
+			$sql = $wpdb->prepare(
+				"SELECT * FROM %i WHERE {$product}start_gmt < %s AND blocked_until_gmt > %s AND status IN ( {$in} )",
+				array_merge( $first, array( $this->format( $to ), $this->format( $from ) ), $statuses )
+			) . ' UNION ALL ' . $wpdb->prepare(
+				// Items still out after their time block until they are back.
 				"SELECT * FROM %i WHERE {$product}start_gmt < %s AND blocked_until_gmt <= %s AND blocked_until_gmt <= %s AND status IN ( {$in_out} )",
 				array_merge( $first, array( $this->format( $to ), $this->format( $from ), $this->format( $now ) ), $out )
+			);
+		} else {
+			// All products: one statement, which the blocked_start index serves better than a UNION.
+			$late      = array() === $out ? '' : " OR ( status IN ( {$in_out} ) AND blocked_until_gmt <= %s )";
+			$late_args = array() === $out ? array() : array_merge( $out, array( $this->format( $now ) ) );
+			$sql       = $wpdb->prepare(
+				"SELECT * FROM %i WHERE {$product}start_gmt < %s AND ( blocked_until_gmt > %s{$late} ) AND status IN ( {$in} )",
+				array_merge( $first, array( $this->format( $to ), $this->format( $from ) ), $late_args, $statuses )
 			);
 		}
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
