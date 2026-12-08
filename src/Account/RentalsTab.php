@@ -8,6 +8,7 @@
 namespace RentPilot\Account;
 
 use RentPilot\Email\RentalRows;
+use RentPilot\Order\MissedPickups;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\Booking;
 use RentPilot\Rental\BookingRepository;
@@ -204,7 +205,7 @@ final class RentalsTab {
 		if ( Booking::STATUS_RESERVED === $booking->status && $order->has_status( array( 'pending', 'on-hold' ) ) ) {
 			return __( 'Awaiting payment', 'rentpilot' );
 		}
-		if ( $booking->is_missed_pickup( new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) ) ) {
+		if ( MissedPickups::is_reported( $booking, $order, new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) ) ) {
 			return __( 'Not picked up', 'rentpilot' );
 		}
 		$labels = array(

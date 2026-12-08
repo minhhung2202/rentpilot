@@ -7,6 +7,7 @@
 
 namespace RentPilot\Admin;
 
+use RentPilot\Order\MissedPickups;
 use RentPilot\Order\OrderBookings;
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
@@ -71,7 +72,7 @@ final class BookingRows {
 			$row = array(
 				'id'           => $booking->id,
 				'status'       => $booking->status,
-				'missed'       => $booking->is_missed_pickup( $now ),
+				'missed'       => MissedPickups::is_reported( $booking, $order, $now ),
 				'qty'          => $booking->qty,
 				'product_id'   => $booking->product_id,
 				'product'      => $this->product_name( $product, $item ),

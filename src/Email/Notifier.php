@@ -7,6 +7,7 @@
 
 namespace RentPilot\Email;
 
+use RentPilot\Order\MissedPickups;
 use RentPilot\Order\OrderBookings;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\Booking;
@@ -17,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Finds the rentals that are due for a pickup reminder, a return reminder or an overdue
- * notice, and sends one email per order and kind. Runs from the hourly overdue check.
+ * notice, and the rentals whose pickup time has passed with no pickup recorded (an email to
+ * the store), and sends one email per order and kind. Runs from the hourly overdue check.
  *
  * Each rental item remembers which pickup or return time it was reminded about (item meta),
  * so it is reminded once, and again only when its booking is moved to another time.
@@ -40,6 +42,11 @@ final class Notifier {
 	 * Item meta: return time (UTC) the customer was told was missed.
 	 */
 	const META_OVERDUE = '_rentpilot_overdue_notified';
+
+	/**
+	 * Item meta: pickup time (UTC) the store was told had passed with no pickup recorded.
+	 */
+	const META_PICKUP_LATE = '_rentpilot_pickup_late_noted';
 
 	/**
 	 * Bookings read per query.
@@ -98,9 +105,10 @@ final class Notifier {
 	public function run( \DateTimeImmutable $now ): void {
 		$this->orders = array();
 		$kinds        = array(
-			'pickup'  => Emails::email( PickupReminder::class ),
-			'return'  => Emails::email( ReturnReminder::class ),
-			'overdue' => Emails::email( OverdueNotice::class ),
+			'pickup'      => Emails::email( PickupReminder::class ),
+			'return'      => Emails::email( ReturnReminder::class ),
+			'overdue'     => Emails::email( OverdueNotice::class ),
+			'pickup_late' => Emails::email( PickupNotRecordedNotice::class ),
 		);
 		foreach ( $kinds as $kind => $email ) {
 			if ( null !== $email && $email->is_enabled() ) {
@@ -131,34 +139,95 @@ final class Notifier {
 	}
 
 	/**
+	 * Minutes after the pickup time of a rental booked with times that the store is told no
+	 * pickup was recorded.
+	 *
+	 * @return int
+	 */
+	public static function pickup_late_minutes(): int {
+		/**
+		 * Filters how many minutes after the pickup time of a rental booked with times the
+		 * store is told that no pickup was recorded. Rentals booked by the day are checked at
+		 * the store's closing time on the pickup day. Checked hourly, so the email may arrive
+		 * up to an hour later.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param int $minutes Minutes, 60 by default.
+		 */
+		return max( 0, (int) apply_filters( 'rentpilot_pickup_late_minutes', 60 ) );
+	}
+
+	/**
+	 * When a pickup counts as late: the pickup time plus pickup_late_minutes(), or for a
+	 * rental booked by the day, the store's closing time on the pickup day.
+	 *
+	 * @param Booking                $booking Booking.
+	 * @param \WC_Order_Item_Product $item    Order item.
+	 * @return \DateTimeImmutable
+	 */
+	public static function pickup_late_at( Booking $booking, \WC_Order_Item_Product $item ): \DateTimeImmutable {
+		if ( 'yes' === $item->get_meta( OrderBookings::META_USES_TIME ) ) {
+			return $booking->start->modify( '+' . self::pickup_late_minutes() . ' minutes' );
+		}
+		$day = \DateTimeImmutable::createFromFormat( '!Y-m-d', (string) $item->get_meta( OrderBookings::META_START ), wp_timezone() );
+		if ( false === $day ) {
+			return $booking->start->modify( '+1 day' );
+		}
+		$closes = self::schedule( $item )->closes();
+		return $day->setTime( intdiv( $closes, 60 ), $closes % 60 );
+	}
+
+	/**
+	 * Whether a rental's pickup time has passed with no pickup recorded while it is still
+	 * running (after its end it is a missed pickup).
+	 *
+	 * @param Booking                $booking Booking.
+	 * @param \WC_Order_Item_Product $item    Order item.
+	 * @param \DateTimeImmutable     $now     Current time.
+	 * @return bool
+	 */
+	public static function is_pickup_late( Booking $booking, \WC_Order_Item_Product $item, \DateTimeImmutable $now ): bool {
+		return Booking::STATUS_RESERVED === $booking->status && $now < $booking->end && $now >= self::pickup_late_at( $booking, $item );
+	}
+
+	/**
 	 * Send one kind of email for every order with rentals that are due.
 	 *
-	 * @param string             $kind  pickup, return or overdue.
+	 * @param string             $kind  pickup, return, overdue or pickup_late.
 	 * @param RentalEmail        $email Email.
 	 * @param \DateTimeImmutable $now   Current time.
 	 */
 	private function send_due( string $kind, RentalEmail $email, \DateTimeImmutable $now ): void {
-		$lead  = 'overdue' === $kind ? 0 : self::lead_hours( $kind );
+		$lead  = in_array( $kind, array( 'pickup', 'return' ), true ) ? self::lead_hours( $kind ) : 0;
 		$ahead = $now->modify( '+' . ( $lead + 48 ) . ' hours' );
 		$query = array(
-			'pickup'  => array(
+			'pickup'      => array(
 				'statuses'   => array( Booking::STATUS_RESERVED ),
 				// A day rental starts at midnight but is picked up at opening time.
 				'start_from' => $now->modify( '-1 day' ),
 				'start_to'   => $ahead,
 				'orderby'    => 'start',
 			),
-			'return'  => array(
+			'return'      => array(
 				'statuses' => array( Booking::STATUS_PICKED_UP ),
 				'end_from' => $now,
 				'end_to'   => $ahead,
 				'orderby'  => 'end',
 			),
-			'overdue' => array(
+			'overdue'     => array(
 				'statuses' => array( Booking::STATUS_OVERDUE ),
 				'end_from' => $now->modify( '-' . self::OVERDUE_DAYS . ' days' ),
 				'end_to'   => $now,
 				'orderby'  => 'end',
+			),
+			// Started (a day rental at most two days ago is checked at closing time) and not ended.
+			'pickup_late' => array(
+				'statuses'   => array( Booking::STATUS_RESERVED ),
+				'start_from' => $now->modify( '-2 days' ),
+				'start_to'   => $now,
+				'end_from'   => $now,
+				'orderby'    => 'start',
 			),
 		)[ $kind ];
 
@@ -210,7 +279,7 @@ final class Notifier {
 	 * The pickup or return time a booking is due to be emailed about, or null when it is not
 	 * due (not yet, already sent, or its order is not active).
 	 *
-	 * @param string             $kind    pickup, return or overdue.
+	 * @param string             $kind    pickup, return, overdue or pickup_late.
 	 * @param Booking            $booking Booking.
 	 * @param \DateTimeImmutable $now     Current time.
 	 * @param int                $lead    Hours before the pickup or return.
@@ -224,6 +293,10 @@ final class Notifier {
 		if ( 'pickup' === $kind && ! in_array( $order->get_status(), self::PICKUP_STATUSES, true ) ) {
 			return null;
 		}
+		// The store is told about the same orders as for missed pickups (not completed ones).
+		if ( 'pickup_late' === $kind && ! MissedPickups::reports_order( $order ) ) {
+			return null;
+		}
 		$item = $order->get_item( $booking->order_item_id );
 		if ( ! $item instanceof \WC_Order_Item_Product ) {
 			return null;
@@ -235,6 +308,9 @@ final class Notifier {
 		}
 		if ( 'overdue' === $kind ) {
 			return $target;
+		}
+		if ( 'pickup_late' === $kind ) {
+			return self::is_pickup_late( $booking, $item, $now ) ? $target : null;
 		}
 
 		$event   = self::event( $kind, $booking, $item );
@@ -260,7 +336,7 @@ final class Notifier {
 	 * (it is then tried again on the next run). The email itself is sent after the lock is
 	 * released, so an admin action on the booking is never blocked by the mail server.
 	 *
-	 * @param string  $kind    pickup, return or overdue.
+	 * @param string  $kind    pickup, return, overdue or pickup_late.
 	 * @param Booking $booking Booking.
 	 * @param string  $target  UTC time the email is about.
 	 * @return bool
@@ -289,12 +365,15 @@ final class Notifier {
 	/**
 	 * Template values for an email.
 	 *
-	 * @param string       $kind    pickup, return or overdue.
+	 * @param string       $kind    pickup, return, overdue or pickup_late.
 	 * @param \WC_Order    $order   Order.
 	 * @param RentalItem[] $rentals Rentals in the email.
 	 * @return array<string, mixed>
 	 */
 	private function details( string $kind, \WC_Order $order, array $rentals ): array {
+		if ( 'pickup_late' === $kind ) {
+			return array();
+		}
 		$hours = RentalRows::opening_hours( RentalRows::schedule( $rentals ) );
 		if ( 'pickup' === $kind ) {
 			return array(
@@ -332,35 +411,46 @@ final class Notifier {
 		if ( false === $at ) {
 			return $time;
 		}
-		$product  = $item->get_product();
-		$schedule = $product instanceof \WC_Product ? StoreSchedule::for_product( $product ) : new StoreSchedule( StoreSchedule::store_settings() );
+		$schedule = self::schedule( $item );
 		return $at->setTime( intdiv( $schedule->opens(), 60 ), $schedule->opens() % 60 );
 	}
 
 	/**
-	 * The UTC time an email kind is about: the pickup for pickup reminders, the return
-	 * otherwise.
+	 * Opening days and hours that apply to an order item's product.
 	 *
-	 * @param string  $kind    pickup, return or overdue.
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return StoreSchedule
+	 */
+	private static function schedule( \WC_Order_Item_Product $item ): StoreSchedule {
+		$product = $item->get_product();
+		return $product instanceof \WC_Product ? StoreSchedule::for_product( $product ) : new StoreSchedule( StoreSchedule::store_settings() );
+	}
+
+	/**
+	 * The UTC time an email kind is about: the pickup for pickup reminders and pickups not
+	 * recorded, the return otherwise.
+	 *
+	 * @param string  $kind    pickup, return, overdue or pickup_late.
 	 * @param Booking $booking Booking.
 	 * @return string
 	 */
 	private static function target( string $kind, Booking $booking ): string {
-		$time = 'pickup' === $kind ? $booking->start : $booking->end;
+		$time = in_array( $kind, array( 'pickup', 'pickup_late' ), true ) ? $booking->start : $booking->end;
 		return $time->setTimezone( new \DateTimeZone( 'UTC' ) )->format( BookingRepository::DATETIME );
 	}
 
 	/**
 	 * Item meta key that records an email kind.
 	 *
-	 * @param string $kind pickup, return or overdue.
+	 * @param string $kind pickup, return, overdue or pickup_late.
 	 * @return string
 	 */
 	private static function meta_key( string $kind ): string {
 		$keys = array(
-			'pickup'  => self::META_PICKUP,
-			'return'  => self::META_RETURN,
-			'overdue' => self::META_OVERDUE,
+			'pickup'      => self::META_PICKUP,
+			'return'      => self::META_RETURN,
+			'overdue'     => self::META_OVERDUE,
+			'pickup_late' => self::META_PICKUP_LATE,
 		);
 		return $keys[ $kind ];
 	}

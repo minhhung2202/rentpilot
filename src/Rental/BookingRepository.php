@@ -327,14 +327,14 @@ class BookingRepository {
 	/**
 	 * Counts for the "today" summary: rentals to hand out (reserved, starting in the window),
 	 * to collect (out, ending in the window; a day rental ends at the next midnight, so the end
-	 * may equal the window end), overdue, and missed pickups (reserved, ended by now).
+	 * may equal the window end) and overdue. Missed pickups depend on the order status: see
+	 * MissedPickups::by_order().
 	 *
 	 * @param \DateTimeImmutable $from Window start (today's local midnight, UTC).
 	 * @param \DateTimeImmutable $to   Window end (next local midnight, UTC).
-	 * @param \DateTimeImmutable $now  Current time.
-	 * @return array{handout: int, collect: int, overdue: int, missed: int}
+	 * @return array{handout: int, collect: int, overdue: int}
 	 */
-	public function today_counts( \DateTimeImmutable $from, \DateTimeImmutable $to, \DateTimeImmutable $now ): array {
+	public function today_counts( \DateTimeImmutable $from, \DateTimeImmutable $to ): array {
 		global $wpdb;
 
 		$from = $this->format( $from );
@@ -344,8 +344,7 @@ class BookingRepository {
 				'SELECT
 					SUM( status = %s AND start_gmt >= %s AND start_gmt < %s ) AS handout,
 					SUM( status IN ( %s, %s ) AND end_gmt > %s AND end_gmt <= %s ) AS collect,
-					SUM( status = %s ) AS overdue,
-					SUM( status = %s AND end_gmt <= %s ) AS missed
+					SUM( status = %s ) AS overdue
 				FROM %i WHERE status IN ( %s, %s, %s )',
 				Booking::STATUS_RESERVED,
 				$from,
@@ -355,8 +354,6 @@ class BookingRepository {
 				$from,
 				$to,
 				Booking::STATUS_OVERDUE,
-				Booking::STATUS_RESERVED,
-				$this->format( $now ),
 				Schema::bookings_table(),
 				Booking::STATUS_RESERVED,
 				Booking::STATUS_PICKED_UP,
@@ -369,8 +366,32 @@ class BookingRepository {
 			'handout' => (int) ( $row['handout'] ?? 0 ),
 			'collect' => (int) ( $row['collect'] ?? 0 ),
 			'overdue' => (int) ( $row['overdue'] ?? 0 ),
-			'missed'  => (int) ( $row['missed'] ?? 0 ),
 		);
+	}
+
+	/**
+	 * Reserved bookings whose rental has ended (no pickup recorded), counted by order.
+	 *
+	 * @param \DateTimeImmutable $now Current time.
+	 * @return array<int, int> Order ID => bookings.
+	 */
+	public function ended_reserved_by_order( \DateTimeImmutable $now ): array {
+		global $wpdb;
+
+		$rows   = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT order_id, COUNT(*) AS bookings FROM %i WHERE status = %s AND end_gmt <= %s AND order_id > 0 GROUP BY order_id',
+				Schema::bookings_table(),
+				Booking::STATUS_RESERVED,
+				$this->format( $now )
+			),
+			ARRAY_A
+		);
+		$counts = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$counts[ (int) $row['order_id'] ] = (int) $row['bookings'];
+		}
+		return $counts;
 	}
 
 	/**

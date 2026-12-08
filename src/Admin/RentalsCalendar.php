@@ -7,6 +7,8 @@
 
 namespace RentPilot\Admin;
 
+use RentPilot\Rental\Booking;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -121,7 +123,7 @@ final class RentalsCalendar {
 		echo '</table></div>';
 
 		echo '<p class="rentpilot-calendar__legend">';
-		foreach ( array( 'reserved', 'picked_up', 'overdue', 'returned' ) as $status ) {
+		foreach ( array( Booking::STATUS_RESERVED, Booking::MISSED_PICKUP, Booking::STATUS_PICKED_UP, Booking::STATUS_OVERDUE, Booking::STATUS_RETURNED ) as $status ) {
 			$labels = OrderRentalsView::status_labels();
 			printf( '<span class="rentpilot-calendar__key is-%1$s"></span>%2$s ', esc_attr( str_replace( '_', '-', $status ) ), esc_html( $labels[ $status ] ) );
 		}
@@ -209,7 +211,7 @@ final class RentalsCalendar {
 		$span  = (int) array_search( $to, $days, true ) - $start + 1;
 
 		$labels = OrderRentalsView::status_labels();
-		$status = (string) $booking['status'];
+		$status = empty( $booking['missed'] ) ? (string) $booking['status'] : Booking::MISSED_PICKUP;
 		$label  = sprintf(
 			/* translators: 1: order number, 2: status, 3: pickup, 4: return. */
 			__( 'Order #%1$s, %2$s, %3$s to %4$s', 'rentpilot' ),

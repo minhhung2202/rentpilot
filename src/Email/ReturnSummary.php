@@ -32,27 +32,122 @@ final class ReturnSummary extends RentalEmail {
 	}
 
 	/**
-	 * Default subject.
+	 * Default subject of a return summary.
 	 *
 	 * @return string
 	 */
 	public function get_default_subject() {
-		if ( $this->is_final() ) {
-			return __( 'Your rental at {site_title} is complete', 'rentpilot' );
-		}
 		return __( 'Your rental return at {site_title}', 'rentpilot' );
 	}
 
 	/**
-	 * Default heading.
+	 * Default heading of a return summary.
 	 *
 	 * @return string
 	 */
 	public function get_default_heading() {
-		if ( $this->is_final() ) {
-			return __( 'Your rental is complete', 'rentpilot' );
-		}
 		return __( 'Thanks for returning your rental', 'rentpilot' );
+	}
+
+	/**
+	 * Default subject of the final summary.
+	 *
+	 * @return string
+	 */
+	public function get_default_final_subject(): string {
+		return __( 'Your rental at {site_title} is complete', 'rentpilot' );
+	}
+
+	/**
+	 * Default heading of the final summary.
+	 *
+	 * @return string
+	 */
+	public function get_default_final_heading(): string {
+		return __( 'Your rental is complete', 'rentpilot' );
+	}
+
+	/**
+	 * Subject: the final summary has its own setting, like WooCommerce's full and partial
+	 * refund emails, so a custom return subject never replaces the "complete" wording.
+	 *
+	 * @return string
+	 */
+	public function get_subject() {
+		if ( ! $this->is_final() ) {
+			return parent::get_subject();
+		}
+		$subject = $this->format_string( $this->get_option( 'subject_final', $this->get_default_final_subject() ) );
+		/**
+		 * WooCommerce's filter of this email's subject (see WC_Email::get_subject()).
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string    $subject Subject.
+		 * @param \WC_Order $order   Order.
+		 * @param \WC_Email $email   Email.
+		 */
+		return apply_filters( 'woocommerce_email_subject_' . $this->id, $subject, $this->object, $this ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own email filter.
+	}
+
+	/**
+	 * Heading, with its own setting for the final summary.
+	 *
+	 * @return string
+	 */
+	public function get_heading() {
+		if ( ! $this->is_final() ) {
+			return parent::get_heading();
+		}
+		$heading = $this->format_string( $this->get_option( 'heading_final', $this->get_default_final_heading() ) );
+		/**
+		 * WooCommerce's filter of this email's heading (see WC_Email::get_heading()).
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string    $heading Heading.
+		 * @param \WC_Order $order   Order.
+		 * @param \WC_Email $email   Email.
+		 */
+		return apply_filters( 'woocommerce_email_heading_' . $this->id, $heading, $this->object, $this ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own email filter.
+	}
+
+	/**
+	 * Settings fields: WooCommerce's, plus the subject and heading of the final summary right
+	 * after the heading.
+	 *
+	 * @return void
+	 */
+	public function init_form_fields() {
+		parent::init_form_fields();
+		/* translators: %s: list of placeholders. */
+		$placeholders = sprintf( __( 'Available placeholders: %s', 'rentpilot' ), '<code>' . implode( '</code>, <code>', array_map( 'esc_html', array_keys( $this->placeholders ) ) ) . '</code>' );
+		$final        = array(
+			'subject_final' => array(
+				'title'       => __( 'Final summary subject', 'rentpilot' ),
+				'type'        => 'text',
+				'desc_tip'    => true,
+				'description' => __( 'Sent in place of the "Completed order" email when RentPilot completes an order.', 'rentpilot' ) . ' ' . $placeholders,
+				'placeholder' => $this->get_default_final_subject(),
+				'default'     => '',
+			),
+			'heading_final' => array(
+				'title'       => __( 'Final summary email heading', 'rentpilot' ),
+				'type'        => 'text',
+				'desc_tip'    => true,
+				'description' => $placeholders,
+				'placeholder' => $this->get_default_final_heading(),
+				'default'     => '',
+			),
+		);
+		$fields       = array();
+		foreach ( $this->form_fields as $key => $field ) {
+			$fields[ $key ] = $field;
+			if ( 'heading' === $key ) {
+				$fields += $final;
+			}
+		}
+		$this->form_fields = $fields + $final;
 	}
 
 	/**

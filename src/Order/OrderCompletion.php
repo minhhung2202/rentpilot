@@ -15,7 +15,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Marks a processing order as completed once every line of it is a rental that is settled or
  * cancelled, with at least one settled. Orders that also sell other products are left to the
- * store, which ships those items and completes the order itself.
+ * store, which ships those items and completes the order itself. When every rental was
+ * cancelled, the store decides (complete the order, or refund it): an order note says so.
  *
  * The order remembers which booking completed it, so the rental emails can send the final
  * return summary in place of WooCommerce's "Completed order" email. The mark is removed when
@@ -27,6 +28,21 @@ final class OrderCompletion {
 	 * Order meta: ID of the booking whose settlement or cancellation completed the order.
 	 */
 	const META_COMPLETED_BY = '_rentpilot_completed_by';
+
+	/**
+	 * Rentals state: some line is not a rental, or a rental is not settled or cancelled yet.
+	 */
+	const OPEN = 'open';
+
+	/**
+	 * Rentals state: every rental is settled or cancelled, with at least one settled.
+	 */
+	const SETTLED = 'settled';
+
+	/**
+	 * Rentals state: every rental was cancelled.
+	 */
+	const CANCELLED = 'cancelled';
 
 	/**
 	 * Bookings storage.
@@ -52,6 +68,7 @@ final class OrderCompletion {
 		add_action( 'rentpilot_booking_completed', array( $this, 'maybe_complete' ), 20, 2 );
 		add_action( 'rentpilot_booking_cancelled', array( $this, 'maybe_complete' ), 20, 2 );
 		add_action( 'woocommerce_order_status_changed', array( $this, 'forget' ), 10, 4 );
+		add_action( 'rentpilot_booking_status_changed', array( $this, 'note_reopened' ), 10, 4 );
 	}
 
 	/**
@@ -81,7 +98,15 @@ final class OrderCompletion {
 				$booking->order_id,
 				function () use ( $booking ): void {
 					$order = wc_get_order( $booking->order_id );
-					if ( ! $order instanceof \WC_Order || ! $order->has_status( 'processing' ) || ! $this->is_done( $order ) ) {
+					if ( ! $order instanceof \WC_Order || ! $order->has_status( 'processing' ) ) {
+						return;
+					}
+					$state = $this->state( $order );
+					if ( self::CANCELLED === $state && Booking::STATUS_CANCELLED === $booking->status ) {
+						$order->add_order_note( __( 'All rentals of this order are cancelled. Complete the order to keep the payment, or refund it.', 'rentpilot' ) );
+						return;
+					}
+					if ( self::SETTLED !== $state ) {
 						return;
 					}
 
@@ -123,29 +148,59 @@ final class OrderCompletion {
 	}
 
 	/**
-	 * Whether every product line is a rental that is settled or cancelled, with one settled.
+	 * A settled rental was reopened (its deposit refund was deleted) while the order is already
+	 * completed. The order keeps its status, so no email is sent again; a note tells the store.
+	 *
+	 * @param mixed  $booking Booking after the change.
+	 * @param string $from    Old status.
+	 * @param string $to      New status.
+	 * @param mixed  $order   Order.
+	 */
+	public function note_reopened( $booking, $from, $to, $order = null ): void {
+		if ( Booking::STATUS_COMPLETED !== $from || Booking::STATUS_RETURNED !== $to || ! $order instanceof \WC_Order || ! $order->has_status( 'completed' ) ) {
+			return;
+		}
+		$order->add_order_note( __( 'A rental settlement was reopened, but the order stays completed. Settle the return again, or change the order status yourself.', 'rentpilot' ) );
+	}
+
+	/**
+	 * State of an order's rentals: OPEN, SETTLED or CANCELLED.
 	 *
 	 * @param \WC_Order $order Order.
-	 * @return bool
+	 * @return string
 	 */
-	private function is_done( \WC_Order $order ): bool {
+	private function state( \WC_Order $order ): string {
 		$rentals = RentalItem::all( $order );
 		if ( array() === $rentals || count( $rentals ) !== count( $order->get_items() ) ) {
-			return false;
+			return self::OPEN;
+		}
+		$statuses = array();
+		foreach ( $rentals as $rental ) {
+			$id         = $rental->booking_id();
+			$current    = $id > 0 ? $this->bookings->get( $id ) : null;
+			$statuses[] = null === $current ? '' : $current->status;
+		}
+		return self::rentals_state( $statuses );
+	}
+
+	/**
+	 * State of a set of rentals from their booking statuses ('' for a missing booking).
+	 *
+	 * @param string[] $statuses Booking statuses.
+	 * @return string OPEN, SETTLED or CANCELLED.
+	 */
+	public static function rentals_state( array $statuses ): string {
+		if ( array() === $statuses ) {
+			return self::OPEN;
 		}
 		$settled = false;
-		foreach ( $rentals as $rental ) {
-			$id      = $rental->booking_id();
-			$current = $id > 0 ? $this->bookings->get( $id ) : null;
-			if ( null === $current ) {
-				return false;
-			}
-			if ( Booking::STATUS_COMPLETED === $current->status ) {
+		foreach ( $statuses as $status ) {
+			if ( Booking::STATUS_COMPLETED === $status ) {
 				$settled = true;
-			} elseif ( Booking::STATUS_CANCELLED !== $current->status ) {
-				return false;
+			} elseif ( Booking::STATUS_CANCELLED !== $status ) {
+				return self::OPEN;
 			}
 		}
-		return $settled;
+		return $settled ? self::SETTLED : self::CANCELLED;
 	}
 }

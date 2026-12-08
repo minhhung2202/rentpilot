@@ -57,11 +57,6 @@ final class RentalActions {
 	const MISSED_PICKUP_DAYS = 7;
 
 	/**
-	 * Order statuses whose missed pickups are reported: the order is paid or awaits payment.
-	 */
-	const MISSED_PICKUP_ORDER_STATUSES = array( 'processing', 'on-hold', 'completed' );
-
-	/**
 	 * Whether a deposit refund for a settlement is being created right now.
 	 *
 	 * @var bool
@@ -136,25 +131,43 @@ final class RentalActions {
 	/**
 	 * The customer picked the items up.
 	 *
-	 * @param RentalItem         $rental Rental item.
-	 * @param \DateTimeImmutable $time   Pickup time.
+	 * @param RentalItem              $rental Rental item.
+	 * @param \DateTimeImmutable|null $time   Pickup time; null for now. Required for a missed
+	 *                                        pickup, where "now" is after the rental ended.
 	 * @throws LifecycleException When not allowed.
 	 */
-	public function pick_up( RentalItem $rental, \DateTimeImmutable $time ): void {
+	public function pick_up( RentalItem $rental, ?\DateTimeImmutable $time = null ): void {
 		$this->run(
 			$rental,
 			function ( Booking $booking, RentalItem $rental ) use ( $time ): Booking {
-				$done = $this->lifecycle->pick_up( $booking->id, $time, self::now() );
-				$note = sprintf(
-					/* translators: 1: product name, 2: date and time. */
-					__( '%1$s was picked up on %2$s.', 'rentpilot' ),
-					$rental->item()->get_name(),
-					self::local( $time )
-				);
-				if ( ! $rental->is_paid() ) {
-					$note .= ' ' . __( 'The order is not paid yet.', 'rentpilot' );
+				$now = self::now();
+				if ( null === $time && $booking->is_missed_pickup( $now ) ) {
+					throw new LifecycleException( __( 'Enter the time the items were picked up.', 'rentpilot' ) );
 				}
-				$rental->order()->add_order_note( $note, 0, true );
+				$time = $time ?? $now;
+				$done = $this->lifecycle->pick_up( $booking->id, $time, $now );
+				$rental->order()->add_order_note( self::pickup_note( $rental, $time ), 0, true );
+				return $done;
+			}
+		);
+	}
+
+	/**
+	 * Record the pickup and the return of a missed pickup at once: the customer took the items
+	 * and brought them back, but nobody recorded it in time.
+	 *
+	 * @param RentalItem         $rental   Rental item.
+	 * @param \DateTimeImmutable $pickup   Pickup time.
+	 * @param \DateTimeImmutable $returned Return time.
+	 * @throws LifecycleException When not allowed.
+	 */
+	public function pick_up_and_return( RentalItem $rental, \DateTimeImmutable $pickup, \DateTimeImmutable $returned ): void {
+		$this->run(
+			$rental,
+			function ( Booking $booking, RentalItem $rental ) use ( $pickup, $returned ): Booking {
+				$done = $this->lifecycle->pick_up_and_return( $booking->id, AvailabilityService::buffer_minutes( $rental->settings() ), $pickup, $returned, self::now() );
+				$rental->order()->add_order_note( self::pickup_note( $rental, $pickup ), 0, true );
+				$this->after_return( $done, $rental, $returned );
 				return $done;
 			}
 		);
@@ -581,7 +594,7 @@ final class RentalActions {
 		$reported = 0;
 		foreach ( $by_order as $order_id => $bookings ) {
 			$order = wc_get_order( $order_id );
-			if ( ! $order instanceof \WC_Order || ! $order->has_status( self::MISSED_PICKUP_ORDER_STATUSES ) ) {
+			if ( ! $order instanceof \WC_Order || ! MissedPickups::reports_order( $order ) ) {
 				continue;
 			}
 			$missed = array();
@@ -716,7 +729,39 @@ final class RentalActions {
 	 */
 	private function record_return( Booking $booking, RentalItem $rental, \DateTimeImmutable $time ): Booking {
 		$done = $this->lifecycle->return_items( $booking->id, AvailabilityService::buffer_minutes( $rental->settings() ), $time, self::now() );
-		$fee  = $this->late_fee( $rental, $done, $time );
+		$this->after_return( $done, $rental, $time );
+		return $done;
+	}
+
+	/**
+	 * Order note of a pickup.
+	 *
+	 * @param RentalItem         $rental Rental item.
+	 * @param \DateTimeImmutable $time   Pickup time.
+	 * @return string
+	 */
+	private static function pickup_note( RentalItem $rental, \DateTimeImmutable $time ): string {
+		$note = sprintf(
+			/* translators: 1: product name, 2: date and time. */
+			__( '%1$s was picked up on %2$s.', 'rentpilot' ),
+			$rental->item()->get_name(),
+			self::local( $time )
+		);
+		if ( ! $rental->is_paid() ) {
+			$note .= ' ' . __( 'The order is not paid yet.', 'rentpilot' );
+		}
+		return $note;
+	}
+
+	/**
+	 * Store the late fee of a recorded return and add its order note.
+	 *
+	 * @param Booking            $done   Returned booking.
+	 * @param RentalItem         $rental Rental item.
+	 * @param \DateTimeImmutable $time   Return time.
+	 */
+	private function after_return( Booking $done, RentalItem $rental, \DateTimeImmutable $time ): void {
+		$fee = $this->late_fee( $rental, $done, $time );
 		$rental->save( array( RentalItem::META_LATE_FEE_CALCULATED => wc_format_decimal( $fee ) ) );
 
 		$note = sprintf(
@@ -730,7 +775,6 @@ final class RentalActions {
 			$note .= ' ' . sprintf( __( 'Late fee: %s.', 'rentpilot' ), self::money( $rental->order(), $fee ) );
 		}
 		$rental->order()->add_order_note( $note, 0, true );
-		return $done;
 	}
 
 	/**

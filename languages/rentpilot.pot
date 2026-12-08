@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-08T03:24:35+00:00\n"
+"POT-Creation-Date: 2026-12-08T04:16:06+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rentpilot\n"
@@ -39,71 +39,71 @@ msgstr ""
 msgid "https://github.com/minhhung2202"
 msgstr ""
 
-#: src/Account/RentalsTab.php:95
-#: src/Account/RentalsTab.php:110
+#: src/Account/RentalsTab.php:96
+#: src/Account/RentalsTab.php:111
 #: src/Admin/RentalsPage.php:88
 #: src/Admin/RentalsPage.php:89
 #: src/Admin/RentalsPage.php:106
 #: src/Admin/RentalsPage.php:159
 #: src/Admin/SettingsSection.php:82
-#: src/Email/Emails.php:126
+#: src/Email/Emails.php:127
 msgid "Rentals"
 msgstr ""
 
-#: src/Account/RentalsTab.php:190
+#: src/Account/RentalsTab.php:191
 msgid "Rental status"
 msgstr ""
 
-#: src/Account/RentalsTab.php:205
+#: src/Account/RentalsTab.php:206
 msgid "Awaiting payment"
 msgstr ""
 
-#: src/Account/RentalsTab.php:208
+#: src/Account/RentalsTab.php:209
 msgid "Not picked up"
 msgstr ""
 
-#: src/Account/RentalsTab.php:211
+#: src/Account/RentalsTab.php:212
 msgid "Upcoming"
 msgstr ""
 
-#: src/Account/RentalsTab.php:212
+#: src/Account/RentalsTab.php:213
 msgid "With you"
 msgstr ""
 
-#: src/Account/RentalsTab.php:213
-#: src/Admin/DashboardWidget.php:64
-#: src/Admin/OrderRentalsView.php:53
+#: src/Account/RentalsTab.php:214
+#: src/Admin/DashboardWidget.php:65
+#: src/Admin/OrderRentalsView.php:55
 msgid "Overdue"
 msgstr ""
 
-#: src/Account/RentalsTab.php:214
-#: src/Admin/OrderRentalsView.php:54
-#: src/Admin/OrderRentalsView.php:134
-#: src/Admin/OrderRentalsView.php:299
+#: src/Account/RentalsTab.php:215
+#: src/Admin/OrderRentalsView.php:56
+#: src/Admin/OrderRentalsView.php:136
+#: src/Admin/OrderRentalsView.php:358
 msgid "Returned"
 msgstr ""
 
-#: src/Account/RentalsTab.php:215
-#: src/Admin/OrderRentalsView.php:55
+#: src/Account/RentalsTab.php:216
+#: src/Admin/OrderRentalsView.php:57
 msgid "Completed"
 msgstr ""
 
-#: src/Account/RentalsTab.php:216
-#: src/Admin/OrderRentalsView.php:56
+#: src/Account/RentalsTab.php:217
+#: src/Admin/OrderRentalsView.php:58
 msgid "Cancelled"
 msgstr ""
 
-#: src/Admin/BookingRows.php:154
-#: src/Admin/RentalsQuery.php:218
+#: src/Admin/BookingRows.php:155
+#: src/Admin/RentalsQuery.php:221
 msgid "(deleted product)"
 msgstr ""
 
-#: src/Admin/BookingRows.php:169
+#: src/Admin/BookingRows.php:170
 msgid "Guest"
 msgstr ""
 
 #. translators: 1: date, 2: time.
-#: src/Admin/BookingRows.php:189
+#: src/Admin/BookingRows.php:190
 #: src/Frontend/PeriodText.php:83
 #: src/Frontend/PeriodText.php:106
 #: src/Frontend/PeriodText.php:131
@@ -112,23 +112,23 @@ msgctxt "rental date and time"
 msgid "%1$s, %2$s"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:51
+#: src/Admin/DashboardWidget.php:52
 msgid "Rentals today"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:62
+#: src/Admin/DashboardWidget.php:63
 msgid "To hand out"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:63
+#: src/Admin/DashboardWidget.php:64
 msgid "To collect"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:65
+#: src/Admin/DashboardWidget.php:66
 msgid "Missed pickups"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:78
+#: src/Admin/DashboardWidget.php:79
 msgid "All rentals"
 msgstr ""
 
@@ -157,104 +157,132 @@ msgstr ""
 msgid "Save or cancel your changes to the order items first."
 msgstr ""
 
-#: src/Admin/OrderRentals.php:162
+#: src/Admin/OrderRentals.php:149
+msgid "Enter a complete date and time within the allowed range."
+msgstr ""
+
+#: src/Admin/OrderRentals.php:163
 msgid "You are not allowed to change orders."
 msgstr ""
 
-#: src/Admin/OrderRentals.php:171
+#: src/Admin/OrderRentals.php:172
 msgid "This rental item was not found."
 msgstr ""
 
-#: src/Admin/OrderRentals.php:204
+#: src/Admin/OrderRentals.php:183
+#: src/Order/RentalActions.php:145
+msgid "Enter the time the items were picked up."
+msgstr ""
+
+#: src/Admin/OrderRentals.php:184
+msgid "Enter the time the items were returned."
+msgstr ""
+
+#: src/Admin/OrderRentals.php:212
 msgid "Unknown rental action."
 msgstr ""
 
-#: src/Admin/OrderRentals.php:228
+#: src/Admin/OrderRentals.php:253
 msgid "Enter a valid date and time."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:49
+#: src/Admin/OrderRentalsView.php:51
 msgid "In a cart"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:50
+#: src/Admin/OrderRentalsView.php:52
 msgid "Reserved"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:51
+#: src/Admin/OrderRentalsView.php:53
 msgid "Missed pickup"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:52
-#: src/Admin/OrderRentalsView.php:131
-#: src/Admin/OrderRentalsView.php:296
+#: src/Admin/OrderRentalsView.php:54
+#: src/Admin/OrderRentalsView.php:133
+#: src/Admin/OrderRentalsView.php:355
 msgid "Picked up"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:73
+#: src/Admin/OrderRentalsView.php:75
 msgid "No items are reserved for this line."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:168
-msgid "This rental has ended and no pickup was recorded. If the customer took the items, record the pickup and the return with the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back."
+#: src/Admin/OrderRentalsView.php:174
+msgid "The pickup time has passed and no pickup was recorded. If the customer has the items, mark them as picked up with the time they were handed over."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:172
+#: src/Admin/OrderRentalsView.php:178
+#: src/Admin/OrderRentalsView.php:239
 msgid "Picked up at"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:174
+#: src/Admin/OrderRentalsView.php:180
 msgid "Mark picked up"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:175
+#: src/Admin/OrderRentalsView.php:181
+#: src/Admin/OrderRentalsView.php:245
 msgid "Cancel rental"
 msgstr ""
 
 #. translators: %s: rental start date and time.
-#: src/Admin/OrderRentalsView.php:178
+#: src/Admin/OrderRentalsView.php:184
 #, php-format
 msgid "Pickup opens at %s."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:187
+#: src/Admin/OrderRentalsView.php:193
 msgid "Late fee if returned now"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:190
+#: src/Admin/OrderRentalsView.php:196
+#: src/Admin/OrderRentalsView.php:241
 msgid "Returned at"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:191
+#: src/Admin/OrderRentalsView.php:197
 msgid "Mark returned"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:193
+#: src/Admin/OrderRentalsView.php:199
 msgid "Undo pickup"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:204
+#: src/Admin/OrderRentalsView.php:210
 msgid "Settle return"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:206
+#: src/Admin/OrderRentalsView.php:212
 msgid "Undo return"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:234
-msgid "This order is not paid yet, so there is no deposit to refund: every fee is owed by the customer. Settle after the payment arrives to take the fees from the deposit."
-msgstr ""
-
-#: src/Admin/OrderRentalsView.php:238
-msgid "Deposit paid"
-msgstr ""
-
-#: src/Admin/OrderRentalsView.php:239
-msgid "Deposit that can be refunded"
+#: src/Admin/OrderRentalsView.php:236
+msgid "This rental has ended and no pickup was recorded. If the customer took the items, enter the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back."
 msgstr ""
 
 #: src/Admin/OrderRentalsView.php:243
+msgid "Record pickup and return"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:244
+msgid "Mark picked up only"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:293
+msgid "This order is not paid yet, so there is no deposit to refund: every fee is owed by the customer. Settle after the payment arrives to take the fees from the deposit."
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:297
+msgid "Deposit paid"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:298
+msgid "Deposit that can be refunded"
+msgstr ""
+
 #: src/Admin/OrderRentalsView.php:302
+#: src/Admin/OrderRentalsView.php:361
 #: src/Product/Admin/RentalPanelView.php:264
 #: templates/emails/plain/rentpilot-return-summary.php:58
 #: templates/emails/rentpilot-return-summary.php:73
@@ -262,177 +290,178 @@ msgid "Late fee"
 msgstr ""
 
 #. translators: %s: calculated late fee.
-#: src/Admin/OrderRentalsView.php:246
+#: src/Admin/OrderRentalsView.php:305
 #, php-format
 msgid "Calculated: %s. Lower it to waive part of the fee."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:251
-#: src/Admin/OrderRentalsView.php:303
+#: src/Admin/OrderRentalsView.php:310
+#: src/Admin/OrderRentalsView.php:362
 #: templates/emails/plain/rentpilot-return-summary.php:59
 #: templates/emails/rentpilot-return-summary.php:74
 msgid "Damage fee"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:256
-#: src/Admin/OrderRentalsView.php:313
+#: src/Admin/OrderRentalsView.php:315
+#: src/Admin/OrderRentalsView.php:372
 msgid "Damage note"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:260
+#: src/Admin/OrderRentalsView.php:319
 msgid "Refund to customer"
 msgstr ""
 
 #. translators: %s: payment method name.
-#: src/Admin/OrderRentalsView.php:271
+#: src/Admin/OrderRentalsView.php:330
 #, php-format
 msgid "Refund through %s"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:274
+#: src/Admin/OrderRentalsView.php:333
 msgid "The payment method cannot refund online: the refund is recorded and you pay the customer back yourself."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:278
+#: src/Admin/OrderRentalsView.php:337
 msgid "Settle"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:282
+#: src/Admin/OrderRentalsView.php:341
 msgid "Cancel"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:304
+#: src/Admin/OrderRentalsView.php:363
 msgid "Deposit kept"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:305
+#: src/Admin/OrderRentalsView.php:364
 msgid "Deposit refunded"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:309
+#: src/Admin/OrderRentalsView.php:368
 msgid "Late fee waived"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:317
+#: src/Admin/OrderRentalsView.php:376
 msgid "Not covered by the deposit"
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Admin/OrderRentalsView.php:331
+#: src/Admin/OrderRentalsView.php:390
 #, php-format
 msgid "order #%s"
 msgstr ""
 
 #. translators: 1: link to the order, 2: order status.
-#: src/Admin/OrderRentalsView.php:336
+#: src/Admin/OrderRentalsView.php:395
 #, php-format
 msgid "Payment requested in %1$s (%2$s)."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:347
+#: src/Admin/OrderRentalsView.php:406
 msgid "Email the payment link to the customer"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:349
+#: src/Admin/OrderRentalsView.php:408
 msgid "Request payment"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:371
+#: src/Admin/OrderRentalsView.php:430
 msgid "Leave empty for now."
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:78
+#: src/Admin/RentalsCalendar.php:80
 msgid "There are too many rentals to show them all. Choose a product or the week view."
 msgstr ""
 
 #. translators: 1: first day, 2: last day.
-#: src/Admin/RentalsCalendar.php:84
+#: src/Admin/RentalsCalendar.php:86
 #, php-format
 msgid "%1$s – %2$s"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:90
+#: src/Admin/RentalsCalendar.php:92
 #: src/Product/Admin/ProductPanel.php:52
 msgid "Rental"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:103
-#: src/Admin/RentalsCalendar.php:114
+#: src/Admin/RentalsCalendar.php:105
+#: src/Admin/RentalsCalendar.php:116
 msgid "No rentals in this range."
 msgstr ""
 
 #. translators: %d: number of items in stock.
-#: src/Admin/RentalsCalendar.php:110
+#: src/Admin/RentalsCalendar.php:112
 #, php-format
 msgid "(%d in stock)"
 msgid_plural "(%d in stock)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/RentalsCalendar.php:143
+#: src/Admin/RentalsCalendar.php:145
 msgid "Month"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:144
+#: src/Admin/RentalsCalendar.php:146
 msgid "Week"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:164
+#: src/Admin/RentalsCalendar.php:166
 #: src/Admin/RentalsListTable.php:182
 msgid "Filter by product"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:166
+#: src/Admin/RentalsCalendar.php:168
 #: src/Admin/RentalsListTable.php:184
 msgid "All products"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:171
+#: src/Admin/RentalsCalendar.php:173
 #: src/Admin/RentalsListTable.php:201
 msgid "Filter"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:179
+#: src/Admin/RentalsCalendar.php:181
 msgid "‹ Previous week"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:179
+#: src/Admin/RentalsCalendar.php:181
 msgid "‹ Previous month"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:181
+#: src/Admin/RentalsCalendar.php:183
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:327
 msgid "Today"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:183
+#: src/Admin/RentalsCalendar.php:185
 msgid "Next week ›"
 msgstr ""
 
-#: src/Admin/RentalsCalendar.php:183
+#: src/Admin/RentalsCalendar.php:185
 msgid "Next month ›"
 msgstr ""
 
 #. translators: 1: order number, 2: status, 3: pickup, 4: return.
-#: src/Admin/RentalsCalendar.php:215
+#: src/Admin/RentalsCalendar.php:217
 #, php-format
 msgid "Order #%1$s, %2$s, %3$s to %4$s"
 msgstr ""
 
 #. translators: 1: rental description, 2: time the item is free again.
-#: src/Admin/RentalsCalendar.php:223
+#: src/Admin/RentalsCalendar.php:225
 #, php-format
 msgid "%1$s; turnaround until %2$s"
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Admin/RentalsCalendar.php:238
+#: src/Admin/RentalsCalendar.php:240
 #, php-format
 msgid "#%s"
 msgstr ""
 
 #. translators: 1: order number, 2: quantity.
-#: src/Admin/RentalsCalendar.php:241
+#: src/Admin/RentalsCalendar.php:243
 #, php-format
 msgid "#%1$s × %2$d"
 msgstr ""
@@ -448,6 +477,7 @@ msgstr ""
 #: templates/myaccount/rentals.php:36
 #: templates/myaccount/rentals.php:47
 #: build/booking-form-editor.js:1
+#: client/booking-form-editor/index.js:25
 msgid "Product"
 msgstr ""
 
@@ -461,6 +491,7 @@ msgstr ""
 #: templates/myaccount/rentals.php:37
 #: templates/myaccount/rentals.php:57
 #: build/booking-form.js:2
+#: client/booking-form/Summary.js:54
 msgid "Pickup"
 msgstr ""
 
@@ -705,21 +736,11 @@ msgstr ""
 msgid "Sent to the store when a rental has ended and no pickup was recorded."
 msgstr ""
 
-#: src/Email/MissedPickupNotice.php:56
-msgid "Recipient(s)"
-msgstr ""
-
-#. translators: %s: admin email address.
-#: src/Email/MissedPickupNotice.php:59
-#, php-format
-msgid "Enter recipients (comma separated) for this email. Defaults to %s."
-msgstr ""
-
-#: src/Email/MissedPickupNotice.php:75
+#: src/Email/MissedPickupNotice.php:38
 msgid "[{site_title}]: Missed rental pickup in order #{order_number}"
 msgstr ""
 
-#: src/Email/MissedPickupNotice.php:84
+#: src/Email/MissedPickupNotice.php:47
 msgid "Missed rental pickup"
 msgstr ""
 
@@ -741,6 +762,19 @@ msgstr ""
 
 #: src/Email/OverdueNotice.php:54
 msgid "If you have already returned the items, please ignore this email or contact us at {store_email}."
+msgstr ""
+
+#: src/Email/PickupNotRecordedNotice.php:26
+#: src/Email/PickupNotRecordedNotice.php:49
+msgid "Rental pickup not recorded"
+msgstr ""
+
+#: src/Email/PickupNotRecordedNotice.php:27
+msgid "Sent to the store when a pickup time has passed and no pickup was recorded, while the rental is still running."
+msgstr ""
+
+#: src/Email/PickupNotRecordedNotice.php:40
+msgid "[{site_title}]: Rental pickup not recorded in order #{order_number}"
 msgstr ""
 
 #: src/Email/PickupReminder.php:22
@@ -825,24 +859,52 @@ msgstr ""
 msgid "Sent to customers when a returned rental is settled: deposit refunded, fees and any amount still due. Replaces the refund email for the deposit refund."
 msgstr ""
 
-#: src/Email/ReturnSummary.php:41
-msgid "Your rental at {site_title} is complete"
-msgstr ""
-
-#: src/Email/ReturnSummary.php:43
+#: src/Email/ReturnSummary.php:40
 msgid "Your rental return at {site_title}"
 msgstr ""
 
-#: src/Email/ReturnSummary.php:53
-msgid "Your rental is complete"
-msgstr ""
-
-#: src/Email/ReturnSummary.php:55
+#: src/Email/ReturnSummary.php:49
 msgid "Thanks for returning your rental"
 msgstr ""
 
-#: src/Email/ReturnSummary.php:74
+#: src/Email/ReturnSummary.php:58
+msgid "Your rental at {site_title} is complete"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:67
+msgid "Your rental is complete"
+msgstr ""
+
+#. translators: %s: list of placeholders.
+#: src/Email/ReturnSummary.php:124
+#, php-format
+msgid "Available placeholders: %s"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:127
+msgid "Final summary subject"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:130
+msgid "Sent in place of the \"Completed order\" email when RentPilot completes an order."
+msgstr ""
+
+#: src/Email/ReturnSummary.php:135
+msgid "Final summary email heading"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:169
 msgid "If you have any questions about this summary, please contact us at {store_email}."
+msgstr ""
+
+#: src/Email/StoreRentalEmail.php:49
+msgid "Recipient(s)"
+msgstr ""
+
+#. translators: %s: admin email address.
+#: src/Email/StoreRentalEmail.php:52
+#, php-format
+msgid "Enter recipients (comma separated) for this email. Defaults to %s."
 msgstr ""
 
 #: src/Frontend/BookingForm.php:160
@@ -978,6 +1040,7 @@ msgstr ""
 #. translators: %d: number of minutes.
 #: src/Frontend/QuoteSummary.php:229
 #: build/booking-form.js:7
+#: client/booking-form/TimeFields.js:134
 #, php-format,js-format
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -1025,8 +1088,16 @@ msgstr ""
 msgid "Sorry, %s is no longer available for the chosen period. Please choose another period."
 msgstr ""
 
-#: src/Order/OrderCompletion.php:100
+#: src/Order/OrderCompletion.php:106
+msgid "All rentals of this order are cancelled. Complete the order to keep the payment, or refund it."
+msgstr ""
+
+#: src/Order/OrderCompletion.php:125
 msgid "All rentals of this order are settled or cancelled."
+msgstr ""
+
+#: src/Order/OrderCompletion.php:163
+msgid "A rental settlement was reopened, but the order stays completed. Settle the return again, or change the order status yourself."
 msgstr ""
 
 #. translators: 1: product name, 2: error message.
@@ -1047,162 +1118,162 @@ msgstr ""
 msgid "The settlement of %1$s could not be reopened: %2$s"
 msgstr ""
 
-#. translators: 1: product name, 2: date and time.
-#: src/Order/RentalActions.php:150
-#, php-format
-msgid "%1$s was picked up on %2$s."
-msgstr ""
-
-#: src/Order/RentalActions.php:155
-msgid "The order is not paid yet."
-msgstr ""
-
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:175
+#: src/Order/RentalActions.php:188
 #, php-format
 msgid "Pickup of %s was undone."
 msgstr ""
 
-#: src/Order/RentalActions.php:209
+#: src/Order/RentalActions.php:222
 msgid "This return is already being settled. Reload the page."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:214
+#: src/Order/RentalActions.php:227
 #, php-format
 msgid "Return of %s was undone."
 msgstr ""
 
-#: src/Order/RentalActions.php:238
-#: src/Rental/Lifecycle.php:269
+#: src/Order/RentalActions.php:251
+#: src/Rental/Lifecycle.php:294
 msgid "This rental has changed in the meantime. Reload the page and try again."
 msgstr ""
 
 #. translators: %s: error message.
-#: src/Order/RentalActions.php:275
+#: src/Order/RentalActions.php:288
 #, php-format
 msgid "The deposit could not be refunded: %s"
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:342
+#: src/Order/RentalActions.php:355
 #, php-format
 msgid "The rental of %s was cancelled. Its items can be booked by others."
 msgstr ""
 
 #. translators: %s: payment method name.
-#: src/Order/RentalActions.php:384
+#: src/Order/RentalActions.php:397
 #, php-format
 msgid "the deposit was already paid back through %s, so the settlement stays as it is"
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Order/RentalActions.php:393
+#: src/Order/RentalActions.php:406
 #, php-format
 msgid "the customer already paid the fees in order #%s, so the settlement stays as it is"
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Order/RentalActions.php:397
+#: src/Order/RentalActions.php:410
 #, php-format
 msgid "The settlement of order #%s was reopened."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:416
+#: src/Order/RentalActions.php:429
 #, php-format
 msgid "The deposit refund of %s was deleted, so its return is no longer settled."
 msgstr ""
 
-#: src/Order/RentalActions.php:438
-#: src/Order/RentalActions.php:777
-#: src/Order/RentalActions.php:786
-#: src/Rental/Lifecycle.php:257
-#: src/Rental/Lifecycle.php:266
+#: src/Order/RentalActions.php:451
+#: src/Order/RentalActions.php:821
+#: src/Order/RentalActions.php:830
+#: src/Rental/Lifecycle.php:282
+#: src/Rental/Lifecycle.php:291
 msgid "This rental booking no longer exists."
 msgstr ""
 
-#: src/Order/RentalActions.php:448
+#: src/Order/RentalActions.php:461
 msgid "There is nothing left to request for this rental."
 msgstr ""
 
 #. translators: 1: product name, 2: order number.
-#: src/Order/RentalActions.php:469
+#: src/Order/RentalActions.php:482
 #, php-format
 msgid "Rental fees not covered by the deposit: %1$s (order #%2$s)"
 msgstr ""
 
 #. translators: 1: amount, 2: order number.
-#: src/Order/RentalActions.php:482
+#: src/Order/RentalActions.php:495
 #, php-format
 msgid "Payment of %1$s requested from the customer in order #%2$s."
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Order/RentalActions.php:487
+#: src/Order/RentalActions.php:500
 #, php-format
 msgid "Rental fees of order #%s that the deposit did not cover."
 msgstr ""
 
-#: src/Order/RentalActions.php:491
+#: src/Order/RentalActions.php:504
 msgid "Payment link emailed to the customer."
 msgstr ""
 
-#: src/Order/RentalActions.php:499
-#: src/Order/RentalActions.php:794
+#: src/Order/RentalActions.php:512
+#: src/Order/RentalActions.php:838
 msgid "This rental is being changed by another request. Try again in a moment."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:543
+#: src/Order/RentalActions.php:556
 #, php-format
 msgid "%s is overdue: it was not returned by the end of the rental."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:593
+#: src/Order/RentalActions.php:606
 #, php-format
 msgid "Missed pickup: the rental of %s has ended and no pickup was recorded. Record the pickup if the customer took the items, otherwise cancel the rental."
 msgstr ""
 
 #. translators: 1: product name, 2: date and time.
-#: src/Order/RentalActions.php:724
+#: src/Order/RentalActions.php:746
+#, php-format
+msgid "%1$s was picked up on %2$s."
+msgstr ""
+
+#: src/Order/RentalActions.php:751
+msgid "The order is not paid yet."
+msgstr ""
+
+#. translators: 1: product name, 2: date and time.
+#: src/Order/RentalActions.php:769
 #, php-format
 msgid "%1$s was returned on %2$s."
 msgstr ""
 
 #. translators: %s: late fee.
-#: src/Order/RentalActions.php:730
+#: src/Order/RentalActions.php:775
 #, php-format
 msgid "Late fee: %s."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:874
+#: src/Order/RentalActions.php:918
 #, php-format
 msgid "Security deposit refund: %s"
 msgstr ""
 
 #. translators: 1: late fee, 2: damage fee.
-#: src/Order/RentalActions.php:878
+#: src/Order/RentalActions.php:922
 #, php-format
 msgid "kept: late fee %1$s, damage fee %2$s"
 msgstr ""
 
 #. translators: 1: product name, 2: deposit, 3: late fee, 4: damage fee, 5: refunded amount.
-#: src/Order/RentalActions.php:898
+#: src/Order/RentalActions.php:942
 #, php-format
 msgid "Return of %1$s settled. Deposit: %2$s. Late fee: %3$s. Damage fee: %4$s. Refunded: %5$s."
 msgstr ""
 
 #. translators: %s: amount.
-#: src/Order/RentalActions.php:907
+#: src/Order/RentalActions.php:951
 #, php-format
 msgid "Not covered by the deposit: %s."
 msgstr ""
 
 #. translators: %s: damage note written by the store.
-#: src/Order/RentalActions.php:911
+#: src/Order/RentalActions.php:955
 #: templates/emails/plain/rentpilot-return-summary.php:72
 #: templates/emails/rentpilot-return-summary.php:98
 #, php-format
@@ -1539,6 +1610,7 @@ msgstr ""
 #. translators: %d: number of hours.
 #: src/Product/UnitLabels.php:28
 #: build/booking-form.js:6
+#: client/booking-form/TimeFields.js:128
 #, php-format,js-format
 msgid "%d hour"
 msgid_plural "%d hours"
@@ -1548,6 +1620,7 @@ msgstr[1] ""
 #. translators: %d: number of weeks.
 #: src/Product/UnitLabels.php:32
 #: build/booking-form.js:3
+#: client/booking-form/TimeFields.js:105
 #, php-format,js-format
 msgid "%d week"
 msgid_plural "%d weeks"
@@ -1557,6 +1630,7 @@ msgstr[1] ""
 #. translators: %d: number of months.
 #: src/Product/UnitLabels.php:36
 #: build/booking-form.js:4
+#: client/booking-form/TimeFields.js:113
 #, php-format,js-format
 msgid "%d month"
 msgid_plural "%d months"
@@ -1566,6 +1640,7 @@ msgstr[1] ""
 #. translators: %d: number of days.
 #: src/Product/UnitLabels.php:40
 #: build/booking-form.js:5
+#: client/booking-form/TimeFields.js:120
 #, php-format,js-format
 msgid "%d day"
 msgid_plural "%d days"
@@ -1624,27 +1699,32 @@ msgstr ""
 msgid "We could not reserve this rental right now. Please try again in a moment."
 msgstr ""
 
-#: src/Rental/Lifecycle.php:73
-msgid "Items cannot be picked up before the rental starts."
-msgstr ""
-
-#: src/Rental/Lifecycle.php:117
+#: src/Rental/Lifecycle.php:96
+#: src/Rental/Lifecycle.php:142
 msgid "The return time cannot be before the pickup time."
 msgstr ""
 
-#: src/Rental/Lifecycle.php:149
+#: src/Rental/Lifecycle.php:174
 msgid "The return cannot be undone: the item has been booked again for a time it would block."
 msgstr ""
 
-#: src/Rental/Lifecycle.php:273
+#: src/Rental/Lifecycle.php:298
 msgid "The rental booking could not be saved."
 msgstr ""
 
-#: src/Rental/Lifecycle.php:281
+#: src/Rental/Lifecycle.php:306
 msgid "The rental is being changed by another request. Try again in a moment."
 msgstr ""
 
-#: src/Rental/Lifecycle.php:294
+#: src/Rental/Lifecycle.php:323
+msgid "Items cannot be picked up before the rental starts."
+msgstr ""
+
+#: src/Rental/Lifecycle.php:326
+msgid "The rental had already ended at that time. Enter the real pickup time, or cancel the rental."
+msgstr ""
+
+#: src/Rental/Lifecycle.php:339
 msgid "The time cannot be in the future."
 msgstr ""
 
@@ -1699,7 +1779,9 @@ msgid "If the customer took the items, record the pickup and the return with the
 msgstr ""
 
 #: templates/emails/plain/rentpilot-missed-pickup.php:41
+#: templates/emails/plain/rentpilot-pickup-not-recorded.php:41
 #: templates/emails/rentpilot-missed-pickup.php:47
+#: templates/emails/rentpilot-pickup-not-recorded.php:47
 msgid "Open the order"
 msgstr ""
 
@@ -1776,6 +1858,18 @@ msgstr ""
 msgid "View your order"
 msgstr ""
 
+#. translators: 1: order number, 2: customer full name.
+#: templates/emails/plain/rentpilot-pickup-not-recorded.php:27
+#: templates/emails/rentpilot-pickup-not-recorded.php:29
+#, php-format
+msgid "The pickup time of these rentals of order #%1$s (%2$s) has passed and no pickup was recorded:"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-pickup-not-recorded.php:39
+#: templates/emails/rentpilot-pickup-not-recorded.php:45
+msgid "If the customer has the items, mark them as picked up with the time they were handed over: the items then stay blocked until they are back, and the customer gets the return reminder. If the customer has not come yet, nothing needs to be done now."
+msgstr ""
+
 #: templates/emails/plain/rentpilot-pickup-reminder.php:33
 #: templates/emails/rentpilot-pickup-reminder.php:37
 msgid "This is a reminder that your rental is ready for pickup soon:"
@@ -1839,6 +1933,7 @@ msgstr ""
 
 #: templates/emails/rentpilot-rental-items.php:21
 #: build/booking-form.js:40
+#: client/booking-form/BookingForm.js:998
 msgid "Quantity"
 msgstr ""
 
@@ -1887,296 +1982,361 @@ msgid "Please enable JavaScript to choose your rental dates."
 msgstr ""
 
 #: build/booking-form-editor.js:1
+#: client/booking-form-editor/index.js:31
 msgid "Rental product ID"
 msgstr ""
 
 #: build/booking-form-editor.js:1
+#: client/booking-form-editor/index.js:32
 msgid "Leave at 0 to use the product of the current page."
 msgstr ""
 
 #: build/booking-form-editor.js:1
+#: client/booking-form-editor/index.js:50
 msgid "Rental booking form"
 msgstr ""
 
 #: build/booking-form-editor.js:1
+#: client/booking-form-editor/index.js:53
 msgid "Shows the rental calendar and price of the chosen product."
 msgstr ""
 
 #: build/booking-form-editor.js:1
+#: client/booking-form-editor/index.js:57
 msgid "Shows the rental calendar and price of the product of the current page."
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:25
 msgid "available"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:26
 msgid "partly booked"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:27
 msgid "fully booked"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:28
 msgid "closed"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:29
 msgid "not available"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:30
 msgid "return only"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:212
 msgid "Previous month"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:227
 msgid "Next month"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:318
 msgid "Available"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:321
 msgid "Partly booked"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:324
 msgid "Fully booked"
 msgstr ""
 
 #: build/booking-form.js:1
+#: client/booking-form/Calendar.js:326
 msgid "Closed"
 msgstr ""
 
 #. translators: %s: step title, such as "Pickup date".
 #: build/booking-form.js:2
+#: client/booking-form/Step.js:64
 #, js-format
 msgid "Change %s"
 msgstr ""
 
 #: build/booking-form.js:2
+#: client/booking-form/Step.js:68
 msgid "Change"
 msgstr ""
 
 #: build/booking-form.js:2
+#: client/booking-form/Summary.js:30
 msgid "Calculating price…"
 msgstr ""
 
 #: build/booking-form.js:2
+#: client/booking-form/Summary.js:60
 msgid "Return by"
 msgstr ""
 
 #: build/booking-form.js:2
+#: client/booking-form/Summary.js:65
 msgid "Rental price"
 msgstr ""
 
 #: build/booking-form.js:2
+#: client/booking-form/Summary.js:71
 msgid "Refundable deposit, paid back after return"
 msgstr ""
 
 #: build/booking-form.js:2
+#: client/booking-form/Summary.js:80
 msgid "Estimated total"
 msgstr ""
 
 #. translators: %s: time.
 #: build/booking-form.js:8
+#: client/booking-form/TimeFields.js:156
 #, js-format
 msgid "%s, not available"
 msgstr ""
 
 #: build/booking-form.js:8
+#: client/booking-form/TimeFields.js:208
 msgid "Loading times…"
 msgstr ""
 
 #: build/booking-form.js:8
+#: client/booking-form/TimeFields.js:256
 msgid "Choose an hour, then a minute."
 msgstr ""
 
 #: build/booking-form.js:8
+#: client/booking-form/TimeFields.js:257
 msgid "Choose your pickup time."
 msgstr ""
 
 #: build/booking-form.js:8
+#: client/booking-form/TimeFields.js:261
 msgid "Hour"
 msgstr ""
 
 #: build/booking-form.js:8
+#: client/booking-form/TimeFields.js:269
 msgid "Pickup hour"
 msgstr ""
 
 #: build/booking-form.js:8
 #: build/booking-form.js:37
+#: client/booking-form/BookingForm.js:847
+#: client/booking-form/TimeFields.js:270
 msgid "Pickup time"
 msgstr ""
 
 #: build/booking-form.js:8
+#: client/booking-form/TimeFields.js:299
 msgid "Minute"
 msgstr ""
 
 #: build/booking-form.js:8
+#: client/booking-form/TimeFields.js:304
 msgid "Pickup minute"
 msgstr ""
 
 #. translators: %s: pickup time, such as "06:30".
 #: build/booking-form.js:9
+#: client/booking-form/TimeFields.js:338
 #, js-format
 msgid "Pickup at <strong>%s</strong>"
 msgstr ""
 
 #: build/booking-form.js:9
+#: client/booking-form/TimeFields.js:352
 msgid "Confirm"
 msgstr ""
 
 #: build/booking-form.js:9
+#: client/booking-form/TimeFields.js:372
 msgid "No free time on this day. Please choose another day."
 msgstr ""
 
 #: build/booking-form.js:9
+#: client/booking-form/TimeFields.js:506
 msgid "Return on a later day"
 msgstr ""
 
 #: build/booking-form.js:9
+#: client/booking-form/TimeFields.js:528
 msgid "Best value"
 msgstr ""
 
 #. translators: %s: rental length, such as "2 hours".
 #: build/booking-form.js:10
+#: client/booking-form/TimeFields.js:541
 #, js-format
 msgid "same price as %s"
 msgstr ""
 
 #. translators: %s: discount percentage.
 #: build/booking-form.js:11
+#: client/booking-form/TimeFields.js:548
 #, js-format
 msgid "−%s%%"
 msgstr ""
 
 #. translators: 1: extra rental length, such as "1 hour", 2: discount percentage.
 #: build/booking-form.js:12
+#: client/booking-form/TimeFields.js:584
 #, js-format
 msgid "Rent %1$s longer to get %2$s%% off."
 msgstr ""
 
 #. translators: 1: extra rental length, such as "2 hours", 2: extra price, 3: discount percentage.
 #: build/booking-form.js:13
+#: client/booking-form/TimeFields.js:591
 #, js-format
 msgid "+%1$s for <strong>%2$s more</strong>, %3$s%% off."
 msgstr ""
 
 #. translators: 1: extra rental length, such as "1 hour", 2: saved amount, 3: discount percentage.
 #: build/booking-form.js:14
+#: client/booking-form/TimeFields.js:602
 #, js-format
 msgid "+%1$s for <strong>%2$s less</strong>, %3$s%% off."
 msgstr ""
 
 #. translators: 1: extra rental length, such as "1 hour", 2: discount percentage.
 #: build/booking-form.js:15
+#: client/booking-form/TimeFields.js:613
 #, js-format
 msgid "+%1$s at <strong>no extra cost</strong>, %2$s%% off."
 msgstr ""
 
 #. translators: %s: rental length, such as "5 hours".
 #: build/booking-form.js:16
+#: client/booking-form/TimeFields.js:626
 #, js-format
 msgid "Choose %s"
 msgstr ""
 
 #. translators: %s: price of one hour.
 #: build/booking-form.js:17
+#: client/booking-form/TimeFields.js:637
 #, js-format
 msgid "%s / hour"
 msgstr ""
 
 #. translators: %s: price of one day.
 #: build/booking-form.js:19
+#: client/booking-form/TimeFields.js:644
 #, js-format
 msgid "%s / day"
 msgstr ""
 
 #. translators: 1: billed length, such as "1 month", 2: price of one day.
 #: build/booking-form.js:20
+#: client/booking-form/TimeFields.js:650
 #, js-format
 msgid "billed as %1$s · %2$s / day"
 msgstr ""
 
 #. translators: 1: price of one week, 2: price of one day.
 #: build/booking-form.js:21
+#: client/booking-form/TimeFields.js:659
 #, js-format
 msgid "%1$s / week · %2$s / day"
 msgstr ""
 
 #. translators: 1: price of one month, 2: price of one day.
 #: build/booking-form.js:22
+#: client/booking-form/TimeFields.js:665
 #, js-format
 msgid "%1$s / month · %2$s / day"
 msgstr ""
 
 #: build/booking-form.js:22
+#: client/booking-form/TimeFields.js:676
 msgid "Choose how long you need it."
 msgstr ""
 
 #: build/booking-form.js:22
 #: build/booking-form.js:37
 #: build/booking-form.js:39
+#: client/booking-form/BookingForm.js:887
+#: client/booking-form/BookingForm.js:946
+#: client/booking-form/TimeFields.js:687
 msgid "Rental length"
 msgstr ""
 
 #: build/booking-form.js:22
+#: client/booking-form/TimeFields.js:768
 msgid "Choose a rental length"
 msgstr ""
 
 #. translators: 1: return time or day, such as "10:45" or "Tue, Dec 29", 2: rental length.
 #: build/booking-form.js:23
+#: client/booking-form/TimeFields.js:775
 #, js-format
 msgid "%1$s · %2$s"
 msgstr ""
 
 #: build/booking-form.js:23
+#: client/booking-form/BookingForm.js:59
 msgid "Something went wrong. Please try again."
 msgstr ""
 
 #. translators: 1: pickup date, 2: return date.
 #: build/booking-form.js:24
+#: client/booking-form/BookingForm.js:309
 #, js-format
 msgid "Rental from %1$s to %2$s."
 msgstr ""
 
 #. translators: %s: minimum notice, such as "2 hours".
 #: build/booking-form.js:25
+#: client/booking-form/BookingForm.js:434
 #, js-format
 msgid "Pickups must be booked at least %s ahead, so no pickup time is left on this day."
 msgstr ""
 
 #. translators: 1: minimum notice, such as "2 hours", 2: time.
 #: build/booking-form.js:26
+#: client/booking-form/BookingForm.js:443
 #, js-format
 msgid "Pickups must be booked at least %1$s ahead. The earliest pickup today is %2$s."
 msgstr ""
 
 #. translators: 1: minimum notice, such as "2 hours", 2: time.
 #: build/booking-form.js:27
+#: client/booking-form/BookingForm.js:453
 #, js-format
 msgid "Pickups must be booked at least %1$s ahead. The earliest pickup on this day is %2$s."
 msgstr ""
 
 #: build/booking-form.js:27
+#: client/booking-form/BookingForm.js:653
 msgid "Choose your pickup date."
 msgstr ""
 
 #. translators: 1: pickup date, 2: return date.
 #: build/booking-form.js:28
+#: client/booking-form/BookingForm.js:671
 #, js-format
 msgid "%1$s to %2$s"
 msgstr ""
 
 #. translators: %s: closing time.
 #: build/booking-form.js:29
+#: client/booking-form/BookingForm.js:699
 #, js-format
 msgid "past closing time (%s)"
 msgstr ""
@@ -2184,6 +2344,8 @@ msgstr ""
 #. translators: %s: time or day the next booking starts.
 #: build/booking-form.js:30
 #: build/booking-form.js:32
+#: client/booking-form/BookingForm.js:704
+#: client/booking-form/BookingForm.js:725
 #, js-format
 msgid "booked from %s"
 msgstr ""
@@ -2191,12 +2353,15 @@ msgstr ""
 #. translators: %s: last free time or day.
 #: build/booking-form.js:31
 #: build/booking-form.js:33
+#: client/booking-form/BookingForm.js:711
+#: client/booking-form/BookingForm.js:730
 #, js-format
 msgid "Free until %s, the next booking starts then."
 msgstr ""
 
 #. translators: 1: time, 2: day.
 #: build/booking-form.js:34
+#: client/booking-form/BookingForm.js:744
 #, js-format
 msgctxt "time and day"
 msgid "%1$s, %2$s"
@@ -2204,28 +2369,33 @@ msgstr ""
 
 #. translators: %s: longest rental, such as "7 days".
 #: build/booking-form.js:35
+#: client/booking-form/BookingForm.js:378
 #, js-format
 msgid "too long (max %s)"
 msgstr ""
 
 #. translators: %s: pickup date.
 #: build/booking-form.js:36
+#: client/booking-form/BookingForm.js:342
 #, js-format
 msgid "Pickup date: %s. Now choose a pickup time."
 msgstr ""
 
 #. translators: %s: pickup date.
 #: build/booking-form.js:37
+#: client/booking-form/BookingForm.js:399
 #, js-format
 msgid "Pickup date: %s. Now choose how long you need it."
 msgstr ""
 
 #: build/booking-form.js:37
+#: client/booking-form/BookingForm.js:830
 msgid "Pickup date"
 msgstr ""
 
 #. translators: 1: return time, 2: return day.
 #: build/booking-form.js:38
+#: client/booking-form/BookingForm.js:914
 #, js-format
 msgid "until %1$s, %2$s"
 msgstr ""
@@ -2233,31 +2403,39 @@ msgstr ""
 #. translators: %s: return time or day.
 #: build/booking-form.js:39
 #: build/booking-form.js:40
+#: client/booking-form/BookingForm.js:920
+#: client/booking-form/BookingForm.js:965
 #, js-format
 msgid "until %s"
 msgstr ""
 
 #: build/booking-form.js:39
+#: client/booking-form/BookingForm.js:930
 msgid "Or return at"
 msgstr ""
 
 #: build/booking-form.js:39
+#: client/booking-form/BookingForm.js:931
 msgid "No rental length fits from this pickup time. Please choose another time."
 msgstr ""
 
 #: build/booking-form.js:39
+#: client/booking-form/BookingForm.js:353
 msgid "Click the day you want to return the rental."
 msgstr ""
 
 #: build/booking-form.js:40
+#: client/booking-form/BookingForm.js:977
 msgid "Or return on"
 msgstr ""
 
 #: build/booking-form.js:40
+#: client/booking-form/BookingForm.js:980
 msgid "Loading return days…"
 msgstr ""
 
 #: build/booking-form.js:40
+#: client/booking-form/BookingForm.js:981
 msgid "No rental length fits from this pickup day. Please choose another day."
 msgstr ""
 

@@ -90,6 +90,39 @@
 	}
 
 	/**
+	 * First time field of a block that cannot be sent for an action: half filled in (the
+	 * browser then reports an empty value), required and empty, before its minimum, or after a
+	 * maximum that is a rule (the rental end). A maximum of "now at page load" is left to the
+	 * server, so a page left open can still record a recent time.
+	 *
+	 * @param {Element} block Rental block.
+	 * @param {string}  op    Action.
+	 * @return {HTMLInputElement|null} Invalid field.
+	 */
+	function invalidTime( block, op ) {
+		const fields = block.querySelectorAll(
+			'input[type="datetime-local"][data-field]'
+		);
+		for ( let i = 0; i < fields.length; i++ ) {
+			const input = fields[ i ];
+			const validity = input.validity;
+			if ( input.dataset.opOnly && input.dataset.opOnly !== op ) {
+				continue;
+			}
+			if (
+				validity.badInput ||
+				validity.valueMissing ||
+				validity.rangeUnderflow ||
+				( validity.rangeOverflow &&
+					undefined !== input.dataset.strictMax )
+			) {
+				return input;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Send an action.
 	 *
 	 * @param {Element}           block  Rental block.
@@ -108,6 +141,28 @@
 		if ( editing ) {
 			showError( block, config.messages.editing );
 			return;
+		}
+
+		block.querySelectorAll( '[aria-invalid]' ).forEach( function ( field ) {
+			field.removeAttribute( 'aria-invalid' );
+		} );
+		if ( 'pick_up' === op || 'pick_up_return' === op || 'return' === op ) {
+			const invalid = invalidTime( block, op );
+			if ( invalid ) {
+				invalid.setAttribute( 'aria-invalid', 'true' );
+				showError(
+					block,
+					( invalid.labels && invalid.labels[ 0 ]
+						? invalid.labels[ 0 ].textContent + ': '
+						: '' ) +
+						( invalid.validity.badInput
+							? config.messages.time
+							: invalid.validationMessage ||
+								config.messages.time )
+				);
+				invalid.focus();
+				return;
+			}
 		}
 
 		// Same confirmation WooCommerce uses before a refund.

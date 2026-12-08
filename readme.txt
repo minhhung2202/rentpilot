@@ -39,7 +39,7 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 **Store and customer screens**
 
 * WooCommerce › Rentals: list of rentals with filters, a month and week calendar, and a dashboard widget for today's pickups and returns.
-* Pickup and return reminder emails, overdue notice, rental cancelled and return summary emails.
+* Customer emails: pickup and return reminders, overdue notice, rental cancelled and return summary. Store emails: rental pickup not recorded, rental missed pickup.
 * A "Rentals" tab in My Account.
 * Booking form as a block and as the `[rentpilot_booking_form]` shortcode for classic themes; templates can be overridden in the theme.
 
@@ -69,6 +69,18 @@ As long as WooCommerce's "Hold stock (minutes)" setting under WooCommerce › Se
 = When is the deposit refunded? =
 
 When you mark the rental as returned, RentPilot shows the late fee and lets you add a damage fee. The rest of the deposit is refunded through a regular WooCommerce refund, and the customer gets a return summary email.
+
+= What if a pickup is not recorded? =
+
+When the pickup time of a rental has passed and no pickup was recorded while the rental is still running, the order screen shows a warning and the store gets the "Rental pickup not recorded" email once. For rentals booked with times this happens one hour after the pickup time (developers can change it with the `rentpilot_pickup_late_minutes` filter); for rentals booked by the day, at closing time on the pickup day. Record the pickup if the customer has the items: they then stay blocked until they are back, and the customer gets the return reminder and, if late, the overdue notice.
+
+= What is a missed pickup? =
+
+A rental whose end has passed while no pickup was recorded, in an order that is still processing or on hold. RentPilot adds an order note and sends the "Rental missed pickup" email to the store once per rental. Open the order to record the real pickup and return times, or cancel the rental. Completed orders are never flagged. If you do not record pickups, turn the email off under WooCommerce › Settings › Emails › Rental missed pickup.
+
+= When does RentPilot complete an order? =
+
+Only orders that contain rentals and nothing else. Once every rental of the order is settled or cancelled, with at least one settled, RentPilot moves the order from Processing to Completed. The customer then gets one final rental summary in place of WooCommerce's "Completed order" email; if the Rental return summary email is turned off, WooCommerce's email is sent as usual. Orders that also sell other products, and orders whose rentals were all cancelled, are left for you to complete. Developers can change this with the `rentpilot_complete_order` and `rentpilot_send_wc_completed_email` filters.
 
 = What happens to my data if I delete the plugin? =
 

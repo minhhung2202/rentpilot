@@ -37,6 +37,7 @@ final class Emails {
 		'RentPilot_Return_Summary'   => ReturnSummary::class,
 		'RentPilot_Rental_Cancelled' => RentalCancelled::class,
 		'RentPilot_Missed_Pickup'    => MissedPickupNotice::class,
+		'RentPilot_Pickup_Late'      => PickupNotRecordedNotice::class,
 	);
 
 	/**
@@ -181,7 +182,7 @@ final class Emails {
 	 * @return string[]
 	 */
 	public function hidden_meta( $keys ) {
-		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE, RentalActions::META_MISSED_PICKUP ) );
+		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE, Notifier::META_PICKUP_LATE, RentalActions::META_MISSED_PICKUP ) );
 	}
 
 	/**

@@ -7,6 +7,8 @@
 
 namespace RentPilot\Admin;
 
+use RentPilot\Email\Notifier;
+use RentPilot\Order\MissedPickups;
 use RentPilot\Order\RentalActions;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\Booking;
@@ -92,7 +94,7 @@ final class OrderRentalsView {
 		if ( null === $booking ) {
 			return;
 		}
-		$status = $booking->display_status( RentalActions::now() );
+		$status = MissedPickups::is_reported( $booking, $rental->order(), RentalActions::now() ) ? Booking::MISSED_PICKUP : $booking->status;
 		$marks  = self::status_marks();
 		$labels = self::status_labels();
 		printf(
@@ -165,7 +167,11 @@ final class OrderRentalsView {
 				$now   = RentalActions::now();
 				$early = $now < $booking->start;
 				if ( $booking->is_missed_pickup( $now ) ) {
-					echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This rental has ended and no pickup was recorded. If the customer took the items, record the pickup and the return with the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back.', 'rentpilot' ) . '</p></div>';
+					$this->missed_pickup( $rental, $booking, $now );
+					break;
+				}
+				if ( Notifier::is_pickup_late( $booking, $rental->item(), $now ) ) {
+					echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'The pickup time has passed and no pickup was recorded. If the customer has the items, mark them as picked up with the time they were handed over.', 'rentpilot' ) . '</p></div>';
 				}
 				echo '<p class="rentpilot-rental__step">';
 				if ( ! $early ) {
@@ -214,6 +220,59 @@ final class OrderRentalsView {
 				$this->summary( $rental, $booking );
 				break;
 		}
+	}
+
+	/**
+	 * Steps of a rental that ended with no pickup recorded. Both times are required and start
+	 * at the planned pickup and return, so "now" (after the rental ended) is never recorded by
+	 * accident. Pickup and return are recorded in one request, so the overdue check cannot run
+	 * in between; "Mark picked up only" is for items the customer still has.
+	 *
+	 * @param RentalItem         $rental  Rental item.
+	 * @param Booking            $booking Booking.
+	 * @param \DateTimeImmutable $now     Current time.
+	 */
+	private function missed_pickup( RentalItem $rental, Booking $booking, \DateTimeImmutable $now ): void {
+		echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This rental has ended and no pickup was recorded. If the customer took the items, enter the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back.', 'rentpilot' ) . '</p></div>';
+		$id = 'rentpilot-' . $rental->id();
+		echo '<p class="rentpilot-rental__step">';
+		$this->time_input( $id . '-time', 'time', __( 'Picked up at', 'rentpilot' ), $booking->start, $booking->start, $booking->end, true );
+		echo '</p><p class="rentpilot-rental__step">';
+		$this->time_input( $id . '-return', 'return_time', __( 'Returned at', 'rentpilot' ), $booking->end, $booking->start, $now, false, 'pick_up_return' );
+		echo '</p><p class="rentpilot-rental__step">';
+		$this->button( 'pick_up_return', __( 'Record pickup and return', 'rentpilot' ), true );
+		$this->button( 'pick_up', __( 'Mark picked up only', 'rentpilot' ) );
+		$this->button( 'cancel', __( 'Cancel rental', 'rentpilot' ) );
+		echo '</p>';
+	}
+
+	/**
+	 * A required time input with a starting value.
+	 *
+	 * @param string             $id         Element ID.
+	 * @param string             $field      Field key sent with the action.
+	 * @param string             $label      Label.
+	 * @param \DateTimeImmutable $value      Starting value.
+	 * @param \DateTimeImmutable $min        Earliest time allowed.
+	 * @param \DateTimeImmutable $max        Latest time allowed.
+	 * @param bool               $strict_max The maximum is a rule (the rental end), not "now"
+	 *                                       at page load, so the script checks it too.
+	 * @param string             $op         Only this action uses the field ('' for all), so
+	 *                                       the script checks it only for that action.
+	 */
+	private function time_input( string $id, string $field, string $label, \DateTimeImmutable $value, \DateTimeImmutable $min, \DateTimeImmutable $max, bool $strict_max = false, string $op = '' ): void {
+		$zone = wp_timezone();
+		printf(
+			'<label for="%1$s">%2$s</label> <input type="datetime-local" id="%1$s" data-field="%3$s" value="%4$s" min="%5$s" max="%6$s" required%7$s%8$s>',
+			esc_attr( $id ),
+			esc_html( $label ),
+			esc_attr( $field ),
+			esc_attr( $value->setTimezone( $zone )->format( 'Y-m-d\\TH:i' ) ),
+			esc_attr( $min->setTimezone( $zone )->format( 'Y-m-d\\TH:i' ) ),
+			esc_attr( $max->setTimezone( $zone )->format( 'Y-m-d\\TH:i' ) ),
+			$strict_max ? ' data-strict-max' : '',
+			'' === $op ? '' : ' data-op-only="' . esc_attr( $op ) . '"'
+		);
 	}
 
 	/**

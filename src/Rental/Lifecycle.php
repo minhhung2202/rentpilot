@@ -66,14 +66,39 @@ final class Lifecycle {
 			$booking_id,
 			array( Booking::STATUS_RESERVED ),
 			static function ( Booking $booking ) use ( $time, $now ): void {
-				self::check_not_future( $time, $now );
-				// Items are handed out from the start of the rental, never earlier: the time
-				// before it is not paid for and may be free for other customers.
-				if ( $time < $booking->start ) {
-					throw new LifecycleException( __( 'Items cannot be picked up before the rental starts.', 'rentpilot' ) );
-				}
+				self::check_pickup_time( $booking, $time, $now );
 				$booking->status    = Booking::STATUS_PICKED_UP;
 				$booking->picked_up = $time;
+			}
+		);
+	}
+
+	/**
+	 * Record a pickup and its return at once, for a rental that ended before its pickup was
+	 * recorded. One step, so the overdue check never runs between the two.
+	 *
+	 * @param int                $booking_id     Booking ID.
+	 * @param int                $buffer_minutes Preparation buffer.
+	 * @param \DateTimeImmutable $pickup         Pickup time.
+	 * @param \DateTimeImmutable $returned       Return time.
+	 * @param \DateTimeImmutable $now            Current time.
+	 * @return Booking
+	 * @throws LifecycleException When the booking is not reserved, or a time is not valid.
+	 */
+	public function pick_up_and_return( int $booking_id, int $buffer_minutes, \DateTimeImmutable $pickup, \DateTimeImmutable $returned, \DateTimeImmutable $now ): Booking {
+		return $this->change(
+			$booking_id,
+			array( Booking::STATUS_RESERVED ),
+			static function ( Booking $booking ) use ( $buffer_minutes, $pickup, $returned, $now ): void {
+				self::check_pickup_time( $booking, $pickup, $now );
+				self::check_not_future( $returned, $now );
+				if ( $returned < $pickup ) {
+					throw new LifecycleException( __( 'The return time cannot be before the pickup time.', 'rentpilot' ) );
+				}
+				$booking->status        = Booking::STATUS_RETURNED;
+				$booking->picked_up     = $pickup;
+				$booking->returned      = $returned;
+				$booking->blocked_until = $returned->modify( '+' . max( 0, $buffer_minutes ) . ' minutes' );
 			}
 		);
 	}
@@ -279,6 +304,26 @@ final class Lifecycle {
 			throw $e;
 		} catch ( \RuntimeException $e ) {
 			throw new LifecycleException( __( 'The rental is being changed by another request. Try again in a moment.', 'rentpilot' ) );
+		}
+	}
+
+	/**
+	 * Reject pickup times outside the rental: items are handed out from its start, never
+	 * earlier (that time is not paid for and may be free for other customers), and never after
+	 * its end (the rental was over by then).
+	 *
+	 * @param Booking            $booking Booking.
+	 * @param \DateTimeImmutable $time    Pickup time.
+	 * @param \DateTimeImmutable $now     Current time.
+	 * @throws LifecycleException When the time is not valid.
+	 */
+	private static function check_pickup_time( Booking $booking, \DateTimeImmutable $time, \DateTimeImmutable $now ): void {
+		self::check_not_future( $time, $now );
+		if ( $time < $booking->start ) {
+			throw new LifecycleException( __( 'Items cannot be picked up before the rental starts.', 'rentpilot' ) );
+		}
+		if ( $time > $booking->end ) {
+			throw new LifecycleException( __( 'The rental had already ended at that time. Enter the real pickup time, or cancel the rental.', 'rentpilot' ) );
 		}
 	}
 

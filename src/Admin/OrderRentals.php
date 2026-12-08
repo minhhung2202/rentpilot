@@ -146,6 +146,7 @@ final class OrderRentals {
 					'failed'  => __( 'The request failed. Reload the page and try again.', 'rentpilot' ),
 					'working' => __( 'Saving…', 'rentpilot' ),
 					'editing' => __( 'Save or cancel your changes to the order items first.', 'rentpilot' ),
+					'time'    => __( 'Enter a complete date and time within the allowed range.', 'rentpilot' ),
 				),
 			)
 		);
@@ -176,11 +177,18 @@ final class OrderRentals {
 				case 'pick_up':
 					$this->actions->pick_up( $rental, self::posted_time( 'time' ) );
 					break;
+				case 'pick_up_return':
+					$this->actions->pick_up_and_return(
+						$rental,
+						self::required_time( 'time', __( 'Enter the time the items were picked up.', 'rentpilot' ) ),
+						self::required_time( 'return_time', __( 'Enter the time the items were returned.', 'rentpilot' ) )
+					);
+					break;
 				case 'undo_pick_up':
 					$this->actions->undo_pick_up( $rental );
 					break;
 				case 'return':
-					$this->actions->return_items( $rental, self::posted_time( 'time' ) );
+					$this->actions->return_items( $rental, self::posted_time( 'time' ) ?? RentalActions::now() );
 					break;
 				case 'undo_return':
 					$this->actions->undo_return( $rental );
@@ -211,20 +219,37 @@ final class OrderRentals {
 	}
 
 	/**
-	 * A posted `datetime-local` value in the store's timezone, or now when empty.
+	 * A posted `datetime-local` value that must be filled in.
+	 *
+	 * @param string $key     Field.
+	 * @param string $message Error when it is empty.
+	 * @return \DateTimeImmutable UTC.
+	 * @throws LifecycleException When the value is empty or cannot be read.
+	 */
+	private static function required_time( string $key, string $message ): \DateTimeImmutable {
+		$time = self::posted_time( $key );
+		if ( null === $time ) {
+			throw new LifecycleException( $message );
+		}
+		return $time;
+	}
+
+	/**
+	 * A posted `datetime-local` value in the store's timezone; null when empty.
 	 *
 	 * @param string $key Field.
-	 * @return \DateTimeImmutable UTC.
+	 * @return \DateTimeImmutable|null UTC.
 	 * @throws LifecycleException When the value cannot be read.
 	 */
-	private static function posted_time( string $key ): \DateTimeImmutable {
+	private static function posted_time( string $key ): ?\DateTimeImmutable {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in handle().
 		$value = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
 		if ( '' === $value ) {
-			return RentalActions::now();
+			return null;
 		}
 		$time = \DateTimeImmutable::createFromFormat( '!Y-m-d\TH:i', $value, wp_timezone() );
-		if ( false === $time ) {
+		// Reject values PHP would roll over, such as 2026-02-30T10:00.
+		if ( false === $time || $time->format( 'Y-m-d\TH:i' ) !== $value ) {
 			throw new LifecycleException( __( 'Enter a valid date and time.', 'rentpilot' ) );
 		}
 		return $time->setTimezone( new \DateTimeZone( 'UTC' ) );
