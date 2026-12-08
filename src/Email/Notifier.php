@@ -189,6 +189,11 @@ final class Notifier {
 	}
 
 	/**
+	 * Most closed days in a row skipped when a late pickup moves to the next opening time.
+	 */
+	const MAX_CLOSED_DAYS = 31;
+
+	/**
 	 * Time rentals booked by the day are checked for late pickups when the store has set no
 	 * closing time (18:00), so the store is not emailed at midnight and one-day rentals are
 	 * checked too.
@@ -228,7 +233,7 @@ final class Notifier {
 			// Picked up shortly before closing: check when the store opens again.
 			$next = $day->modify( '+1 day' );
 			$days = 0;
-			while ( $days < 31 && $schedule->is_closed( $next ) ) {
+			while ( $days < self::MAX_CLOSED_DAYS && $schedule->is_closed( $next ) ) {
 				$next = $next->modify( '+1 day' );
 				++$days;
 			}
@@ -281,10 +286,11 @@ final class Notifier {
 				'end_to'   => $now,
 				'orderby'  => 'end',
 			),
-			// Started (late times lie up to a day after the start, plus the filtered delay) and not ended.
+			// Started and not ended. A late time lies at most the filtered delay plus a day and
+			// MAX_CLOSED_DAYS closed days after the start (pickup shortly before closing).
 			'pickup_late' => array(
 				'statuses'   => array( Booking::STATUS_RESERVED ),
-				'start_from' => $now->modify( '-' . ( 2 * 1440 + self::pickup_late_minutes() ) . ' minutes' ),
+				'start_from' => $now->modify( '-' . ( ( self::MAX_CLOSED_DAYS + 2 ) * 1440 + self::pickup_late_minutes() ) . ' minutes' ),
 				'start_to'   => $now,
 				'end_from'   => $now,
 				'orderby'    => 'start',
