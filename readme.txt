@@ -102,4 +102,5 @@ Rental data is kept unless you enable data removal on uninstall in the settings.
 * Added - Pickup and return reminders, overdue notice, rental cancelled and return summary emails.
 * Added - Rentals tab in My Account.
 * Added - Missed pickup status with an order note and a store email; pickup and return times can be entered after the fact.
+* Added - Rental pickup not recorded email to the store, one digest per hourly check, and the rentpilot_pickups_not_recorded action.
 * Added - Orders whose rentals are all settled or cancelled are completed automatically, with one final rental summary email in place of WooCommerce's completed order email.
