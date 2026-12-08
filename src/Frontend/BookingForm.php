@@ -175,6 +175,7 @@ final class BookingForm {
 		$config = array(
 			'productId'   => $product->get_id(),
 			'mode'        => PeriodFactory::uses_time( $settings ) ? 'time' : 'day',
+			'unit'        => $this->price_unit( $settings ),
 			'units'       => AvailabilityService::units( $settings ),
 			'minMinutes'  => $rules->min_minutes( $settings ),
 			'maxMinutes'  => $rules->max_minutes( $settings ),
@@ -235,6 +236,18 @@ final class BookingForm {
 			},
 			PriceDetails::discount_tiers( $settings )
 		);
+	}
+
+	/**
+	 * Unit the rental is priced in: hour, day, week or month. The length picker shows lengths
+	 * and prices in it.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return string
+	 */
+	private function price_unit( array $settings ): string {
+		$unit = (string) ( $settings['pricing']['base_unit'] ?? 'day' );
+		return isset( RentalSettings::UNIT_MINUTES[ $unit ] ) ? $unit : 'day';
 	}
 
 	/**

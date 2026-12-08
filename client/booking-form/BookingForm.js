@@ -16,6 +16,7 @@ import Summary from './Summary';
 import {
 	LengthPicker,
 	TimePicker,
+	UNIT_MINUTES,
 	bestPosition,
 	endTimes,
 	keyPositions,
@@ -67,6 +68,20 @@ const errorMessage = ( error ) =>
  */
 export default function BookingForm( { config, form } ) {
 	const hourly = 'time' === config.mode;
+	// Unit lengths and prices are shown in: the hour for hourly rentals, else the price unit.
+	const unit = hourly ? 'hour' : config.unit || 'day';
+	// Daily rentals: the longest length listed. Without a longest rental, up to the highest
+	// discount plus one price unit, and at least 60 days.
+	const topDiscount = Math.max(
+		0,
+		...( config.discounts || [] ).map( ( item ) => item.minutes )
+	);
+	const dayCap =
+		config.maxDays ||
+		Math.max(
+			60,
+			Math.ceil( ( topDiscount + UNIT_MINUTES[ unit ] ) / 1440 )
+		);
 	const idPrefix = `rentpilot-${ config.productId }`;
 	const minMonth = monthStart( config.today );
 	const weekdayText = useMemo(
@@ -150,7 +165,7 @@ export default function BookingForm( { config, form } ) {
 		if ( hourly || ! start ) {
 			return undefined;
 		}
-		const last = addDays( start, ( config.maxDays || 60 ) - 1 );
+		const last = addDays( start, dayCap - 1 );
 		const missing = [];
 		for (
 			let first = monthStart( start );
@@ -181,7 +196,7 @@ export default function BookingForm( { config, form } ) {
 		return () => {
 			active = false;
 		};
-	}, [ hourly, start, reload, config.productId, config.maxDays ] );
+	}, [ hourly, start, reload, config.productId, dayCap ] );
 
 	// Reload the calendar days once per requested period. Time slots are kept, so the chosen
 	// times and the server's message stay on screen; the quote stays the final check.
@@ -450,8 +465,7 @@ export default function BookingForm( { config, form } ) {
 	const returnDays = [];
 	let blockedOn = '';
 	if ( ! hourly && start ) {
-		const cap = config.maxDays || 60;
-		for ( let count = 1; count <= cap; count++ ) {
+		for ( let count = 1; count <= dayCap; count++ ) {
 			const date = addDays( start, count - 1 );
 			const info = days[ date ];
 			if ( ! info ) {
@@ -492,7 +506,12 @@ export default function BookingForm( { config, form } ) {
 		ends: lengths,
 		lengthOf: ( minutes ) => minutes,
 		discounts: config.discounts || [],
-		package: hourly ? config.package || 0 : 0,
+		// Hourly: the "first hours" package. Weekly and monthly: one week or month.
+		package:
+			( hourly && ( config.package || 0 ) ) ||
+			( 'week' === unit || 'month' === unit ? UNIT_MINUTES[ unit ] : 0 ),
+		// Daily lists without a longest rental end where the list was cut: not a key length.
+		longest: hourly || !! config.maxDays,
 	} );
 	const endStamp = ( minutes ) =>
 		1440 === minutes
@@ -927,7 +946,7 @@ export default function BookingForm( { config, form } ) {
 					title={ __( 'Rental length', 'rentpilot' ) }
 					open={ !! start && 'date' !== openStep }
 					summary={
-						index >= 0 ? lengthText( lengths[ index ], 'day' ) : ''
+						index >= 0 ? lengthText( lengths[ index ], unit ) : ''
 					}
 					onEdit={ () => setEditing( null ) }
 					idPrefix={ idPrefix }
@@ -954,7 +973,7 @@ export default function BookingForm( { config, form } ) {
 								parse( returnDays[ position ] )
 							)
 						}
-						unit="day"
+						unit={ unit }
 						selectLabel={ __( 'Or return on', 'rentpilot' ) }
 						emptyText={
 							loadingMonth

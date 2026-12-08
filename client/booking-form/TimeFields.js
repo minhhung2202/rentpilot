@@ -85,14 +85,36 @@ export function endTimes( {
 }
 
 /**
- * A rental length as text, such as "5 hours", "1 hour 30 minutes" or "3 days".
+ * Minutes in one price unit; a month counts 30 days, as the price engine does.
+ */
+export const UNIT_MINUTES = { hour: 60, day: 1440, week: 10080, month: 43200 };
+
+/**
+ * A rental length as text, such as "5 hours", "1 hour 30 minutes", "3 days" or "2 months".
  *
  * @param {number} minutes Length in minutes.
- * @param {string} unit    "day" counts whole days; else hours and minutes.
+ * @param {string} unit    Price unit: "hour" counts hours and minutes, "day" whole days,
+ *                         "week" and "month" whole weeks or months, else days.
  * @return {string} Text.
  */
 export function lengthText( minutes, unit = 'hour' ) {
-	if ( 'day' === unit ) {
+	if ( 'week' === unit && 0 === minutes % UNIT_MINUTES.week ) {
+		const count = minutes / UNIT_MINUTES.week;
+		return sprintf(
+			/* translators: %d: number of weeks. */
+			_n( '%d week', '%d weeks', count, 'rentpilot' ),
+			count
+		);
+	}
+	if ( 'month' === unit && 0 === minutes % UNIT_MINUTES.month ) {
+		const count = minutes / UNIT_MINUTES.month;
+		return sprintf(
+			/* translators: %d: number of months. */
+			_n( '%d month', '%d months', count, 'rentpilot' ),
+			count
+		);
+	}
+	if ( 'hour' !== unit ) {
 		const count = Math.round( minutes / 1440 );
 		/* translators: %d: number of days. */
 		return sprintf( _n( '%d day', '%d days', count, 'rentpilot' ), count );
@@ -371,9 +393,16 @@ export function TimePicker( {
  * @param {(end: number) => number} options.lengthOf  Rental length in minutes of a return time.
  * @param {Object[]}                options.discounts Discounts: { minutes, percent }.
  * @param {number}                  options.package   Starting package length in minutes; 0 without one.
+ * @param {boolean}                 options.longest   Whether to list the longest length; false when it is only where the list was cut.
  * @return {number[]} Positions, shortest first.
  */
-export function keyPositions( { ends, lengthOf, discounts, package: pack } ) {
+export function keyPositions( {
+	ends,
+	lengthOf,
+	discounts,
+	package: pack,
+	longest = true,
+} ) {
 	if ( ! ends.length ) {
 		return [];
 	}
@@ -392,7 +421,9 @@ export function keyPositions( { ends, lengthOf, discounts, package: pack } ) {
 			positions.push( position );
 		}
 	} );
-	positions.push( ends.length - 1 );
+	if ( longest ) {
+		positions.push( ends.length - 1 );
+	}
 	return [ ...new Set( positions ) ].sort( ( a, b ) => a - b ).slice( 0, 6 );
 }
 
@@ -430,7 +461,7 @@ export function bestPosition( positions, priced ) {
  * @param {(position: number) => void}                    props.onPick      Called with a return point.
  * @param {(position: number) => string}                  props.until       Return text of a point, such as "until 16:30".
  * @param {(position: number) => string}                  props.optionText  Text of a point in the select.
- * @param {string}                                        props.unit        Price unit: "hour" or "day".
+ * @param {string}                                        props.unit        Price unit: "hour", "day", "week" or "month".
  * @param {?Object}                                       props.cut         Why the longest rental does not fit: { length, reason, free }; null when it does.
  * @param {string}                                        props.selectLabel Label of the select, such as "Or return at".
  * @param {string}                                        props.emptyText   Shown when no length fits.
@@ -598,18 +629,44 @@ export function LengthPicker( {
 		};
 	}
 
-	const perUnit = ( amount, minutes ) =>
-		'day' === unit
+	// Price per price unit; weeks and months add the price per day, to compare at a glance.
+	const perUnit = ( amount, minutes ) => {
+		if ( 'hour' === unit ) {
+			return sprintf(
+				/* translators: %s: price of one hour. */
+				__( '%s / hour', 'rentpilot' ),
+				money( amount / ( minutes / 60 ), true )
+			);
+		}
+		const perDay = money( amount / ( minutes / 1440 ), true );
+		if ( 'week' !== unit && 'month' !== unit ) {
+			/* translators: %s: price of one day. */
+			return sprintf( __( '%s / day', 'rentpilot' ), perDay );
+		}
+		const size = UNIT_MINUTES[ unit ];
+		if ( minutes % size ) {
+			return sprintf(
+				/* translators: 1: billed length, such as "1 month", 2: price of one day. */
+				__( 'billed as %1$s · %2$s / day', 'rentpilot' ),
+				text( Math.ceil( minutes / size ) * size ),
+				perDay
+			);
+		}
+		const each = money( amount / ( minutes / size ), true );
+		return 'week' === unit
 			? sprintf(
-					/* translators: %s: price of one day. */
-					__( '%s / day', 'rentpilot' ),
-					money( amount / ( minutes / 1440 ), true )
+					/* translators: 1: price of one week, 2: price of one day. */
+					__( '%1$s / week · %2$s / day', 'rentpilot' ),
+					each,
+					perDay
 				)
 			: sprintf(
-					/* translators: %s: price of one hour. */
-					__( '%s / hour', 'rentpilot' ),
-					money( amount / ( minutes / 60 ), true )
+					/* translators: 1: price of one month, 2: price of one day. */
+					__( '%1$s / month · %2$s / day', 'rentpilot' ),
+					each,
+					perDay
 				);
+	};
 
 	const selectId = `${ idPrefix }-return-time`;
 
