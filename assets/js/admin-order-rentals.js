@@ -2,10 +2,10 @@
  * Rental status and actions in the order items table.
  *
  * Custom code because no core component fits per-item rental actions inside the order form:
- * - sends each action (pickup, return, settlement…) with AJAX, like WooCommerce's refund
+ * - sends each action (pickup, return, completion…) with AJAX, like WooCommerce's refund
  *   button, so the order form itself is never submitted, then reloads to show the new state;
- * - opens and closes the settlement form, like WooCommerce's refund form in the same table;
- * - shows the deposit refund while the merchant types the late and damage fees;
+ * - asks for confirmation when a button has a data-confirm text;
+ * - opens and closes panels (data-toggle), like WooCommerce's refund form in the same table;
  * - stops Enter in the rental fields from submitting the order form.
  * Events are delegated from the document because WooCommerce re-renders the items table with
  * AJAX (after editing items, adding fees…).
@@ -17,56 +17,6 @@
 	const config = window.rentpilotOrderRentals;
 	if ( ! config ) {
 		return;
-	}
-
-	/**
-	 * Format an amount like WooCommerce prices.
-	 *
-	 * @param {number} value  Amount.
-	 * @param {string} symbol Currency symbol.
-	 * @return {string} Formatted amount.
-	 */
-	function money( value, symbol ) {
-		const fixed = Math.abs( value ).toFixed( config.money.decimals );
-		const parts = fixed.split( '.' );
-		parts[ 0 ] = parts[ 0 ].replace(
-			/\B(?=(\d{3})+(?!\d))/g,
-			config.money.thousand
-		);
-		const number = parts.join( config.money.decimal );
-		return config.money.format
-			.replace( '%1$s', symbol )
-			.replace( '%2$s', number );
-	}
-
-	/**
-	 * Number in a field of a rental block.
-	 *
-	 * @param {Element} block Rental block.
-	 * @param {string}  field Field key.
-	 * @return {number} Value, 0 when empty or negative.
-	 */
-	function amount( block, field ) {
-		const input = block.querySelector( '[data-field="' + field + '"]' );
-		const value = input ? parseFloat( input.value ) : 0;
-		return isNaN( value ) || value < 0 ? 0 : value;
-	}
-
-	/**
-	 * Refund to the customer for the current fees.
-	 *
-	 * @param {Element} block Rental block.
-	 * @return {Object|null} Output element and refund, or null without a settlement form.
-	 */
-	function refund( block ) {
-		const output = block.querySelector( '[data-refund]' );
-		if ( ! output ) {
-			return null;
-		}
-		const deposit = parseFloat( output.dataset.deposit ) || 0;
-		const charges =
-			amount( block, 'late_fee' ) + amount( block, 'damage_fee' );
-		return { output, value: Math.max( 0, deposit - charges ) };
 	}
 
 	/**
@@ -170,20 +120,12 @@
 		if ( 'cancel' === op && ! window.confirm( config.messages.cancel ) ) {
 			return;
 		}
-		if ( 'settle' === op ) {
-			const current = refund( block );
-			const symbol = current ? current.output.dataset.symbol : '';
-			if (
-				// eslint-disable-next-line no-alert
-				! window.confirm(
-					config.messages.settle.replace(
-						'%s',
-						money( current ? current.value : 0, symbol )
-					)
-				)
-			) {
-				return;
-			}
+		if (
+			button.dataset.confirm &&
+			// eslint-disable-next-line no-alert
+			! window.confirm( button.dataset.confirm )
+		) {
+			return;
 		}
 
 		const data = new window.FormData();
@@ -265,7 +207,7 @@
 	}
 
 	/**
-	 * Open or close a settlement panel.
+	 * Open or close a panel, such as a settlement form.
 	 *
 	 * @param {Element}           block  Rental block.
 	 * @param {HTMLButtonElement} button Toggle button.
@@ -360,14 +302,4 @@
 		}
 	} );
 
-	document.addEventListener( 'input', function ( event ) {
-		const block = blockOf( event.target );
-		const current = block ? refund( block ) : null;
-		if ( current ) {
-			current.output.textContent = money(
-				current.value,
-				current.output.dataset.symbol
-			);
-		}
-	} );
 } )();

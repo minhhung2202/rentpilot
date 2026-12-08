@@ -260,19 +260,4 @@ final class QuoteSummary {
 		}
 		return $units;
 	}
-
-	/**
-	 * Shortest rental length, in minutes, that a duration discount starts at. Date rentals are
-	 * charged per started unit, so a "2 weeks" discount already applies from the 8th day.
-	 *
-	 * @param string $unit Base unit: hour, day, week or month.
-	 * @param int    $min  Minimum length of the discount, in base units.
-	 * @return int Minutes.
-	 */
-	public static function discount_from( string $unit, int $min ): int {
-		if ( 'hour' === $unit || ! isset( RentalSettings::UNIT_MINUTES[ $unit ] ) ) {
-			return $min * 60;
-		}
-		return ( max( 1, $min ) - 1 ) * RentalSettings::UNIT_MINUTES[ $unit ] + 1440;
-	}
 }

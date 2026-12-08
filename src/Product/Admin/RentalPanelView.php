@@ -36,10 +36,31 @@ final class RentalPanelView {
 		echo '<div id="rentpilot-product-data" class="panel woocommerce_options_panel hidden rentpilot-panel">';
 
 		$this->pricing_section( $settings['pricing'] );
-		$this->tiers_section( $settings['pricing'] );
+
+		/**
+		 * Fires after the pricing fields of the Rental product data panel. Add-ons print their
+		 * groups with the view's field helpers.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param RentalPanelView      $view     Panel view.
+		 * @param array<string, mixed> $settings Settings shown in the panel.
+		 * @param \WC_Product          $product  Product being edited.
+		 */
+		do_action( 'rentpilot_product_panel_after_pricing', $this, $settings, $product );
+
 		$this->rules_section( $settings['rules'], (int) $settings['units'] );
-		$this->deposit_section( $settings['deposit'] );
-		$this->late_fee_section( $settings['late_fee'] );
+
+		/**
+		 * Fires after the booking rules of the Rental product data panel.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param RentalPanelView      $view     Panel view.
+		 * @param array<string, mixed> $settings Settings shown in the panel.
+		 * @param \WC_Product          $product  Product being edited.
+		 */
+		do_action( 'rentpilot_product_panel_after_rules', $this, $settings, $product );
 
 		/**
 		 * Fires at the end of the Rental product data panel, to add fields.
@@ -120,81 +141,6 @@ final class RentalPanelView {
 	}
 
 	/**
-	 * Duration discount table.
-	 *
-	 * @param array<string, mixed> $pricing Pricing settings.
-	 */
-	private function tiers_section( array $pricing ): void {
-		$this->open_group( __( 'Discounts for longer rentals', 'rentpilot' ) );
-
-		echo '<div class="form-field rentpilot-tiers">';
-		echo '<p class="rentpilot-help">' . esc_html__( 'Give a percentage off when the rental lasts at least this long, counted in the "Rented by" unit. For example 10% off from 7 days.', 'rentpilot' ) . '</p>';
-		echo '<table class="widefat striped rentpilot-tiers__table"><thead><tr>';
-		$from_labels = $this->tier_from_labels();
-		printf(
-			'<th scope="col" class="rentpilot-tiers__from" data-label-hour="%1$s" data-label-day="%2$s" data-label-week="%3$s" data-label-month="%4$s">%5$s</th>',
-			esc_attr( $from_labels['hour'] ),
-			esc_attr( $from_labels['day'] ),
-			esc_attr( $from_labels['week'] ),
-			esc_attr( $from_labels['month'] ),
-			esc_html( $from_labels[ $pricing['base_unit'] ] ?? $from_labels['day'] )
-		);
-		echo '<th scope="col">' . esc_html__( 'Discount (%)', 'rentpilot' ) . '</th>';
-		echo '<td></td></tr></thead><tbody class="rentpilot-tiers__rows">';
-
-		foreach ( array_values( (array) $pricing['tiers'] ) as $index => $tier ) {
-			$this->tier_row( (string) $index, (string) ( $tier['min'] ?? '' ), (string) ( $tier['discount'] ?? '' ) );
-		}
-
-		echo '</tbody></table>';
-		echo '<button type="button" class="button rentpilot-tiers__add">' . esc_html__( 'Add discount', 'rentpilot' ) . '</button>';
-
-		echo '<template id="rentpilot-tier-template">';
-		$this->tier_row( '__INDEX__', '', '' );
-		echo '</template>';
-		echo '</div>';
-
-		$this->close_group();
-	}
-
-	/**
-	 * One row of the discount table.
-	 *
-	 * @param string $index    Row index, or a placeholder in the template.
-	 * @param string $min      Minimum length.
-	 * @param string $discount Discount percentage.
-	 */
-	private function tier_row( string $index, string $min, string $discount ): void {
-		$min_path      = "pricing.tiers.{$index}.min";
-		$discount_path = "pricing.tiers.{$index}.discount";
-
-		echo '<tr>';
-		echo '<td>';
-		printf(
-			'<label class="screen-reader-text" for="%1$s">%2$s</label><input type="number" min="2" step="1" id="%1$s" name="%3$s" value="%4$s"%5$s />',
-			esc_attr( $this->id( $min_path ) ),
-			esc_html__( 'Minimum rental length', 'rentpilot' ),
-			esc_attr( $this->name( $min_path ) ),
-			esc_attr( $min ),
-			$this->error_attributes_html( $min_path ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in error_attributes_html().
-		);
-		$this->error_message( $min_path );
-		echo '</td><td>';
-		printf(
-			'<label class="screen-reader-text" for="%1$s">%2$s</label><input type="text" inputmode="decimal" class="wc_input_decimal" id="%1$s" name="%3$s" value="%4$s"%5$s />',
-			esc_attr( $this->id( $discount_path ) ),
-			esc_html__( 'Discount (%)', 'rentpilot' ),
-			esc_attr( $this->name( $discount_path ) ),
-			esc_attr( '' === $discount ? '' : wc_format_localized_decimal( $discount ) ),
-			$this->error_attributes_html( $discount_path ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in error_attributes_html().
-		);
-		$this->error_message( $discount_path );
-		echo '</td><td>';
-		echo '<button type="button" class="button-link button-link-delete rentpilot-tiers__remove">' . esc_html__( 'Remove', 'rentpilot' ) . '</button>';
-		echo '</td></tr>';
-	}
-
-	/**
 	 * Booking rules and units.
 	 *
 	 * @param array<string, mixed> $rules Rules settings.
@@ -227,69 +173,18 @@ final class RentalPanelView {
 	}
 
 	/**
-	 * Security deposit.
-	 *
-	 * @param array<string, mixed> $deposit Deposit settings.
-	 */
-	private function deposit_section( array $deposit ): void {
-		$this->open_group( __( 'Security deposit', 'rentpilot' ) );
-
-		$this->select(
-			'deposit.type',
-			__( 'Deposit', 'rentpilot' ),
-			$deposit['type'],
-			array(
-				'none'    => __( 'No deposit', 'rentpilot' ),
-				'fixed'   => __( 'Fixed amount', 'rentpilot' ),
-				'percent' => __( 'Percentage of the rental price', 'rentpilot' ),
-			),
-			'',
-			'rentpilot-deposit-amount'
-		);
-		$this->price( 'deposit.amount', __( 'Deposit amount', 'rentpilot' ), $deposit['amount'], __( 'An amount in your store currency, or a percentage.', 'rentpilot' ), 'rentpilot-deposit-amount' );
-
-		$this->close_group();
-	}
-
-	/**
-	 * Late fee.
-	 *
-	 * @param array<string, mixed> $late_fee Late fee settings.
-	 */
-	private function late_fee_section( array $late_fee ): void {
-		$this->open_group( __( 'Late returns', 'rentpilot' ) );
-
-		$this->select(
-			'late_fee.type',
-			__( 'Late fee', 'rentpilot' ),
-			$late_fee['type'],
-			array(
-				'none' => __( 'No late fee', 'rentpilot' ),
-				'hour' => __( 'Per started hour late', 'rentpilot' ),
-				'day'  => __( 'Per started day late', 'rentpilot' ),
-			),
-			__( 'Calculated from the actual return time when the item is marked as returned.', 'rentpilot' ),
-			'rentpilot-late-fee-fields'
-		);
-		$this->price( 'late_fee.amount', __( 'Late fee amount', 'rentpilot' ) . ' (' . get_woocommerce_currency_symbol() . ')', $late_fee['amount'], '', 'rentpilot-late-fee-fields' );
-		$this->number( 'late_fee.grace_minutes', __( 'Grace period (minutes)', 'rentpilot' ), $late_fee['grace_minutes'], __( 'No fee is charged for returns this many minutes late.', 'rentpilot' ), 0, 'rentpilot-late-fee-fields' );
-
-		$this->close_group();
-	}
-
-	/**
 	 * Open a titled group of fields.
 	 *
 	 * @param string $title Group title.
 	 */
-	private function open_group( string $title ): void {
+	public function open_group( string $title ): void {
 		echo '<div class="options_group rentpilot-group"><h4 class="rentpilot-group__title">' . esc_html( $title ) . '</h4>';
 	}
 
 	/**
 	 * Close a group of fields.
 	 */
-	private function close_group(): void {
+	public function close_group(): void {
 		echo '</div>';
 	}
 
@@ -302,7 +197,7 @@ final class RentalPanelView {
 	 * @param string $description   Help text.
 	 * @param string $wrapper_class Extra wrapper class.
 	 */
-	private function price( string $path, string $label, $value, string $description = '', string $wrapper_class = '' ): void {
+	public function price( string $path, string $label, $value, string $description = '', string $wrapper_class = '' ): void {
 		woocommerce_wp_text_input(
 			array(
 				'id'                => $this->id( $path ),
@@ -329,7 +224,7 @@ final class RentalPanelView {
 	 * @param int    $min           Smallest allowed value.
 	 * @param string $wrapper_class Extra wrapper class.
 	 */
-	private function number( string $path, string $label, $value, string $description = '', int $min = 0, string $wrapper_class = '' ): void {
+	public function number( string $path, string $label, $value, string $description = '', int $min = 0, string $wrapper_class = '' ): void {
 		woocommerce_wp_text_input(
 			array(
 				'id'                => $this->id( $path ),
@@ -361,7 +256,7 @@ final class RentalPanelView {
 	 * @param array<string, string>     $attributes    Extra HTML attributes.
 	 * @param string                    $wrapper_class Class of the field wrapper.
 	 */
-	private function select( string $path, string $label, string $value, array $options, string $description = '', string $toggles = '', array $attributes = array(), string $wrapper_class = '' ): void {
+	public function select( string $path, string $label, string $value, array $options, string $description = '', string $toggles = '', array $attributes = array(), string $wrapper_class = '' ): void {
 		$attributes = $this->error_attributes( $path ) + $attributes;
 		if ( '' !== $toggles ) {
 			$attributes['data-rentpilot-toggle'] = $toggles;
@@ -393,7 +288,7 @@ final class RentalPanelView {
 	 * @param int                   $min         Smallest allowed value.
 	 * @param string                $description Help text.
 	 */
-	private function duration( string $path, string $label, array $duration, array $units, int $min, string $description = '' ): void {
+	public function duration( string $path, string $label, array $duration, array $units, int $min, string $description = '' ): void {
 		$value_path = "{$path}.value";
 		$unit_path  = "{$path}.unit";
 
@@ -432,7 +327,7 @@ final class RentalPanelView {
 	 *
 	 * @param string $path Dotted field path.
 	 */
-	private function error_message( string $path ): void {
+	public function error_message( string $path ): void {
 		if ( ! isset( $this->errors[ $path ] ) ) {
 			return;
 		}
@@ -465,7 +360,7 @@ final class RentalPanelView {
 	 * @param string $path Dotted field path.
 	 * @return string
 	 */
-	private function error_attributes_html( string $path ): string {
+	public function error_attributes_html( string $path ): string {
 		$html = '';
 		foreach ( $this->error_attributes( $path ) as $name => $value ) {
 			$html .= ' ' . esc_attr( $name ) . '="' . esc_attr( $value ) . '"';
@@ -479,7 +374,7 @@ final class RentalPanelView {
 	 * @param string $path Dotted field path.
 	 * @return string
 	 */
-	private function id( string $path ): string {
+	public function id( string $path ): string {
 		return ProductPanel::FIELD . '_' . str_replace( '.', '_', $path );
 	}
 
@@ -489,7 +384,7 @@ final class RentalPanelView {
 	 * @param string $path Dotted field path.
 	 * @return string
 	 */
-	private function name( string $path ): string {
+	public function name( string $path ): string {
 		return ProductPanel::FIELD . '[' . implode( '][', explode( '.', $path ) ) . ']';
 	}
 
@@ -498,7 +393,7 @@ final class RentalPanelView {
 	 *
 	 * @return array<string, string>
 	 */
-	private function unit_labels(): array {
+	public function unit_labels(): array {
 		return array(
 			'hour'  => __( 'Hours', 'rentpilot' ),
 			'day'   => __( 'Days', 'rentpilot' ),
@@ -508,25 +403,11 @@ final class RentalPanelView {
 	}
 
 	/**
-	 * Header of the discount table's first column, per base unit.
-	 *
-	 * @return array<string, string>
-	 */
-	private function tier_from_labels(): array {
-		return array(
-			'hour'  => __( 'From (hours)', 'rentpilot' ),
-			'day'   => __( 'From (days)', 'rentpilot' ),
-			'week'  => __( 'From (weeks)', 'rentpilot' ),
-			'month' => __( 'From (months)', 'rentpilot' ),
-		);
-	}
-
-	/**
 	 * Labels of units allowed for buffers and notice periods.
 	 *
 	 * @return array<string, string>
 	 */
-	private function short_unit_labels(): array {
+	public function short_unit_labels(): array {
 		return array_intersect_key( $this->unit_labels(), array_flip( RentalSettings::SHORT_UNITS ) );
 	}
 }

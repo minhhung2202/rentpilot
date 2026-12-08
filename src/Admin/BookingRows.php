@@ -18,7 +18,7 @@ use RentPilot\Rental\Booking;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Turns bookings into rows for the Rentals list and calendar: product, order, customer, times
+ * Turns bookings into rows for the Rentals list (and add-on views): product, order, customer, times
  * in the store timezone and flags. The orders of a page are loaded with one query (HPOS-safe);
  * bookings of a deleted order still get a row.
  */
@@ -77,7 +77,7 @@ final class BookingRows {
 
 			$row = array(
 				'id'           => $booking->id,
-				'status'       => $booking->status,
+				'status'       => $booking->is_late( $now ) ? Booking::STATUS_OVERDUE : $booking->status,
 				'missed'       => MissedPickups::is_reported( $booking, $order, $now ),
 				'qty'          => $booking->qty,
 				'product_id'   => $booking->product_id,
@@ -96,7 +96,7 @@ final class BookingRows {
 			);
 
 			/**
-			 * Filters a booking row of the Rentals admin list and calendar.
+			 * Filters a booking row of the Rentals admin list.
 			 *
 			 * @since 1.0.0
 			 *

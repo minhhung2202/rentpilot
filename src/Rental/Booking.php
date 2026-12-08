@@ -219,13 +219,28 @@ final class Booking {
 	}
 
 	/**
-	 * Status to show: the stored status, or MISSED_PICKUP for a missed pickup.
+	 * Whether the items are still with the customer after the rental end, before an overdue
+	 * check (if any) has stored the overdue status.
+	 *
+	 * @param \DateTimeImmutable $now Current time.
+	 * @return bool
+	 */
+	public function is_late( \DateTimeImmutable $now ): bool {
+		return self::STATUS_PICKED_UP === $this->status && $this->end <= $now;
+	}
+
+	/**
+	 * Status to show: the stored status, MISSED_PICKUP for a missed pickup, or STATUS_OVERDUE
+	 * for items not brought back in time.
 	 *
 	 * @param \DateTimeImmutable $now Current time.
 	 * @return string
 	 */
 	public function display_status( \DateTimeImmutable $now ): string {
-		return $this->is_missed_pickup( $now ) ? self::MISSED_PICKUP : $this->status;
+		if ( $this->is_missed_pickup( $now ) ) {
+			return self::MISSED_PICKUP;
+		}
+		return $this->is_late( $now ) ? self::STATUS_OVERDUE : $this->status;
 	}
 
 	/**

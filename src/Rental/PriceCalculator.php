@@ -71,7 +71,17 @@ final class PriceCalculator {
 		$base_units = self::count( $minutes, $base_unit );
 		$package    = $this->package( $pricing, $base_unit );
 
-		$discount     = $this->tier_discount( (array) ( $pricing['tiers'] ?? array() ), $base_units );
+		/**
+		 * Filters the long-rental discount of a rental, in percent off its price in base units. A
+		 * discount never stacks on longer-unit prices: the cheaper of the two is charged.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param float                $discount   Discount in percent. Default 0.
+		 * @param array<string, mixed> $settings   Rental settings.
+		 * @param float                $base_units Length in base units.
+		 */
+		$discount     = min( 100.0, max( 0.0, (float) apply_filters( 'rentpilot_length_discount', 0.0, $settings, $base_units ) ) );
 		$base_only    = $this->base_mix( $base_units, $base_unit, $rates[ $base_unit ], $package );
 		$discounted   = $base_only['price'] * ( 1 - $discount / 100 );
 		$longer_units = $this->cheapest_mix( $minutes, array_reverse( array_keys( $rates ) ), $rates, $package );
@@ -102,7 +112,17 @@ final class PriceCalculator {
 		// Rounded per item, so a cart line (item price × quantity) always matches the quote.
 		$per_item = $this->money( max( 0.0, $price ) / $quantity );
 		$rental   = round( $per_item * $quantity, $this->decimals );
-		$deposit  = round( $this->money( $this->deposit( (array) ( $settings['deposit'] ?? array() ), $per_item ) ) * $quantity, $this->decimals );
+		/**
+		 * Filters the security deposit of one item. RentPilot itself charges none.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param float                $deposit  Deposit of one item.
+		 * @param array<string, mixed> $settings Rental settings.
+		 * @param float                $per_item Rental price of one item.
+		 */
+		$deposit = max( 0.0, (float) apply_filters( 'rentpilot_deposit', 0.0, $settings, $per_item ) );
+		$deposit = round( $this->money( $deposit ) * $quantity, $this->decimals );
 
 		$breakdown = array(
 			'package' => $mix['package'] ? $package : null,
@@ -298,48 +318,5 @@ final class PriceCalculator {
 	 */
 	private function cheaper( array $current, array $candidate ): array {
 		return $candidate['price'] < $current['price'] ? $candidate : $current;
-	}
-
-	/**
-	 * Duration discount for a length: the tier with the highest minimum the length reaches.
-	 *
-	 * @param array<int, mixed> $tiers      Tiers (min in base units, discount in percent).
-	 * @param float             $base_units Length in base units.
-	 * @return float Discount in percent, 0 when none applies.
-	 */
-	private function tier_discount( array $tiers, float $base_units ): float {
-		$best_min = 0;
-		$discount = 0.0;
-		foreach ( $tiers as $tier ) {
-			$min = (int) ( $tier['min'] ?? 0 );
-			if ( $min > 0 && $min <= $base_units && $min > $best_min ) {
-				$best_min = $min;
-				$discount = min( 100.0, max( 0.0, (float) ( $tier['discount'] ?? 0 ) ) );
-			}
-		}
-		return $discount;
-	}
-
-	/**
-	 * Security deposit of one item: a fixed amount, or a percentage of the item's rental price.
-	 *
-	 * @param array<string, mixed> $deposit  Deposit settings.
-	 * @param float                $per_item Rental price of one item.
-	 * @return float
-	 */
-	private function deposit( array $deposit, float $per_item ): float {
-		$amount = $deposit['amount'] ?? '';
-		if ( ! is_numeric( $amount ) ) {
-			return 0.0;
-		}
-
-		switch ( $deposit['type'] ?? 'none' ) {
-			case 'fixed':
-				return (float) $amount;
-			case 'percent':
-				return $per_item * (float) $amount / 100;
-			default:
-				return 0.0;
-		}
 	}
 }

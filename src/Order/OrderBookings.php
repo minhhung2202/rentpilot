@@ -8,7 +8,6 @@
 namespace RentPilot\Order;
 
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
-use RentPilot\Cart\DepositFees;
 use RentPilot\Cart\RentalLine;
 use RentPilot\Frontend\PeriodText;
 use RentPilot\Product\RentalProduct;
@@ -18,7 +17,6 @@ use RentPilot\Rental\BookingRepository;
 use RentPilot\Rental\BookingRules;
 use RentPilot\Rental\HoldService;
 use RentPilot\Rental\PeriodFactory;
-use RentPilot\Rental\PriceCalculator;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -68,12 +66,7 @@ final class OrderBookings {
 	const META_BOOKING_ID = '_rentpilot_booking_id';
 
 	/**
-	 * Order item meta: security deposit of the item.
-	 */
-	const META_DEPOSIT = '_rentpilot_deposit';
-
-	/**
-	 * Line and fee item meta: cart item key, linking a deposit fee to its rental line.
+	 * Line item meta: cart item key of the rental line, so add-ons can link fee lines to it.
 	 */
 	const META_LINE = '_rentpilot_line';
 
@@ -102,23 +95,14 @@ final class OrderBookings {
 	private $bookings;
 
 	/**
-	 * Prices.
-	 *
-	 * @var PriceCalculator
-	 */
-	private $prices;
-
-	/**
 	 * Create the order integration.
 	 *
 	 * @param HoldService       $holds    Holds and reservations.
 	 * @param BookingRepository $bookings Bookings storage.
-	 * @param PriceCalculator   $prices   Prices.
 	 */
-	public function __construct( HoldService $holds, BookingRepository $bookings, PriceCalculator $prices ) {
+	public function __construct( HoldService $holds, BookingRepository $bookings ) {
 		$this->holds    = $holds;
 		$this->bookings = $bookings;
-		$this->prices   = $prices;
 	}
 
 	/**
@@ -126,7 +110,6 @@ final class OrderBookings {
 	 */
 	public function register(): void {
 		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'add_line_item_meta' ), 10, 3 );
-		add_action( 'woocommerce_checkout_create_order_fee_item', array( $this, 'add_fee_item_meta' ), 10, 3 );
 
 		add_action( 'woocommerce_checkout_order_processed', array( $this, 'reserve_classic' ), 10, 3 );
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'reserve_store_api' ) );
@@ -158,32 +141,13 @@ final class OrderBookings {
 			return;
 		}
 
-		$quote = $this->prices->quote( $line->settings(), $period->minutes(), $line->qty() );
-
 		$item->add_meta_data( self::META_START, $line->start(), true );
 		$item->add_meta_data( self::META_END, $line->end(), true );
 		$item->add_meta_data( self::META_START_GMT, $period->start()->format( BookingRepository::DATETIME ), true );
 		$item->add_meta_data( self::META_END_GMT, $period->end()->format( BookingRepository::DATETIME ), true );
 		$item->add_meta_data( self::META_USES_TIME, $line->uses_time() ? 'yes' : 'no', true );
 		$item->add_meta_data( self::META_HOLD_ID, (string) $line->hold_id(), true );
-		$item->add_meta_data( self::META_DEPOSIT, (string) ( null === $quote ? 0 : $quote->deposit() ), true );
 		$item->add_meta_data( self::META_LINE, (string) $key, true );
-		// The late-fee rule that applies is the one the customer ordered under.
-		$item->add_meta_data( RentalItem::META_LATE_FEE_RULE, (array) ( $line->settings()['late_fee'] ?? array() ), true );
-	}
-
-	/**
-	 * Link a deposit fee to its rental line.
-	 *
-	 * @param \WC_Order_Item_Fee $item    Fee item.
-	 * @param string             $fee_key Fee key.
-	 * @param object             $fee     Fee from the cart.
-	 */
-	public function add_fee_item_meta( $item, $fee_key, $fee ): void {
-		$id = (string) ( $fee->id ?? $fee_key );
-		if ( 0 === strpos( $id, DepositFees::FEE_PREFIX ) ) {
-			$item->add_meta_data( self::META_LINE, substr( $id, strlen( DepositFees::FEE_PREFIX ) ), true );
-		}
 	}
 
 	/**
@@ -432,19 +396,7 @@ final class OrderBookings {
 				self::META_USES_TIME,
 				self::META_HOLD_ID,
 				self::META_BOOKING_ID,
-				self::META_DEPOSIT,
 				self::META_LINE,
-				RentalItem::META_LATE_FEE_RULE,
-				RentalItem::META_LATE_FEE_CALCULATED,
-				RentalItem::META_LATE_FEE,
-				RentalItem::META_DAMAGE_FEE,
-				RentalItem::META_DAMAGE_NOTE,
-				RentalItem::META_DEPOSIT_KEPT,
-				RentalItem::META_DEPOSIT_REFUNDED,
-				RentalItem::META_REFUND_ID,
-				RentalItem::META_REFUND_VIA_GATEWAY,
-				RentalItem::META_OWED,
-				RentalItem::META_PAYMENT_ORDER_ID,
 				RentalItem::META_CANCELLED,
 				self::DISPLAY_KEY . '0',
 				self::DISPLAY_KEY . '1',

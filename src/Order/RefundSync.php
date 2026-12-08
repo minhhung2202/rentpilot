@@ -103,18 +103,6 @@ final class RefundSync {
 					/* translators: %s: product name. */
 					sprintf( __( 'A refund was deleted, but the rental of %s stays cancelled. Book it again if the customer still needs it.', 'rentpilot' ), $rental->item()->get_name() )
 				);
-				continue;
-			}
-			if ( (string) absint( $refund_id ) !== $rental->value( RentalItem::META_REFUND_ID ) ) {
-				continue;
-			}
-			try {
-				$this->actions->reopen( $rental );
-			} catch ( LifecycleException $e ) {
-				$order->add_order_note(
-					/* translators: 1: product name, 2: error message. */
-					sprintf( __( 'The settlement of %1$s could not be reopened: %2$s', 'rentpilot' ), $rental->item()->get_name(), $e->getMessage() )
-				);
 			}
 		}
 	}

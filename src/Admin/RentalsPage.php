@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Adds "Rentals" under the WooCommerce menu (no top-level menu), built like WooCommerce ›
- * Orders: a list table of rentals and a calendar tab.
+ * Orders: a list table of rentals; add-ons can add tabs.
  */
 final class RentalsPage {
 
@@ -113,7 +113,16 @@ final class RentalsPage {
 	 * Before the screen prints: screen options and the list table.
 	 */
 	public function load(): void {
-		if ( 'calendar' === self::arg( 'tab' ) ) {
+		$tab = self::tab();
+		if ( 'list' !== $tab ) {
+			/**
+			 * Fires when a Rentals screen tab added by an add-on loads, before any output.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param string $tab Tab key.
+			 */
+			do_action( 'rentpilot_rentals_page_load', $tab );
 			return;
 		}
 		// Like core list screens: drop the list form's nonce fields from the address.
@@ -153,32 +162,36 @@ final class RentalsPage {
 	 * Print the page.
 	 */
 	public function render(): void {
-		$tab = 'calendar' === self::arg( 'tab' ) ? 'calendar' : 'list';
+		$tab  = self::tab();
+		$tabs = self::tabs();
 
 		echo '<div class="wrap rentpilot-rentals">';
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Rentals', 'rentpilot' ) . '</h1>';
 		echo '<hr class="wp-header-end" />';
 
-		echo '<nav class="nav-tab-wrapper woo-nav-tab-wrapper" aria-label="' . esc_attr__( 'Rentals screens', 'rentpilot' ) . '">';
-		$tabs = array(
-			'list'     => array( __( 'List', 'rentpilot' ), self::url() ),
-			'calendar' => array( __( 'Calendar', 'rentpilot' ), add_query_arg( 'tab', 'calendar', self::url() ) ),
-		);
-		foreach ( $tabs as $key => $item ) {
-			printf(
-				'<a href="%1$s" class="nav-tab%2$s"%3$s>%4$s</a>',
-				esc_url( $item[1] ),
-				$key === $tab ? ' nav-tab-active' : '',
-				$key === $tab ? ' aria-current="page"' : '',
-				esc_html( $item[0] )
-			);
+		if ( count( $tabs ) > 1 ) {
+			echo '<nav class="nav-tab-wrapper woo-nav-tab-wrapper" aria-label="' . esc_attr__( 'Rentals screens', 'rentpilot' ) . '">';
+			foreach ( $tabs as $key => $label ) {
+				printf(
+					'<a href="%1$s" class="nav-tab%2$s"%3$s>%4$s</a>',
+					esc_url( 'list' === $key ? self::url() : add_query_arg( 'tab', $key, self::url() ) ),
+					$key === $tab ? ' nav-tab-active' : '',
+					$key === $tab ? ' aria-current="page"' : '',
+					esc_html( $label )
+				);
+			}
+			echo '</nav>';
 		}
-		echo '</nav>';
 
-		if ( 'calendar' === $tab ) {
-			$mode = 'week' === self::arg( 'mode' ) ? 'week' : 'month';
-			$date = RentalsQuery::is_date( self::arg( 'date' ) ) ? self::arg( 'date' ) : (string) wp_date( 'Y-m-d' );
-			( new RentalsCalendar( $this->query ) )->render( $mode, $date, absint( self::arg( 'product' ) ) );
+		if ( 'list' !== $tab ) {
+			/**
+			 * Prints a Rentals screen tab added by an add-on.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param string $tab Tab key.
+			 */
+			do_action( 'rentpilot_rentals_page_tab', $tab );
 		} elseif ( null !== $this->table ) {
 			$this->table->views();
 			echo '<form method="get">';
@@ -197,7 +210,7 @@ final class RentalsPage {
 		 *
 		 * @since 1.0.0
 		 *
-		 * @param string $tab Current tab: list or calendar.
+		 * @param string $tab Current tab: list, or a tab added by an add-on.
 		 */
 		do_action( 'rentpilot_rentals_page', $tab );
 	}
@@ -213,6 +226,41 @@ final class RentalsPage {
 		}
 		// WooCommerce admin styles hold the order-status badges reused for rental statuses.
 		wp_enqueue_style( 'rentpilot-admin-rentals', RENTPILOT_URL . 'assets/css/admin-rentals.css', array( 'woocommerce_admin_styles' ), RENTPILOT_VERSION );
+	}
+
+	/**
+	 * Tabs of the Rentals screen: key => label. "list" always comes first.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function tabs(): array {
+		/**
+		 * Filters the tabs of the Rentals screen. Add-ons add theirs and print them on
+		 * `rentpilot_rentals_page_tab`.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param array<string, string> $tabs Tab key => label.
+		 */
+		$tabs = (array) apply_filters( 'rentpilot_rentals_page_tabs', array() );
+		$list = array( 'list' => __( 'List', 'rentpilot' ) );
+		foreach ( $tabs as $key => $label ) {
+			$key = sanitize_key( (string) $key );
+			if ( '' !== $key && ! isset( $list[ $key ] ) ) {
+				$list[ $key ] = (string) $label;
+			}
+		}
+		return $list;
+	}
+
+	/**
+	 * Current tab, "list" when unknown.
+	 *
+	 * @return string
+	 */
+	private static function tab(): string {
+		$tab = sanitize_key( self::arg( 'tab' ) );
+		return isset( self::tabs()[ $tab ] ) ? $tab : 'list';
 	}
 
 	/**

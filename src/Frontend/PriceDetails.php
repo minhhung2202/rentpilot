@@ -71,7 +71,7 @@ final class PriceDetails {
 	}
 
 	/**
-	 * Text lines: rental length limits, duration discounts, longer-unit prices, then the deposit.
+	 * Text lines: rental length limits, offers, longer-unit prices, then the deposit.
 	 *
 	 * @param RentalProduct $product Product.
 	 * @return string[]
@@ -87,9 +87,18 @@ final class PriceDetails {
 			$lines[] = $limits;
 		}
 
-		foreach ( self::discount_tiers( $settings ) as $tier ) {
-			/* translators: 1: discount percentage, 2: rental length, such as "2 hours". */
-			$lines[] = sprintf( __( '%1$s%% off for %2$s or more', 'rentpilot' ), wc_format_localized_decimal( (string) $tier['discount'] ), UnitLabels::count( $unit, $tier['min'] ) );
+		/**
+		 * Filters the offer lines shown under the price of a rental product, after its length
+		 * limits, such as long-rental discounts.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param string[]             $offers   Plain-text lines.
+		 * @param RentalProduct        $product  Product.
+		 * @param array<string, mixed> $settings Rental settings.
+		 */
+		foreach ( (array) apply_filters( 'rentpilot_price_detail_offers', array(), $product, $settings ) as $offer ) {
+			$lines[] = (string) $offer;
 		}
 
 		$max_minutes = BookingRules::for_product( $product )->max_minutes( $settings );
@@ -114,11 +123,6 @@ final class PriceDetails {
 			$lines[] = $cap;
 		}
 
-		$deposit = BookingForm::deposit_text( $settings );
-		if ( '' !== $deposit ) {
-			$lines[] = $deposit;
-		}
-
 		/**
 		 * Filters the lines shown under the price of a rental product.
 		 *
@@ -128,31 +132,6 @@ final class PriceDetails {
 		 * @param RentalProduct $product Product.
 		 */
 		return array_map( 'strval', (array) apply_filters( 'rentpilot_price_details', $lines, $product ) );
-	}
-
-	/**
-	 * Duration discounts that apply, shortest first.
-	 *
-	 * @param array<string, mixed> $settings Rental settings.
-	 * @return array<int, array{min: int, discount: float}> Tiers: `min` in base units, `discount` in percent.
-	 */
-	public static function discount_tiers( array $settings ): array {
-		$tiers = array();
-		foreach ( (array) ( $settings['pricing']['tiers'] ?? array() ) as $tier ) {
-			if ( is_array( $tier ) && (int) ( $tier['min'] ?? 0 ) > 0 && (float) ( $tier['discount'] ?? 0 ) > 0 ) {
-				$tiers[] = array(
-					'min'      => (int) $tier['min'],
-					'discount' => (float) $tier['discount'],
-				);
-			}
-		}
-		usort(
-			$tiers,
-			static function ( array $a, array $b ): int {
-				return $a['min'] <=> $b['min'];
-			}
-		);
-		return $tiers;
 	}
 
 	/**

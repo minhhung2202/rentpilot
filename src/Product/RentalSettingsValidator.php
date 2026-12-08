@@ -36,11 +36,9 @@ final class RentalSettingsValidator {
 		$defaults     = RentalSettings::defaults();
 
 		$settings = array(
-			'pricing'  => $this->pricing( (array) ( $input['pricing'] ?? array() ) ),
-			'rules'    => $this->rules( (array) ( $input['rules'] ?? array() ), $defaults['rules'] ),
-			'units'    => $this->integer( $input['units'] ?? 1, 'units', 1, 9999 ),
-			'deposit'  => $this->deposit( (array) ( $input['deposit'] ?? array() ) ),
-			'late_fee' => $this->late_fee( (array) ( $input['late_fee'] ?? array() ) ),
+			'pricing' => $this->pricing( (array) ( $input['pricing'] ?? array() ) ),
+			'rules'   => $this->rules( (array) ( $input['rules'] ?? array() ), $defaults['rules'] ),
+			'units'   => $this->integer( $input['units'] ?? 1, 'units', 1, 9999 ),
 		);
 
 		return array(
@@ -86,55 +84,7 @@ final class RentalSettingsValidator {
 			'base_unit'   => $base_unit,
 			'rates'       => $rates,
 			'first_hours' => $first_hours,
-			'tiers'       => $this->tiers( (array) ( $input['tiers'] ?? array() ) ),
 		);
-	}
-
-	/**
-	 * Duration discount tiers. Empty rows are dropped; the result is sorted by minimum length.
-	 *
-	 * @param array<int|string, mixed> $rows Submitted rows.
-	 * @return list<array{min: int, discount: float}>
-	 */
-	private function tiers( array $rows ): array {
-		$tiers = array();
-		$seen  = array();
-
-		foreach ( array_values( $rows ) as $index => $row ) {
-			$row      = (array) $row;
-			$min      = trim( (string) ( $row['min'] ?? '' ) );
-			$discount = trim( (string) ( $row['discount'] ?? '' ) );
-			if ( '' === $min && '' === $discount ) {
-				continue;
-			}
-
-			$min_value      = $this->integer( $min, "pricing.tiers.{$index}.min", 2, 9999 );
-			$discount_value = $this->decimal( $discount, "pricing.tiers.{$index}.discount" );
-
-			if ( '' === $discount_value || (float) $discount_value <= 0 || (float) $discount_value >= 100 ) {
-				$this->errors[ "pricing.tiers.{$index}.discount" ] = __( 'Enter a discount between 0 and 100 percent.', 'rentpilot' );
-				continue;
-			}
-			if ( isset( $seen[ $min_value ] ) ) {
-				$this->errors[ "pricing.tiers.{$index}.min" ] = __( 'Another discount already starts at this length.', 'rentpilot' );
-				continue;
-			}
-
-			$seen[ $min_value ] = true;
-			$tiers[]            = array(
-				'min'      => $min_value,
-				'discount' => (float) $discount_value,
-			);
-		}
-
-		usort(
-			$tiers,
-			static function ( array $a, array $b ): int {
-				return $a['min'] <=> $b['min'];
-			}
-		);
-
-		return $tiers;
 	}
 
 	/**
@@ -161,65 +111,6 @@ final class RentalSettingsValidator {
 		}
 
 		return $rules;
-	}
-
-	/**
-	 * Deposit section.
-	 *
-	 * @param array<string, mixed> $input Submitted deposit.
-	 * @return array{type: string, amount: string}
-	 */
-	private function deposit( array $input ): array {
-		$type   = $this->choice( $input['type'] ?? 'none', RentalSettings::DEPOSIT_TYPES, 'deposit.type', 'none' );
-		$amount = $this->decimal( $input['amount'] ?? '', 'deposit.amount' );
-
-		if ( 'none' === $type ) {
-			unset( $this->errors['deposit.amount'] );
-			return array(
-				'type'   => 'none',
-				'amount' => '',
-			);
-		}
-		if ( '' === $amount || (float) $amount <= 0 ) {
-			$this->errors['deposit.amount'] = __( 'Enter a deposit amount greater than zero.', 'rentpilot' );
-		} elseif ( 'percent' === $type && (float) $amount > 100 ) {
-			$this->errors['deposit.amount'] = __( 'A percentage deposit cannot be more than 100%.', 'rentpilot' );
-		}
-
-		return array(
-			'type'   => $type,
-			'amount' => $amount,
-		);
-	}
-
-	/**
-	 * Late fee section.
-	 *
-	 * @param array<string, mixed> $input Submitted late fee.
-	 * @return array{type: string, amount: string, grace_minutes: int}
-	 */
-	private function late_fee( array $input ): array {
-		$type   = $this->choice( $input['type'] ?? 'none', RentalSettings::LATE_FEE_TYPES, 'late_fee.type', 'none' );
-		$amount = $this->decimal( $input['amount'] ?? '', 'late_fee.amount' );
-		$grace  = $this->integer( $input['grace_minutes'] ?? 0, 'late_fee.grace_minutes', 0, 10080 );
-
-		if ( 'none' === $type ) {
-			unset( $this->errors['late_fee.amount'], $this->errors['late_fee.grace_minutes'] );
-			return array(
-				'type'          => 'none',
-				'amount'        => '',
-				'grace_minutes' => 0,
-			);
-		}
-		if ( '' === $amount || (float) $amount <= 0 ) {
-			$this->errors['late_fee.amount'] = __( 'Enter a late fee greater than zero.', 'rentpilot' );
-		}
-
-		return array(
-			'type'          => $type,
-			'amount'        => $amount,
-			'grace_minutes' => $grace,
-		);
 	}
 
 	/**

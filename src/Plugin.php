@@ -27,6 +27,13 @@ final class Plugin {
 	private static $instance = null;
 
 	/**
+	 * Shared services, for add-ons that hook in on `rentpilot_loaded`. Set in boot().
+	 *
+	 * @var array{bookings: Rental\BookingRepository, availability: Rental\AvailabilityService, calculator: Rental\PriceCalculator, quotes: Rental\QuoteService, rentals: Order\RentalActions}|null
+	 */
+	private $services = null;
+
+	/**
 	 * Get (and boot) the single instance.
 	 *
 	 * @return Plugin
@@ -70,36 +77,27 @@ final class Plugin {
 		( new Frontend\BookingForm() )->register();
 		( new Frontend\PriceDetails( $calculator ) )->register();
 		( new Cart\CartItems( $holds, $calculator ) )->register();
-		( new Cart\DepositFees( $calculator ) )->register();
 		( new Cart\StoreApi( $quotes ) )->register();
-		$orders = new Order\OrderBookings( $holds, $bookings, $calculator );
+		$orders = new Order\OrderBookings( $holds, $bookings );
 		$orders->register();
 
-		$rentals = new Order\RentalActions( $bookings, new Rental\Lifecycle( $bookings, $availability ), Rental\LateFee::for_store() );
+		$rentals = new Order\RentalActions( $bookings, new Rental\Lifecycle( $bookings, $availability ) );
 		$rentals->register();
+
+		$this->services = array(
+			'bookings'     => $bookings,
+			'availability' => $availability,
+			'calculator'   => $calculator,
+			'quotes'       => $quotes,
+			'rentals'      => $rentals,
+		);
 		( new Order\RefundSync( $rentals ) )->register();
-		( new Order\OrderCompletion( $bookings ) )->register();
 		if ( is_admin() ) {
 			( new Admin\OrderRentals( $rentals ) )->register();
 			( new Admin\RentalsPage( new Admin\RentalsQuery( $bookings, new Admin\BookingRows( $availability ) ) ) )->register();
-			( new Admin\DashboardWidget( $bookings ) )->register();
 		}
-		( new Email\Emails( $bookings ) )->register();
+		( new Email\OrderEmailDetails( $bookings ) )->register();
 		( new Account\RentalsTab( $bookings ) )->register();
-		$notifier = new Email\Notifier( $bookings );
-
-		add_action(
-			Order\RentalActions::OVERDUE_HOOK,
-			static function () use ( $rentals, $notifier ): void {
-				$now = Order\RentalActions::now();
-				$rentals->check_overdue( $now );
-				$rentals->check_missed_pickups( $now );
-				$notifier->run( $now );
-			},
-			10,
-			0
-		);
-
 		add_action(
 			self::CLEANUP_HOOK,
 			static function () use ( $holds, $orders ): void {
@@ -122,13 +120,70 @@ final class Plugin {
 	}
 
 	/**
-	 * Schedule the hourly cleanup of expired cart holds and the hourly overdue check, once.
+	 * Booking repository.
+	 *
+	 * @return Rental\BookingRepository
+	 */
+	public function bookings(): Rental\BookingRepository {
+		return $this->service( 'bookings' );
+	}
+
+	/**
+	 * Availability service.
+	 *
+	 * @return Rental\AvailabilityService
+	 */
+	public function availability(): Rental\AvailabilityService {
+		return $this->service( 'availability' );
+	}
+
+	/**
+	 * Price calculator of the store.
+	 *
+	 * @return Rental\PriceCalculator
+	 */
+	public function calculator(): Rental\PriceCalculator {
+		return $this->service( 'calculator' );
+	}
+
+	/**
+	 * Quote service.
+	 *
+	 * @return Rental\QuoteService
+	 */
+	public function quotes(): Rental\QuoteService {
+		return $this->service( 'quotes' );
+	}
+
+	/**
+	 * Rental actions on order items (pickup, return, cancel).
+	 *
+	 * @return Order\RentalActions
+	 */
+	public function rentals(): Order\RentalActions {
+		return $this->service( 'rentals' );
+	}
+
+	/**
+	 * A shared service, once WooCommerce is active.
+	 *
+	 * @param string $id Service ID.
+	 * @return mixed
+	 * @throws \LogicException When called before the plugin booted with WooCommerce.
+	 */
+	private function service( string $id ) {
+		if ( null === $this->services ) {
+			throw new \LogicException( 'RentPilot services are available from the rentpilot_loaded action on.' );
+		}
+		return $this->services[ $id ];
+	}
+
+	/**
+	 * Schedule the hourly cleanup of expired cart holds and unpaid orders, once.
 	 */
 	public function schedule_cleanup(): void {
-		foreach ( array( self::CLEANUP_HOOK, Order\RentalActions::OVERDUE_HOOK ) as $hook ) {
-			if ( false === wp_next_scheduled( $hook ) ) {
-				wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', $hook );
-			}
+		if ( false === wp_next_scheduled( self::CLEANUP_HOOK ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::CLEANUP_HOOK );
 		}
 	}
 

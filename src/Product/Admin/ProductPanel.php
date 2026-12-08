@@ -100,6 +100,18 @@ final class ProductPanel {
 		$result = ( new RentalSettingsValidator() )->validate( $input );
 
 		/**
+		 * Filters the validated rental settings, so add-ons validate the fields they add to the
+		 * panel: they add their settings and any errors (keyed by dotted field path).
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param array{settings: array<string, mixed>, errors: array<string, string>} $result  Validated settings and errors.
+		 * @param array<string, mixed>                                                 $input   Submitted settings, sanitized.
+		 * @param RentalProduct                                                        $product Product.
+		 */
+		$result = self::checked_result( apply_filters( 'rentpilot_validate_rental_settings', $result, $input, $product ), $result );
+
+		/**
 		 * Filters the validation errors of submitted rental settings.
 		 *
 		 * Keys are dotted field paths (such as `pricing.rates.day`), values are messages.
@@ -126,7 +138,9 @@ final class ProductPanel {
 			return;
 		}
 
-		RentalSettings::set( $product, $result['settings'] );
+		// Keep the settings of an add-on that is not active right now.
+		$stored = $product->get_meta( RentalSettings::META_KEY );
+		RentalSettings::set( $product, RentalSettings::keep_unknown( $result['settings'], is_array( $stored ) ? $stored : array() ) );
 
 		/**
 		 * Fires after valid rental settings were set on a product (before the product is saved).
@@ -150,6 +164,23 @@ final class ProductPanel {
 
 		wp_enqueue_style( 'rentpilot-admin-product', RENTPILOT_URL . 'assets/css/admin-product.css', array( 'woocommerce_admin_styles' ), RENTPILOT_VERSION );
 		wp_enqueue_script( 'rentpilot-admin-product', RENTPILOT_URL . 'assets/js/admin-product.js', array( 'jquery', 'wc-admin-product-meta-boxes' ), RENTPILOT_VERSION, true );
+	}
+
+	/**
+	 * A filtered validation result, or the unfiltered one when a filter broke its shape.
+	 *
+	 * @param mixed                                                                $filtered Filtered result.
+	 * @param array{settings: array<string, mixed>, errors: array<string, string>} $fallback Unfiltered result.
+	 * @return array{settings: array<string, mixed>, errors: array<string, string>}
+	 */
+	private static function checked_result( $filtered, array $fallback ): array {
+		if ( ! is_array( $filtered ) || ! is_array( $filtered['settings'] ?? null ) || ! is_array( $filtered['errors'] ?? null ) ) {
+			return $fallback;
+		}
+		return array(
+			'settings' => $filtered['settings'],
+			'errors'   => array_map( 'strval', $filtered['errors'] ),
+		);
 	}
 
 	/**

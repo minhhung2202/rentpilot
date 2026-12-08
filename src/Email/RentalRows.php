@@ -49,29 +49,6 @@ final class RentalRows {
 	}
 
 	/**
-	 * Sample rows for the email preview in WooCommerce › Settings › Emails.
-	 *
-	 * @param string $when "upcoming", "started" (pickup passed, still running) or "ended".
-	 * @return list<array{name: string, qty: int, pickup: string, return: string}>
-	 */
-	public static function sample( string $when = 'upcoming' ): array {
-		$starts = array(
-			'upcoming' => 'tomorrow 10:00',
-			'started'  => 'yesterday 10:00',
-			'ended'    => '-4 days 10:00',
-		);
-		$start  = new \DateTimeImmutable( $starts[ $when ] ?? $starts['upcoming'], wp_timezone() );
-		return array(
-			array(
-				'name'   => __( 'Camera kit', 'rentpilot' ),
-				'qty'    => 1,
-				'pickup' => PeriodText::date_time( $start ),
-				'return' => PeriodText::date_time( $start->modify( '+2 days' ) ),
-			),
-		);
-	}
-
-	/**
 	 * Pickup and return hours as text, empty when open all day.
 	 *
 	 * @param StoreSchedule $schedule Schedule that applies to the rentals.
