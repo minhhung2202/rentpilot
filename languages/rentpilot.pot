@@ -3,13 +3,13 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: RentPilot – Rental System for WooCommerce 0.1.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/rp-fix\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/rentpilot\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-08T04:45:39+00:00\n"
+"POT-Creation-Date: 2026-12-08T06:18:06+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rentpilot\n"
@@ -763,7 +763,6 @@ msgid "If you have already returned the items, please ignore this email or conta
 msgstr ""
 
 #: src/Email/PickupNotRecordedNotice.php:26
-#: src/Email/PickupNotRecordedNotice.php:76
 msgid "Rental pickup not recorded"
 msgstr ""
 
@@ -771,8 +770,12 @@ msgstr ""
 msgid "Sent to the store when a pickup time has passed and no pickup was recorded, while the rental is still running."
 msgstr ""
 
-#: src/Email/PickupNotRecordedNotice.php:67
+#: src/Email/PickupNotRecordedNotice.php:68
 msgid "[{site_title}]: Rental pickups not recorded"
+msgstr ""
+
+#: src/Email/PickupNotRecordedNotice.php:77
+msgid "Rental pickups not recorded"
 msgstr ""
 
 #: src/Email/PickupReminder.php:22
