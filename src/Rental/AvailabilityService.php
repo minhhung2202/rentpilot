@@ -92,11 +92,33 @@ final class AvailabilityService {
 	 * @return bool
 	 */
 	public function is_overbooked( Booking $booking, array $settings, ?\DateTimeImmutable $now = null ): bool {
-		$now  = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
-		$from = $booking->start;
-		$to   = $booking->blocked_until > $booking->start ? $booking->blocked_until : $booking->end;
-		$all  = $this->bookings->find_blocking( $booking->product_id, $from, $to, $now );
-		return self::peak_usage( self::to_intervals( $all, $now ), $from->getTimestamp(), $to->getTimestamp() ) > self::units( $settings );
+		$now               = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		list( $from, $to ) = self::blocked_window( $booking );
+		return $this->is_overbooked_in( $booking, $settings, $this->intervals( $booking->product_id, $from, $to, $now ) );
+	}
+
+	/**
+	 * Whether more items are booked than the product has while a booking blocks its items,
+	 * from blocking intervals already read (see intervals()) that cover the booking's window.
+	 *
+	 * @param Booking                                     $booking   Booking.
+	 * @param array<string, mixed>                        $settings  Rental settings of the product.
+	 * @param list<array{start: int, end: int, qty: int}> $intervals Blocking intervals of the product.
+	 * @return bool
+	 */
+	public function is_overbooked_in( Booking $booking, array $settings, array $intervals ): bool {
+		list( $from, $to ) = self::blocked_window( $booking );
+		return self::peak_usage( $intervals, $from->getTimestamp(), $to->getTimestamp() ) > self::units( $settings );
+	}
+
+	/**
+	 * When a booking blocks its items: from its start to its blocked-until time (or its end).
+	 *
+	 * @param Booking $booking Booking.
+	 * @return array{0: \DateTimeImmutable, 1: \DateTimeImmutable}
+	 */
+	public static function blocked_window( Booking $booking ): array {
+		return array( $booking->start, $booking->blocked_until > $booking->start ? $booking->blocked_until : $booking->end );
 	}
 
 	/**

@@ -500,8 +500,8 @@ final class OrderBookings {
 	private function restore_order( \WC_Order $order ): void {
 		$now = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		foreach ( $this->bookings->find_by_order( $order->get_id() ) as $booking ) {
-			$item = $order->get_item( $booking->order_item_id );
-			if ( Booking::STATUS_CANCELLED !== $booking->status || ! $item instanceof \WC_Order_Item_Product || '' !== (string) $item->get_meta( RentalItem::META_CANCELLED ) ) {
+			$item = OrderBatch::line( $order, $booking->order_item_id );
+			if ( Booking::STATUS_CANCELLED !== $booking->status || null === $item || '' !== (string) $item->get_meta( RentalItem::META_CANCELLED ) ) {
 				continue;
 			}
 

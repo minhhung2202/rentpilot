@@ -531,12 +531,21 @@ final class RentalActions {
 	 * @return int Rentals marked overdue.
 	 */
 	public function check_overdue( ?\DateTimeImmutable $now = null ): int {
-		$now    = $now ?? self::now();
-		$marked = 0;
-		foreach ( $this->bookings->find_past_end( $now ) as $booking ) {
-			$order = wc_get_order( $booking->order_id );
-			$item  = $order instanceof \WC_Order ? $order->get_item( $booking->order_item_id ) : null;
-			if ( ! $order instanceof \WC_Order || ! $item instanceof \WC_Order_Item_Product ) {
+		$now      = $now ?? self::now();
+		$marked   = 0;
+		$bookings = $this->bookings->find_past_end( $now );
+		$orders   = OrderBatch::load(
+			array_map(
+				static function ( Booking $booking ): int {
+					return $booking->order_id;
+				},
+				$bookings
+			)
+		);
+		foreach ( $bookings as $booking ) {
+			$order = $orders[ $booking->order_id ] ?? null;
+			$item  = null === $order ? null : OrderBatch::line( $order, $booking->order_item_id );
+			if ( null === $order || null === $item ) {
 				continue;
 			}
 			$rental = new RentalItem( $order, $item );
@@ -592,15 +601,16 @@ final class RentalActions {
 		}
 
 		$reported = 0;
+		$orders   = OrderBatch::load( array_keys( $by_order ) );
 		foreach ( $by_order as $order_id => $bookings ) {
-			$order = wc_get_order( $order_id );
-			if ( ! $order instanceof \WC_Order || ! MissedPickups::reports_order( $order ) ) {
+			$order = $orders[ $order_id ] ?? null;
+			if ( null === $order || ! MissedPickups::reports_order( $order ) ) {
 				continue;
 			}
 			$missed = array();
 			foreach ( $bookings as $booking ) {
-				$item = $order->get_item( $booking->order_item_id );
-				if ( $item instanceof \WC_Order_Item_Product && $this->claim_missed_pickup( $booking, $now ) ) {
+				$item = OrderBatch::line( $order, $booking->order_item_id );
+				if ( null !== $item && $this->claim_missed_pickup( $booking, $now ) ) {
 					$order->add_order_note(
 						/* translators: %s: product name. */
 						sprintf( __( 'Missed pickup: the rental of %s has ended and no pickup was recorded. Record the pickup if the customer took the items, otherwise cancel the rental.', 'rentpilot' ), $item->get_name() )

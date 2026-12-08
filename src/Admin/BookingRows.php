@@ -8,6 +8,7 @@
 namespace RentPilot\Admin;
 
 use RentPilot\Order\MissedPickups;
+use RentPilot\Order\OrderBatch;
 use RentPilot\Order\OrderBookings;
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
@@ -48,22 +49,27 @@ final class BookingRows {
 	 * @return list<array<string, mixed>>
 	 */
 	public function rows( array $bookings, \DateTimeImmutable $now, array $late_products = array() ): array {
-		$orders   = $this->orders( $bookings );
-		$products = array();
-		$rows     = array();
+		$orders    = OrderBatch::load(
+			array_map(
+				static function ( Booking $booking ): int {
+					return $booking->order_id;
+				},
+				$bookings
+			)
+		);
+		$products  = $this->products( $bookings );
+		$intervals = $this->late_intervals( $bookings, $late_products, $products, $now );
+		$rows      = array();
 
 		foreach ( $bookings as $booking ) {
-			if ( ! array_key_exists( $booking->product_id, $products ) ) {
-				$products[ $booking->product_id ] = wc_get_product( $booking->product_id );
-			}
-			$product = $products[ $booking->product_id ];
+			$product = $products[ $booking->product_id ] ?? null;
 			$order   = $orders[ $booking->order_id ] ?? null;
-			$item    = null === $order ? null : $order->get_item( $booking->order_item_id );
+			$item    = null === $order ? null : OrderBatch::line( $order, $booking->order_item_id );
 
 			$conflict = Booking::STATUS_RESERVED === $booking->status
-				&& in_array( $booking->product_id, $late_products, true )
+				&& isset( $intervals[ $booking->product_id ] )
 				&& $product instanceof RentalProduct
-				&& $this->availability->is_overbooked( $booking, RentalSettings::get( $product ), $now );
+				&& $this->availability->is_overbooked_in( $booking, RentalSettings::get( $product ), $intervals[ $booking->product_id ] );
 
 			$uses_time = $item instanceof \WC_Order_Item_Product ? 'yes' === $item->get_meta( OrderBookings::META_USES_TIME ) : true;
 			// A rental booked by the day ends at the next local midnight; show its last day, as the order does.
@@ -104,41 +110,70 @@ final class BookingRows {
 	}
 
 	/**
-	 * The orders of some bookings, by ID, in one query.
+	 * The products of some bookings, by ID, read with one query (with their meta).
 	 *
 	 * @param Booking[] $bookings Bookings.
-	 * @return array<int, \WC_Order>
+	 * @return array<int, \WC_Product|null>
 	 */
-	private function orders( array $bookings ): array {
-		$ids = array_values(
-			array_unique(
-				array_filter(
-					array_map(
-						static function ( Booking $booking ): int {
-							return $booking->order_id;
-						},
-						$bookings
-					)
-				)
-			)
-		);
+	private function products( array $bookings ): array {
+		$ids = array();
+		foreach ( $bookings as $booking ) {
+			$ids[ $booking->product_id ] = $booking->product_id;
+		}
 		if ( array() === $ids ) {
 			return array();
 		}
-
-		$orders = wc_get_orders(
+		$products = array();
+		$found    = wc_get_products(
 			array(
-				'post__in' => $ids,
-				'limit'    => -1,
-				'type'     => 'shop_order',
-				'status'   => array_keys( wc_get_order_statuses() ),
+				'include' => array_values( $ids ),
+				'limit'   => -1,
+				'status'  => array_keys( get_post_statuses() ),
 			)
 		);
-		$by_id  = array();
-		foreach ( is_array( $orders ) ? $orders : array() as $order ) {
-			$by_id[ $order->get_id() ] = $order;
+		foreach ( is_array( $found ) ? $found : array() as $product ) {
+			if ( $product instanceof \WC_Product ) {
+				$products[ $product->get_id() ] = $product;
+			}
 		}
-		return $by_id;
+		foreach ( $ids as $id ) {
+			if ( ! isset( $products[ $id ] ) ) {
+				// Trashed or deleted: read on its own.
+				$product         = wc_get_product( $id );
+				$products[ $id ] = $product instanceof \WC_Product ? $product : null;
+			}
+		}
+		return $products;
+	}
+
+	/**
+	 * For each product with an item still out after its time, the bookings that block its items
+	 * during the reserved rentals of the rows, read with one query per product.
+	 *
+	 * @param Booking[]                    $bookings      Bookings.
+	 * @param int[]                        $late_products Products with an item still out after its time.
+	 * @param array<int, \WC_Product|null> $products      Products by ID.
+	 * @param \DateTimeImmutable           $now           Current time.
+	 * @return array<int, list<array{start: int, end: int, qty: int}>>
+	 */
+	private function late_intervals( array $bookings, array $late_products, array $products, \DateTimeImmutable $now ): array {
+		$windows = array();
+		foreach ( $bookings as $booking ) {
+			$id = $booking->product_id;
+			if ( Booking::STATUS_RESERVED !== $booking->status || ! in_array( $id, $late_products, true ) || ! ( $products[ $id ] ?? null ) instanceof RentalProduct ) {
+				continue;
+			}
+			list( $from, $to ) = AvailabilityService::blocked_window( $booking );
+			$windows[ $id ]    = isset( $windows[ $id ] )
+				? array( min( $windows[ $id ][0], $from ), max( $windows[ $id ][1], $to ) )
+				: array( $from, $to );
+		}
+
+		$intervals = array();
+		foreach ( $windows as $id => $window ) {
+			$intervals[ $id ] = $this->availability->intervals( $id, $window[0], $window[1], $now );
+		}
+		return $intervals;
 	}
 
 	/**

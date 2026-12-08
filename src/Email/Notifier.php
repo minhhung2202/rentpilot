@@ -8,6 +8,7 @@
 namespace RentPilot\Email;
 
 use RentPilot\Order\MissedPickups;
+use RentPilot\Order\OrderBatch;
 use RentPilot\Order\OrderBookings;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\Booking;
@@ -305,6 +306,7 @@ final class Notifier {
 					'offset' => $page * self::PAGE_SIZE,
 				)
 			);
+			$this->load_orders( $found['items'] );
 			foreach ( $found['items'] as $booking ) {
 				$target = $this->due( $kind, $booking, $now, $lead );
 				if ( null !== $target ) {
@@ -456,8 +458,8 @@ final class Notifier {
 		if ( 'pickup_late' === $kind && ! MissedPickups::reports_order( $order ) ) {
 			return null;
 		}
-		$item = $order->get_item( $booking->order_item_id );
-		if ( ! $item instanceof \WC_Order_Item_Product ) {
+		$item = OrderBatch::line( $order, $booking->order_item_id );
+		if ( null === $item ) {
 			return null;
 		}
 
@@ -466,14 +468,15 @@ final class Notifier {
 			if ( ! self::is_pickup_late( $booking, $item, $now ) ) {
 				return null;
 			}
-			if ( (string) wc_get_order_item_meta( $item->get_id(), self::META_PICKUP_LATE, true ) !== $target ) {
+			if ( (string) $item->get_meta( self::META_PICKUP_LATE ) !== $target ) {
 				return $target;
 			}
 			// Already reported: due again only when its email failed and the email is on.
-			$retry = $this->email_enabled && (string) wc_get_order_item_meta( $item->get_id(), self::META_PICKUP_LATE_RETRY, true ) === $target;
+			$retry = $this->email_enabled && (string) $item->get_meta( self::META_PICKUP_LATE_RETRY ) === $target;
 			return $retry ? $target : null;
 		}
-		if ( (string) wc_get_order_item_meta( $item->get_id(), self::meta_key( $kind ), true ) === $target ) {
+		// Read from the loaded item; claim() checks again under the lock.
+		if ( (string) $item->get_meta( self::meta_key( $kind ) ) === $target ) {
 			return null;
 		}
 		if ( 'overdue' === $kind ) {
@@ -627,6 +630,24 @@ final class Notifier {
 			'pickup_late' => self::META_PICKUP_LATE,
 		);
 		return $keys[ $kind ];
+	}
+
+	/**
+	 * Read the orders of some bookings that are not read yet, with one query.
+	 *
+	 * @param Booking[] $bookings Bookings.
+	 */
+	private function load_orders( array $bookings ): void {
+		$ids = array();
+		foreach ( $bookings as $booking ) {
+			if ( ! array_key_exists( $booking->order_id, $this->orders ) ) {
+				$ids[] = $booking->order_id;
+			}
+		}
+		$loaded = OrderBatch::load( $ids );
+		foreach ( $ids as $id ) {
+			$this->orders[ $id ] = $loaded[ $id ] ?? null;
+		}
 	}
 
 	/**
