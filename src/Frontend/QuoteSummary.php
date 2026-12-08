@@ -72,7 +72,7 @@ final class QuoteSummary {
 		}
 		if ( $quantity > 1 ) {
 			/* translators: 1: rental length, 2: number of items. */
-			$text = sprintf( __( '%1$s, %2$s', 'rentpilot' ), $text, sprintf( _n( '%d item', '%d items', $quantity, 'rentpilot' ), $quantity ) );
+			$text = sprintf( _x( '%1$s, %2$s', 'rental length and number of items', 'rentpilot' ), $text, sprintf( _n( '%d item', '%d items', $quantity, 'rentpilot' ), $quantity ) );
 		}
 		return $text;
 	}

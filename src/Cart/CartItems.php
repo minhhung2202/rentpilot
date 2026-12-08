@@ -436,7 +436,8 @@ final class CartItems {
 			$summary = new QuoteSummary(
 				static function ( float $price ) use ( $product ): float {
 					$args = array( 'price' => $price );
-					return (float) ( WC()->cart && WC()->cart->display_prices_including_tax()
+					$cart = self::cart();
+					return (float) ( null !== $cart && $cart->display_prices_including_tax()
 						? wc_get_price_including_tax( $product, $args )
 						: wc_get_price_excluding_tax( $product, $args ) );
 				},

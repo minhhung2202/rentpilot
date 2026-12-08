@@ -7,7 +7,7 @@
 import { createInterpolateElement, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-import { daysBetween, fromMinutes, toMinutes } from './dates';
+import { daysBetween, toMinutes } from './dates';
 
 /**
  * Start times that can be picked on the pickup day.
@@ -85,12 +85,40 @@ export function endTimes( {
 }
 
 /**
- * A rental length as text, such as "5 hours" or "1 hour 30 minutes".
+ * Minutes in one price unit; a month counts 30 days, as the price engine does.
+ */
+export const UNIT_MINUTES = { hour: 60, day: 1440, week: 10080, month: 43200 };
+
+/**
+ * A rental length as text, such as "5 hours", "1 hour 30 minutes", "3 days" or "2 months".
  *
  * @param {number} minutes Length in minutes.
+ * @param {string} unit    Price unit: "hour" counts hours and minutes, "day" whole days,
+ *                         "week" and "month" whole weeks or months, else days.
  * @return {string} Text.
  */
-export function lengthText( minutes ) {
+export function lengthText( minutes, unit = 'hour' ) {
+	if ( 'week' === unit && 0 === minutes % UNIT_MINUTES.week ) {
+		const count = minutes / UNIT_MINUTES.week;
+		return sprintf(
+			/* translators: %d: number of weeks. */
+			_n( '%d week', '%d weeks', count, 'rentpilot' ),
+			count
+		);
+	}
+	if ( 'month' === unit && 0 === minutes % UNIT_MINUTES.month ) {
+		const count = minutes / UNIT_MINUTES.month;
+		return sprintf(
+			/* translators: %d: number of months. */
+			_n( '%d month', '%d months', count, 'rentpilot' ),
+			count
+		);
+	}
+	if ( 'hour' !== unit ) {
+		const count = Math.round( minutes / 1440 );
+		/* translators: %d: number of days. */
+		return sprintf( _n( '%d day', '%d days', count, 'rentpilot' ), count );
+	}
 	const hours = Math.floor( minutes / 60 );
 	const rest = minutes % 60;
 	const parts = [];
@@ -365,9 +393,16 @@ export function TimePicker( {
  * @param {(end: number) => number} options.lengthOf  Rental length in minutes of a return time.
  * @param {Object[]}                options.discounts Discounts: { minutes, percent }.
  * @param {number}                  options.package   Starting package length in minutes; 0 without one.
+ * @param {boolean}                 options.longest   Whether to list the longest length; false when it is only where the list was cut.
  * @return {number[]} Positions, shortest first.
  */
-export function keyPositions( { ends, lengthOf, discounts, package: pack } ) {
+export function keyPositions( {
+	ends,
+	lengthOf,
+	discounts,
+	package: pack,
+	longest = true,
+} ) {
 	if ( ! ends.length ) {
 		return [];
 	}
@@ -386,7 +421,9 @@ export function keyPositions( { ends, lengthOf, discounts, package: pack } ) {
 			positions.push( position );
 		}
 	} );
-	positions.push( ends.length - 1 );
+	if ( longest ) {
+		positions.push( ends.length - 1 );
+	}
 	return [ ...new Set( positions ) ].sort( ( a, b ) => a - b ).slice( 0, 6 );
 }
 
@@ -414,48 +451,52 @@ export function bestPosition( positions, priced ) {
 }
 
 /**
- * Rental length: the key lengths with their real price, plus a stepper for any other length.
+ * Rental length: the key lengths with their real price, plus a select with every other length.
+ * Used by hourly rentals (return times) and daily rentals (return days) alike: the caller turns
+ * its return points into lengths and texts.
  *
- * @param {Object}                                        props            Props.
- * @param {number[]}                                      props.ends       Valid return times, minutes after midnight of the return day.
- * @param {string}                                        props.endTime    Chosen return time (`H:i`, may be `24:00`).
- * @param {(value: string) => void}                       props.onEndTime  Called with a return time.
- * @param {number}                                        props.offset     Minutes from pickup-day midnight to return-day midnight.
- * @param {string}                                        props.startTime  Pickup time.
- * @param {Object[]}                                      props.discounts  Discounts: { minutes, percent }.
- * @param {number[]}                                      props.positions  Key positions in `ends`.
- * @param {(Object|null)[]}                               props.priced     Price of each key position: { amount, bookable }, or null.
- * @param {boolean}                                       props.loading    Whether prices are loading.
- * @param {number}                                        props.best       Smart default position.
- * @param {number}                                        props.maxMinutes Longest rental; 0 when none.
- * @param {number|null}                                   props.closes     Closing time of the return day in minutes, or null.
- * @param {string}                                        props.returnDay  Return day as text.
- * @param {(amount: number, precise?: boolean) => string} props.money      Formats an amount; `precise` keeps decimals.
- * @param {?(() => void)}                                 props.onLaterDay Lets the customer pick a later return day; null when not allowed.
- * @param {string}                                        props.idPrefix   Prefix of element IDs, unique per form.
+ * @param {Object}                                        props             Props.
+ * @param {number[]}                                      props.lengths     Length in minutes of each return point, ascending.
+ * @param {number}                                        props.index       Chosen return point; -1 when none.
+ * @param {(position: number) => void}                    props.onPick      Called with a return point.
+ * @param {(position: number) => string}                  props.until       Return text of a point, such as "until 16:30".
+ * @param {(position: number) => string}                  props.optionText  Text of a point in the select.
+ * @param {string}                                        props.unit        Price unit: "hour", "day", "week" or "month".
+ * @param {?Object}                                       props.cut         Why the longest rental does not fit: { length, reason, free }; null when it does.
+ * @param {string}                                        props.selectLabel Label of the select, such as "Or return at".
+ * @param {string}                                        props.emptyText   Shown when no length fits.
+ * @param {Object[]}                                      props.discounts   Discounts: { minutes, percent }.
+ * @param {number[]}                                      props.positions   Key return points.
+ * @param {(Object|null)[]}                               props.priced      Price of each key point: { amount, bookable }, or null.
+ * @param {boolean}                                       props.loading     Whether prices are loading.
+ * @param {number}                                        props.best        Smart default point.
+ * @param {?number}                                       props.current     Price of the chosen length from the quote, or null.
+ * @param {(amount: number, precise?: boolean) => string} props.money       Formats an amount; `precise` keeps decimals.
+ * @param {?(() => void)}                                 props.onLaterDay  Lets the customer pick a later return day; null when not allowed.
+ * @param {string}                                        props.idPrefix    Prefix of element IDs, unique per form.
  * @return {Element} Picker.
  */
 export function LengthPicker( {
-	ends,
-	endTime,
-	onEndTime,
-	offset,
-	startTime,
+	lengths,
+	index,
+	onPick,
+	until,
+	optionText,
+	unit,
+	cut,
+	selectLabel,
+	emptyText,
 	discounts,
 	positions,
 	priced,
 	loading,
 	best,
-	maxMinutes,
-	closes,
-	returnDay,
+	current,
 	money,
 	onLaterDay,
 	idPrefix,
 } ) {
-	const from = toMinutes( startTime );
-	const lengthOf = ( end ) => offset + end - from;
-	const index = endTime ? ends.indexOf( toMinutes( endTime ) ) : -1;
+	const text = ( minutes ) => lengthText( minutes, unit );
 	const laterDay = onLaterDay && (
 		<button
 			type="button"
@@ -466,47 +507,19 @@ export function LengthPicker( {
 		</button>
 	);
 
-	if ( ! ends.length ) {
+	if ( ! lengths.length ) {
 		return (
 			<div className="rentpilot-length">
-				<p className="rentpilot-times__note">
-					{ __(
-						'No rental length fits from this pickup time. Please choose another time.',
-						'rentpilot'
-					) }
-				</p>
+				<p className="rentpilot-times__note">{ emptyText }</p>
 				{ laterDay }
 			</div>
 		);
 	}
 
-	const pick = ( position ) => onEndTime( fromMinutes( ends[ position ] ) );
-	const until = ( end ) =>
-		offset
-			? sprintf(
-					/* translators: 1: return time, 2: return day. */
-					__( 'until %1$s, %2$s', 'rentpilot' ),
-					fromMinutes( end ),
-					returnDay
-				)
-			: sprintf(
-					/* translators: %s: return time. */
-					__( 'until %s', 'rentpilot' ),
-					fromMinutes( end )
-				);
-
-	// The longest rental allowed does not fit on this day: say why.
-	const last = ends[ ends.length - 1 ];
-	const cut =
-		! offset && maxMinutes > 0 && lengthOf( last ) < maxMinutes
-			? { closing: null !== closes && last >= closes }
-			: null;
-
 	const rows = positions.map( ( position, row ) => {
-		const end = ends[ position ];
 		const price = priced[ row ];
 		const discount = discounts
-			.filter( ( item ) => item.minutes <= lengthOf( end ) )
+			.filter( ( item ) => item.minutes <= lengths[ position ] )
 			.pop();
 		let badge = '';
 		let note = '';
@@ -526,48 +539,54 @@ export function LengthPicker( {
 				note = sprintf(
 					/* translators: %s: rental length, such as "2 hours". */
 					__( 'same price as %s', 'rentpilot' ),
-					lengthText( lengthOf( ends[ same ] ) )
+					text( lengths[ same ] )
 				);
 			}
-		} else if ( discount && discount.minutes > lengthOf( ends[ 0 ] ) ) {
+		} else if ( discount && discount.minutes > lengths[ 0 ] ) {
 			badge = sprintf(
 				/* translators: %s: discount percentage. */
 				__( '−%s%%', 'rentpilot' ),
 				discount.percent
 			);
 		}
-		return { position, end, price, badge, note, isBest };
+		return { position, price, badge, note, isBest };
 	} );
 
 	// Nudge to the next discount, in money when both prices are known.
-	const length = index >= 0 ? lengthOf( ends[ index ] ) : 0;
+	const length = index >= 0 ? lengths[ index ] : 0;
 	const nextDiscount = discounts.find(
 		( item ) =>
 			item.minutes > length &&
-			ends.some( ( end ) => lengthOf( end ) >= item.minutes )
+			lengths.some( ( minutes ) => minutes >= item.minutes )
 	);
 	let nudge = null;
 	if ( nextDiscount && index >= 0 ) {
-		const target = ends.findIndex(
-			( end ) => lengthOf( end ) >= nextDiscount.minutes
+		const target = lengths.findIndex(
+			( item ) => item >= nextDiscount.minutes
 		);
-		const extra = lengthText( lengthOf( ends[ target ] ) - length );
+		const extra = text( lengths[ target ] - length );
 		const nowRow = rows.find( ( item ) => item.position === index );
 		const thenRow = rows.find( ( item ) => item.position === target );
+		// A length picked in the select has no key price: use the quote's.
+		const nowAmount =
+			nowRow && nowRow.price ? nowRow.price.amount : current;
 		const diff =
-			nowRow && thenRow && nowRow.price && thenRow.price
-				? thenRow.price.amount - nowRow.price.amount
+			null !== nowAmount &&
+			undefined !== nowAmount &&
+			thenRow &&
+			thenRow.price
+				? thenRow.price.amount - nowAmount
 				: null;
-		let text;
+		let message;
 		if ( null === diff ) {
-			text = sprintf(
+			message = sprintf(
 				/* translators: 1: extra rental length, such as "1 hour", 2: discount percentage. */
 				__( 'Rent %1$s longer to get %2$s%% off.', 'rentpilot' ),
 				extra,
 				nextDiscount.percent
 			);
 		} else if ( diff > 0 ) {
-			text = sprintf(
+			message = sprintf(
 				/* translators: 1: extra rental length, such as "2 hours", 2: extra price, 3: discount percentage. */
 				__(
 					'+%1$s for <strong>%2$s more</strong>, %3$s%% off.',
@@ -578,7 +597,7 @@ export function LengthPicker( {
 				nextDiscount.percent
 			);
 		} else if ( diff < 0 ) {
-			text = sprintf(
+			message = sprintf(
 				/* translators: 1: extra rental length, such as "1 hour", 2: saved amount, 3: discount percentage. */
 				__(
 					'+%1$s for <strong>%2$s less</strong>, %3$s%% off.',
@@ -589,7 +608,7 @@ export function LengthPicker( {
 				nextDiscount.percent
 			);
 		} else {
-			text = sprintf(
+			message = sprintf(
 				/* translators: 1: extra rental length, such as "1 hour", 2: discount percentage. */
 				__(
 					'+%1$s at <strong>no extra cost</strong>, %2$s%% off.',
@@ -600,15 +619,54 @@ export function LengthPicker( {
 			);
 		}
 		nudge = {
-			text: createInterpolateElement( text, { strong: <strong /> } ),
+			text: createInterpolateElement( message, { strong: <strong /> } ),
 			target,
 			action: sprintf(
 				/* translators: %s: rental length, such as "5 hours". */
 				__( 'Choose %s', 'rentpilot' ),
-				lengthText( lengthOf( ends[ target ] ) )
+				text( lengths[ target ] )
 			),
 		};
 	}
+
+	// Price per price unit; weeks and months add the price per day, to compare at a glance.
+	const perUnit = ( amount, minutes ) => {
+		if ( 'hour' === unit ) {
+			return sprintf(
+				/* translators: %s: price of one hour. */
+				__( '%s / hour', 'rentpilot' ),
+				money( amount / ( minutes / 60 ), true )
+			);
+		}
+		const perDay = money( amount / ( minutes / 1440 ), true );
+		if ( 'week' !== unit && 'month' !== unit ) {
+			/* translators: %s: price of one day. */
+			return sprintf( __( '%s / day', 'rentpilot' ), perDay );
+		}
+		const size = UNIT_MINUTES[ unit ];
+		if ( minutes % size ) {
+			return sprintf(
+				/* translators: 1: billed length, such as "1 month", 2: price of one day. */
+				__( 'billed as %1$s · %2$s / day', 'rentpilot' ),
+				text( Math.ceil( minutes / size ) * size ),
+				perDay
+			);
+		}
+		const each = money( amount / ( minutes / size ), true );
+		return 'week' === unit
+			? sprintf(
+					/* translators: 1: price of one week, 2: price of one day. */
+					__( '%1$s / week · %2$s / day', 'rentpilot' ),
+					each,
+					perDay
+				)
+			: sprintf(
+					/* translators: 1: price of one month, 2: price of one day. */
+					__( '%1$s / month · %2$s / day', 'rentpilot' ),
+					each,
+					perDay
+				);
+	};
 
 	const selectId = `${ idPrefix }-return-time`;
 
@@ -617,17 +675,8 @@ export function LengthPicker( {
 			<p className="rentpilot-step__hint">
 				{ __( 'Choose how long you need it.', 'rentpilot' ) }
 			</p>
-			{ cut && ! cut.closing && (
-				<p className="rentpilot-length__free">
-					{ sprintf(
-						/* translators: %s: time the next booking starts. */
-						__(
-							'Free until %s, the next booking starts then.',
-							'rentpilot'
-						),
-						fromMinutes( last )
-					) }
-				</p>
+			{ cut && cut.free && (
+				<p className="rentpilot-length__free">{ cut.free }</p>
 			) }
 
 			<fieldset
@@ -652,14 +701,12 @@ export function LengthPicker( {
 							id={ `${ idPrefix }-length-${ row.position }` }
 							name={ `${ idPrefix }-length-choice` }
 							checked={ row.position === index }
-							onChange={ () => pick( row.position ) }
+							onChange={ () => onPick( row.position ) }
 						/>
 						<span className="rentpilot-length__what">
-							<strong>
-								{ lengthText( lengthOf( row.end ) ) }
-							</strong>
+							<strong>{ text( lengths[ row.position ] ) }</strong>
 							<span className="rentpilot-length__until">
-								{ until( row.end ) }
+								{ until( row.position ) }
 								{ row.note ? ` · ${ row.note }` : '' }
 							</span>
 						</span>
@@ -680,15 +727,9 @@ export function LengthPicker( {
 										{ money( row.price.amount ) }
 									</strong>
 									<span className="rentpilot-length__per">
-										{ sprintf(
-											/* translators: %s: price of one hour. */
-											__( '%s / hour', 'rentpilot' ),
-											money(
-												row.price.amount /
-													( lengthOf( row.end ) /
-														60 ),
-												true
-											)
+										{ perUnit(
+											row.price.amount,
+											lengths[ row.position ]
 										) }
 									</span>
 								</>
@@ -703,22 +744,9 @@ export function LengthPicker( {
 				{ cut && (
 					<div className="rentpilot-length__option is-disabled">
 						<span className="rentpilot-length__what">
-							<strong>{ lengthText( maxMinutes ) }</strong>
+							<strong>{ text( cut.length ) }</strong>
 							<span className="rentpilot-length__until">
-								{ cut.closing
-									? sprintf(
-											/* translators: %s: closing time. */
-											__(
-												'past closing time (%s)',
-												'rentpilot'
-											),
-											fromMinutes( closes )
-										)
-									: sprintf(
-											/* translators: %s: time the next booking starts. */
-											__( 'booked from %s', 'rentpilot' ),
-											fromMinutes( last )
-										) }
+								{ cut.reason }
 							</span>
 						</span>
 					</div>
@@ -726,31 +754,27 @@ export function LengthPicker( {
 			</fieldset>
 
 			<p className="rentpilot-length__other">
-				<label htmlFor={ selectId }>
-					{ __( 'Or return at', 'rentpilot' ) }
-				</label>
+				<label htmlFor={ selectId }>{ selectLabel }</label>
 				<select
 					id={ selectId }
 					value={ index >= 0 ? String( index ) : '' }
 					onChange={ ( event ) =>
 						'' !== event.target.value &&
-						pick( Number( event.target.value ) )
+						onPick( Number( event.target.value ) )
 					}
 				>
 					{ index < 0 && (
 						<option value="">
-							{ __( 'Choose a return time', 'rentpilot' ) }
+							{ __( 'Choose a rental length', 'rentpilot' ) }
 						</option>
 					) }
-					{ ends.map( ( end, position ) => (
-						<option key={ end } value={ String( position ) }>
+					{ lengths.map( ( item, position ) => (
+						<option key={ position } value={ String( position ) }>
 							{ sprintf(
-								/* translators: 1: return time, such as "10:45" or "10:45, Wed, Dec 9", 2: rental length. */
+								/* translators: 1: return time or day, such as "10:45" or "Tue, Dec 29", 2: rental length. */
 								__( '%1$s · %2$s', 'rentpilot' ),
-								offset
-									? `${ fromMinutes( end ) }, ${ returnDay }`
-									: fromMinutes( end ),
-								lengthText( lengthOf( end ) )
+								optionText( position ),
+								text( item )
 							) }
 						</option>
 					) ) }
@@ -781,7 +805,7 @@ export function LengthPicker( {
 					<button
 						type="button"
 						className="rentpilot-length__nudge-action"
-						onClick={ () => pick( nudge.target ) }
+						onClick={ () => onPick( nudge.target ) }
 					>
 						{ nudge.action }
 					</button>

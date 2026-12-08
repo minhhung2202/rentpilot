@@ -257,9 +257,78 @@ final class OrderBookings {
 	 * @param mixed  $order    Order.
 	 */
 	public function maybe_restore( $order_id, $from, $to, $order ): void {
-		unset( $order_id, $from );
-		if ( $order instanceof \WC_Order && in_array( $to, self::ACTIVE_STATUSES, true ) ) {
-			$this->restore_order( $order );
+		unset( $order_id );
+		if ( ! $order instanceof \WC_Order || ! in_array( $to, self::ACTIVE_STATUSES, true ) ) {
+			return;
+		}
+		$this->restore_order( $order );
+		// Only when the order leaves an unpaid status, so later changes add no repeat notes.
+		if ( 'pending' !== $to && in_array( $from, array( 'pending', 'failed', 'checkout-draft' ), true ) ) {
+			$this->reclaim_items( $order );
+		}
+	}
+
+	/**
+	 * An unpaid order was paid (or put on hold) after its cart changed: the cart may have turned
+	 * the order's reservation back into a hold, or given it to a newer order. Reserve every rental
+	 * item that no longer has its own reservation again, if the items are still free; otherwise
+	 * leave a note for the store.
+	 *
+	 * @param \WC_Order $order Order.
+	 */
+	private function reclaim_items( \WC_Order $order ): void {
+		$now = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		foreach ( $order->get_items() as $item ) {
+			if ( ! $item instanceof \WC_Order_Item_Product || '' === (string) $item->get_meta( self::META_START ) || '' !== (string) $item->get_meta( RentalItem::META_CANCELLED ) ) {
+				continue;
+			}
+
+			$booking_id = absint( $item->get_meta( self::META_BOOKING_ID ) );
+			$booking    = $booking_id > 0 ? $this->bookings->get( $booking_id ) : null;
+			if ( null !== $booking && $booking->order_id === $order->get_id() && Booking::STATUS_HOLD !== $booking->status ) {
+				// Still this order's (reserved, picked up, … or cancelled, which restore_order() handles).
+				continue;
+			}
+
+			$product = $item->get_product();
+			if ( ! $product instanceof RentalProduct ) {
+				continue;
+			}
+			// The order is paid: only free items matter, not the booking rules. A free item is
+			// preferred over the reservation of another unpaid order, which is taken only when
+			// nothing else is free.
+			$other    = null !== $booking && Booking::STATUS_RESERVED === $booking->status && $booking->order_id > 0 ? $booking->order_id : 0;
+			$origin   = null;
+			$reserved = $this->reserve_item( $order, $item, $product, $now, $origin, false, $other > 0 ? 0 : $booking_id );
+			if ( null === $reserved && $other > 0 ) {
+				$reserved = $this->reserve_item( $order, $item, $product, $now, $origin, false, $booking_id );
+				$previous = null === $reserved ? false : wc_get_order( $other );
+				if ( $previous instanceof \WC_Order ) {
+					$previous->add_order_note(
+						sprintf(
+							/* translators: 1: product name, 2: order number. */
+							__( '%1$s was given to the paid order #%2$s and is no longer reserved for this order.', 'rentpilot' ),
+							$item->get_name(),
+							$order->get_order_number()
+						)
+					);
+				}
+			}
+			if ( null === $reserved ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: %s: product name. */
+						__( '%s is no longer free for the rental period of this order. Please check the booking.', 'rentpilot' ),
+						$item->get_name()
+					)
+				);
+				continue;
+			}
+
+			$item->update_meta_data( self::META_BOOKING_ID, (string) $reserved->id );
+			$item->save();
+			/** This action is documented in src/Order/OrderBookings.php */
+			do_action( 'rentpilot_booking_reserved', $reserved, $order );
 		}
 	}
 
@@ -280,20 +349,39 @@ final class OrderBookings {
 	 * abandoned checkout does not block them for good. WooCommerce cancels such orders itself
 	 * only when stock management is on. Orders created in the admin are left alone, like
 	 * WooCommerce does. Runs from WP-Cron; the order itself is not changed.
+	 *
+	 * Only orders that still hold reserved items are looked at, so old pending orders whose
+	 * items were already released (or that never had rentals) never crowd out new ones.
 	 */
 	public function release_unpaid_orders(): void {
-		$orders = wc_get_orders(
-			array(
-				'status'       => array( 'pending' ),
-				'date_created' => '<' . ( time() - HoldService::hold_minutes() * MINUTE_IN_SECONDS ),
-				'limit'        => 100,
-				'orderby'      => 'date',
-				'order'        => 'ASC',
-			)
-		);
-		foreach ( (array) $orders as $order ) {
-			if ( $order instanceof \WC_Order && in_array( $order->get_created_via(), array( 'checkout', 'store-api' ), true ) ) {
-				$this->release( $order->get_id(), $order );
+		$cutoff   = time() - HoldService::hold_minutes() * MINUTE_IN_SECONDS;
+		$after_id = 0;
+		$page     = 200;
+
+		// At most 50 pages (10,000 orders with reserved items) per run.
+		for ( $round = 0; $round < 50; $round++ ) {
+			$ids = $this->bookings->reserved_order_ids( $after_id, $page );
+			if ( array() === $ids ) {
+				return;
+			}
+			$after_id = (int) max( $ids );
+
+			$orders = wc_get_orders(
+				array(
+					'post__in'     => $ids,
+					'status'       => array( 'pending' ),
+					'date_created' => '<' . $cutoff,
+					'limit'        => -1,
+				)
+			);
+			foreach ( (array) $orders as $order ) {
+				if ( $order instanceof \WC_Order && in_array( $order->get_created_via(), array( 'checkout', 'store-api' ), true ) ) {
+					$this->release( $order->get_id(), $order );
+				}
+			}
+
+			if ( count( $ids ) < $page ) {
+				return;
 			}
 		}
 	}
@@ -511,9 +599,11 @@ final class OrderBookings {
 	 * @param RentalProduct          $product Product.
 	 * @param \DateTimeImmutable     $now     Current time.
 	 * @param string|null            $origin  Set to what the reservation was before (see HoldService::reserve()).
+	 * @param bool                   $check_rules Whether to apply the booking rules (false once the order is paid).
+	 * @param int|null               $booking_id  Booking to take over; null for the item's own booking or hold.
 	 * @return Booking|null
 	 */
-	private function reserve_item( \WC_Order $order, \WC_Order_Item_Product $item, RentalProduct $product, \DateTimeImmutable $now, ?string &$origin ): ?Booking {
+	private function reserve_item( \WC_Order $order, \WC_Order_Item_Product $item, RentalProduct $product, \DateTimeImmutable $now, ?string &$origin, bool $check_rules = true, ?int $booking_id = null ): ?Booking {
 		$settings = RentalSettings::get( $product );
 		try {
 			$period = PeriodFactory::for_store()->from_input( $settings, (string) $item->get_meta( self::META_START ), (string) $item->get_meta( self::META_END ) );
@@ -521,9 +611,11 @@ final class OrderBookings {
 			return null;
 		}
 
-		$booking_id = absint( $item->get_meta( self::META_BOOKING_ID ) );
-		if ( 0 === $booking_id ) {
-			$booking_id = absint( $item->get_meta( self::META_HOLD_ID ) );
+		if ( null === $booking_id ) {
+			$booking_id = absint( $item->get_meta( self::META_BOOKING_ID ) );
+			if ( 0 === $booking_id ) {
+				$booking_id = absint( $item->get_meta( self::META_HOLD_ID ) );
+			}
 		}
 
 		try {
@@ -537,7 +629,8 @@ final class OrderBookings {
 				$order->get_id(),
 				$item->get_id(),
 				$now,
-				$origin
+				$origin,
+				$check_rules
 			);
 		} catch ( \RuntimeException $e ) {
 			return null;

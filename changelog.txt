@@ -1,6 +1,11 @@
 *** RentPilot Changelog ***
 
 2026-11-30 - version 0.1.0
-* Added - Plugin foundation with HPOS and Cart/Checkout Blocks compatibility.
-* Added - Rental product type with hourly, daily, weekly and monthly prices, first-hours pricing and duration discounts.
-* Added - Booking rules, units available, security deposit and late fee settings per product.
+* Added - Rental product type with hourly, daily, weekly and monthly prices, a starting package and long rental discounts.
+* Added - Availability by units with buffer time, booking limits, opening hours and closed dates.
+* Added - Booking form block and shortcode with live prices.
+* Added - Cart holds, reservations at checkout and deposit fees, in classic and block cart and checkout.
+* Added - Pickup, return, overdue and completed statuses with late fee, damage fee and deposit refund.
+* Added - Rentals list, calendar and dashboard widget under the WooCommerce menu.
+* Added - Pickup and return reminders, overdue notice, rental cancelled and return summary emails.
+* Added - Rentals tab in My Account.
