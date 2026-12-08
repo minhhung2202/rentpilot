@@ -78,6 +78,7 @@ final class Plugin {
 		$rentals = new Order\RentalActions( $bookings, new Rental\Lifecycle( $bookings, $availability ), Rental\LateFee::for_store() );
 		$rentals->register();
 		( new Order\RefundSync( $rentals ) )->register();
+		( new Order\OrderCompletion( $bookings ) )->register();
 		if ( is_admin() ) {
 			( new Admin\OrderRentals( $rentals ) )->register();
 			( new Admin\RentalsPage( new Admin\RentalsQuery( $bookings, new Admin\BookingRows( $availability ) ) ) )->register();
@@ -92,6 +93,7 @@ final class Plugin {
 			static function () use ( $rentals, $notifier ): void {
 				$now = Order\RentalActions::now();
 				$rentals->check_overdue( $now );
+				$rentals->check_missed_pickups( $now );
 				$notifier->run( $now );
 			},
 			10,

@@ -26,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * What the merchant does with a rental line of an order: pickup, return, settlement of the
  * deposit (late fee and damage fee kept, the rest refunded through a WooCommerce refund),
  * a payment request for fees the deposit does not cover, and cancellation. Also the hourly
- * overdue check, and closing the rentals of deleted orders and lines.
+ * overdue and missed-pickup checks, and closing the rentals of deleted orders and lines.
  *
  * Each action runs under a lock on its booking with the order read again inside the lock,
  * records an order note and fires `rentpilot_booking_status_changed`. Errors are thrown as
@@ -35,8 +35,8 @@ defined( 'ABSPATH' ) || exit;
 final class RentalActions {
 
 	/**
-	 * Hourly WP-Cron hook that marks rentals not brought back in time as overdue, then sends
-	 * the rental reminder and overdue emails that are due.
+	 * Hourly WP-Cron hook that marks rentals not brought back in time as overdue, reports
+	 * missed pickups, then sends the rental reminder and overdue emails that are due.
 	 */
 	const OVERDUE_HOOK = 'rentpilot_check_overdue';
 
@@ -44,6 +44,22 @@ final class RentalActions {
 	 * Cancel reason of a rental cancelled with the "Cancel rental" button.
 	 */
 	const CANCELLED_BY_STORE = 'admin';
+
+	/**
+	 * Item meta: rental end (UTC) whose missed pickup was recorded, so it is recorded once.
+	 */
+	const META_MISSED_PICKUP = '_rentpilot_missed_pickup_noted';
+
+	/**
+	 * Missed pickups that ended longer ago than this many days are not reported (for example
+	 * rentals that ended before this check existed).
+	 */
+	const MISSED_PICKUP_DAYS = 7;
+
+	/**
+	 * Order statuses whose missed pickups are reported: the order is paid or awaits payment.
+	 */
+	const MISSED_PICKUP_ORDER_STATUSES = array( 'processing', 'on-hold', 'completed' );
 
 	/**
 	 * Whether a deposit refund for a settlement is being created right now.
@@ -529,6 +545,102 @@ final class RentalActions {
 			self::changed( $done, Booking::STATUS_PICKED_UP, $order );
 		}
 		return $marked;
+	}
+
+	/**
+	 * Report rentals that ended with no pickup recorded: an order note for each, then
+	 * `rentpilot_pickups_missed` once per order (the store email listens to it). The booking
+	 * stays reserved: the customer may have taken the items without the pickup being recorded,
+	 * so the store decides whether to record it or cancel the rental. Runs hourly.
+	 *
+	 * @param \DateTimeImmutable|null $now Current time.
+	 * @return int Rentals reported.
+	 */
+	public function check_missed_pickups( ?\DateTimeImmutable $now = null ): int {
+		$now      = $now ?? self::now();
+		$by_order = array();
+		for ( $page = 0; $page < 10; $page++ ) {
+			$found = $this->bookings->search(
+				array(
+					'statuses' => array( Booking::STATUS_RESERVED ),
+					'end_from' => $now->modify( '-' . self::MISSED_PICKUP_DAYS . ' days' ),
+					'end_to'   => $now,
+					'orderby'  => 'end',
+					'limit'    => 100,
+					'offset'   => $page * 100,
+				)
+			);
+			foreach ( $found['items'] as $booking ) {
+				$by_order[ $booking->order_id ][] = $booking;
+			}
+			if ( count( $found['items'] ) < 100 ) {
+				break;
+			}
+		}
+
+		$reported = 0;
+		foreach ( $by_order as $order_id => $bookings ) {
+			$order = wc_get_order( $order_id );
+			if ( ! $order instanceof \WC_Order || ! $order->has_status( self::MISSED_PICKUP_ORDER_STATUSES ) ) {
+				continue;
+			}
+			$missed = array();
+			foreach ( $bookings as $booking ) {
+				$item = $order->get_item( $booking->order_item_id );
+				if ( $item instanceof \WC_Order_Item_Product && $this->claim_missed_pickup( $booking, $now ) ) {
+					$order->add_order_note(
+						/* translators: %s: product name. */
+						sprintf( __( 'Missed pickup: the rental of %s has ended and no pickup was recorded. Record the pickup if the customer took the items, otherwise cancel the rental.', 'rentpilot' ), $item->get_name() )
+					);
+					$missed[] = $booking;
+				}
+			}
+			if ( array() === $missed ) {
+				continue;
+			}
+			$reported += count( $missed );
+
+			/**
+			 * Fires once per order when rentals of it have ended with no pickup recorded.
+			 *
+			 * @since 0.1.0
+			 *
+			 * @param \WC_Order $order    Order.
+			 * @param Booking[] $bookings Reserved bookings whose rental has ended.
+			 */
+			do_action( 'rentpilot_pickups_missed', $order, $missed );
+		}
+		return $reported;
+	}
+
+	/**
+	 * Record, under the booking lock, that a missed pickup is being reported; false when the
+	 * booking changed meanwhile, was already reported for this end, or is locked by another
+	 * request (it is then tried again on the next run).
+	 *
+	 * @param Booking            $booking Booking.
+	 * @param \DateTimeImmutable $now     Current time.
+	 * @return bool
+	 */
+	private function claim_missed_pickup( Booking $booking, \DateTimeImmutable $now ): bool {
+		try {
+			return (bool) $this->bookings->with_booking_lock(
+				$booking->id,
+				function () use ( $booking, $now ): bool {
+					$current = $this->bookings->get( $booking->id );
+					if ( null === $current || ! $current->is_missed_pickup( $now ) ) {
+						return false;
+					}
+					$end = $current->end->setTimezone( new \DateTimeZone( 'UTC' ) )->format( BookingRepository::DATETIME );
+					if ( (string) wc_get_order_item_meta( $current->order_item_id, self::META_MISSED_PICKUP, true ) === $end ) {
+						return false;
+					}
+					return false !== wc_update_order_item_meta( $current->order_item_id, self::META_MISSED_PICKUP, $end );
+				}
+			);
+		} catch ( \RuntimeException $e ) {
+			return false;
+		}
 	}
 
 	/**

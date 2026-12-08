@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-08T02:24:15+00:00\n"
+"POT-Creation-Date: 2026-12-08T03:24:35+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rentpilot\n"
@@ -46,7 +46,7 @@ msgstr ""
 #: src/Admin/RentalsPage.php:106
 #: src/Admin/RentalsPage.php:159
 #: src/Admin/SettingsSection.php:82
-#: src/Email/Emails.php:121
+#: src/Email/Emails.php:126
 msgid "Rentals"
 msgstr ""
 
@@ -59,47 +59,51 @@ msgid "Awaiting payment"
 msgstr ""
 
 #: src/Account/RentalsTab.php:208
-msgid "Upcoming"
-msgstr ""
-
-#: src/Account/RentalsTab.php:209
-msgid "With you"
-msgstr ""
-
-#: src/Account/RentalsTab.php:210
-#: src/Admin/DashboardWidget.php:62
-#: src/Admin/OrderRentalsView.php:52
-msgid "Overdue"
+msgid "Not picked up"
 msgstr ""
 
 #: src/Account/RentalsTab.php:211
-#: src/Admin/OrderRentalsView.php:53
-#: src/Admin/OrderRentalsView.php:122
-#: src/Admin/OrderRentalsView.php:279
-msgid "Returned"
+msgid "Upcoming"
 msgstr ""
 
 #: src/Account/RentalsTab.php:212
-#: src/Admin/OrderRentalsView.php:54
-msgid "Completed"
+msgid "With you"
 msgstr ""
 
 #: src/Account/RentalsTab.php:213
+#: src/Admin/DashboardWidget.php:64
+#: src/Admin/OrderRentalsView.php:53
+msgid "Overdue"
+msgstr ""
+
+#: src/Account/RentalsTab.php:214
+#: src/Admin/OrderRentalsView.php:54
+#: src/Admin/OrderRentalsView.php:134
+#: src/Admin/OrderRentalsView.php:299
+msgid "Returned"
+msgstr ""
+
+#: src/Account/RentalsTab.php:215
 #: src/Admin/OrderRentalsView.php:55
+msgid "Completed"
+msgstr ""
+
+#: src/Account/RentalsTab.php:216
+#: src/Admin/OrderRentalsView.php:56
 msgid "Cancelled"
 msgstr ""
 
-#: src/Admin/BookingRows.php:153
-#: src/Admin/RentalsQuery.php:213
+#: src/Admin/BookingRows.php:154
+#: src/Admin/RentalsQuery.php:218
 msgid "(deleted product)"
 msgstr ""
 
-#: src/Admin/BookingRows.php:168
+#: src/Admin/BookingRows.php:169
 msgid "Guest"
 msgstr ""
 
 #. translators: 1: date, 2: time.
-#: src/Admin/BookingRows.php:188
+#: src/Admin/BookingRows.php:189
 #: src/Frontend/PeriodText.php:83
 #: src/Frontend/PeriodText.php:106
 #: src/Frontend/PeriodText.php:131
@@ -108,19 +112,23 @@ msgctxt "rental date and time"
 msgid "%1$s, %2$s"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:49
+#: src/Admin/DashboardWidget.php:51
 msgid "Rentals today"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:60
+#: src/Admin/DashboardWidget.php:62
 msgid "To hand out"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:61
+#: src/Admin/DashboardWidget.php:63
 msgid "To collect"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:75
+#: src/Admin/DashboardWidget.php:65
+msgid "Missed pickups"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:78
 msgid "All rentals"
 msgstr ""
 
@@ -174,143 +182,163 @@ msgid "Reserved"
 msgstr ""
 
 #: src/Admin/OrderRentalsView.php:51
-#: src/Admin/OrderRentalsView.php:119
-#: src/Admin/OrderRentalsView.php:276
+msgid "Missed pickup"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:52
+#: src/Admin/OrderRentalsView.php:131
+#: src/Admin/OrderRentalsView.php:296
 msgid "Picked up"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:72
+#: src/Admin/OrderRentalsView.php:73
 msgid "No items are reserved for this line."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:155
+#: src/Admin/OrderRentalsView.php:168
+msgid "This rental has ended and no pickup was recorded. If the customer took the items, record the pickup and the return with the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back."
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:172
+msgid "Picked up at"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:174
 msgid "Mark picked up"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:156
+#: src/Admin/OrderRentalsView.php:175
 msgid "Cancel rental"
 msgstr ""
 
 #. translators: %s: rental start date and time.
-#: src/Admin/OrderRentalsView.php:159
+#: src/Admin/OrderRentalsView.php:178
 #, php-format
 msgid "Pickup opens at %s."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:168
+#: src/Admin/OrderRentalsView.php:187
 msgid "Late fee if returned now"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:171
+#: src/Admin/OrderRentalsView.php:190
+msgid "Returned at"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:191
 msgid "Mark returned"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:173
+#: src/Admin/OrderRentalsView.php:193
 msgid "Undo pickup"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:184
+#: src/Admin/OrderRentalsView.php:204
 msgid "Settle return"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:186
+#: src/Admin/OrderRentalsView.php:206
 msgid "Undo return"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:214
+#: src/Admin/OrderRentalsView.php:234
 msgid "This order is not paid yet, so there is no deposit to refund: every fee is owed by the customer. Settle after the payment arrives to take the fees from the deposit."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:218
+#: src/Admin/OrderRentalsView.php:238
 msgid "Deposit paid"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:219
+#: src/Admin/OrderRentalsView.php:239
 msgid "Deposit that can be refunded"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:223
-#: src/Admin/OrderRentalsView.php:282
+#: src/Admin/OrderRentalsView.php:243
+#: src/Admin/OrderRentalsView.php:302
 #: src/Product/Admin/RentalPanelView.php:264
-#: templates/emails/plain/rentpilot-return-summary.php:48
-#: templates/emails/rentpilot-return-summary.php:55
+#: templates/emails/plain/rentpilot-return-summary.php:58
+#: templates/emails/rentpilot-return-summary.php:73
 msgid "Late fee"
 msgstr ""
 
 #. translators: %s: calculated late fee.
-#: src/Admin/OrderRentalsView.php:226
+#: src/Admin/OrderRentalsView.php:246
 #, php-format
 msgid "Calculated: %s. Lower it to waive part of the fee."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:231
-#: src/Admin/OrderRentalsView.php:283
-#: templates/emails/plain/rentpilot-return-summary.php:49
-#: templates/emails/rentpilot-return-summary.php:56
+#: src/Admin/OrderRentalsView.php:251
+#: src/Admin/OrderRentalsView.php:303
+#: templates/emails/plain/rentpilot-return-summary.php:59
+#: templates/emails/rentpilot-return-summary.php:74
 msgid "Damage fee"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:236
-#: src/Admin/OrderRentalsView.php:293
+#: src/Admin/OrderRentalsView.php:256
+#: src/Admin/OrderRentalsView.php:313
 msgid "Damage note"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:240
+#: src/Admin/OrderRentalsView.php:260
 msgid "Refund to customer"
 msgstr ""
 
 #. translators: %s: payment method name.
-#: src/Admin/OrderRentalsView.php:251
+#: src/Admin/OrderRentalsView.php:271
 #, php-format
 msgid "Refund through %s"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:254
+#: src/Admin/OrderRentalsView.php:274
 msgid "The payment method cannot refund online: the refund is recorded and you pay the customer back yourself."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:258
+#: src/Admin/OrderRentalsView.php:278
 msgid "Settle"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:262
+#: src/Admin/OrderRentalsView.php:282
 msgid "Cancel"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:284
+#: src/Admin/OrderRentalsView.php:304
 msgid "Deposit kept"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:285
+#: src/Admin/OrderRentalsView.php:305
 msgid "Deposit refunded"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:289
+#: src/Admin/OrderRentalsView.php:309
 msgid "Late fee waived"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:297
+#: src/Admin/OrderRentalsView.php:317
 msgid "Not covered by the deposit"
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Admin/OrderRentalsView.php:311
+#: src/Admin/OrderRentalsView.php:331
 #, php-format
 msgid "order #%s"
 msgstr ""
 
 #. translators: 1: link to the order, 2: order status.
-#: src/Admin/OrderRentalsView.php:316
+#: src/Admin/OrderRentalsView.php:336
 #, php-format
 msgid "Payment requested in %1$s (%2$s)."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:327
+#: src/Admin/OrderRentalsView.php:347
 msgid "Email the payment link to the customer"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:329
+#: src/Admin/OrderRentalsView.php:349
 msgid "Request payment"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:371
+msgid "Leave empty for now."
 msgstr ""
 
 #: src/Admin/RentalsCalendar.php:78
@@ -350,17 +378,17 @@ msgid "Week"
 msgstr ""
 
 #: src/Admin/RentalsCalendar.php:164
-#: src/Admin/RentalsListTable.php:180
+#: src/Admin/RentalsListTable.php:182
 msgid "Filter by product"
 msgstr ""
 
 #: src/Admin/RentalsCalendar.php:166
-#: src/Admin/RentalsListTable.php:182
+#: src/Admin/RentalsListTable.php:184
 msgid "All products"
 msgstr ""
 
 #: src/Admin/RentalsCalendar.php:171
-#: src/Admin/RentalsListTable.php:199
+#: src/Admin/RentalsListTable.php:201
 msgid "Filter"
 msgstr ""
 
@@ -409,13 +437,13 @@ msgstr ""
 msgid "#%1$s × %2$d"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:57
+#: src/Admin/RentalsListTable.php:59
 #: templates/myaccount/rentals.php:40
 #: templates/myaccount/rentals.php:60
 msgid "Order"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:58
+#: src/Admin/RentalsListTable.php:60
 #: templates/emails/rentpilot-rental-items.php:20
 #: templates/myaccount/rentals.php:36
 #: templates/myaccount/rentals.php:47
@@ -423,11 +451,11 @@ msgstr ""
 msgid "Product"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:59
+#: src/Admin/RentalsListTable.php:61
 msgid "Qty"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:60
+#: src/Admin/RentalsListTable.php:62
 #: templates/emails/plain/rentpilot-rental-items.php:19
 #: templates/emails/rentpilot-rental-items.php:23
 #: templates/myaccount/rentals.php:37
@@ -436,7 +464,7 @@ msgstr ""
 msgid "Pickup"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:61
+#: src/Admin/RentalsListTable.php:63
 #: templates/emails/plain/rentpilot-rental-items.php:22
 #: templates/emails/rentpilot-rental-items.php:26
 #: templates/myaccount/rentals.php:38
@@ -444,71 +472,71 @@ msgstr ""
 msgid "Return"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:62
+#: src/Admin/RentalsListTable.php:64
 #: templates/myaccount/rentals.php:39
 #: templates/myaccount/rentals.php:59
 msgid "Status"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:89
+#: src/Admin/RentalsListTable.php:91
 msgid "Table ordered by Order."
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:90
+#: src/Admin/RentalsListTable.php:92
 msgid "Table ordered by Pickup."
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:91
+#: src/Admin/RentalsListTable.php:93
 msgid "Table ordered by Return."
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:142
+#: src/Admin/RentalsListTable.php:144
 msgid "All"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:143
+#: src/Admin/RentalsListTable.php:145
 msgid "To hand out today"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:144
+#: src/Admin/RentalsListTable.php:146
 msgid "To collect today"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:190
+#: src/Admin/RentalsListTable.php:192
 msgid "Pickup from"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:195
+#: src/Admin/RentalsListTable.php:197
 msgid "Pickup to"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:212
+#: src/Admin/RentalsListTable.php:214
 msgid "No rentals yet. Create a product with the \"Rental\" product type to start taking bookings."
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:214
+#: src/Admin/RentalsListTable.php:216
 msgid "Add a rental product"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:218
+#: src/Admin/RentalsListTable.php:220
 msgid "No rentals found."
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:229
+#: src/Admin/RentalsListTable.php:231
 msgid "(deleted order)"
 msgstr ""
 
 #. translators: 1: order number, 2: customer name.
-#: src/Admin/RentalsListTable.php:232
+#: src/Admin/RentalsListTable.php:234
 #, php-format
 msgid "#%1$s %2$s"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:292
+#: src/Admin/RentalsListTable.php:294
 msgid "Not enough items: an earlier rental is overdue."
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:331
+#: src/Admin/RentalsListTable.php:333
 msgid "View order"
 msgstr ""
 
@@ -669,6 +697,32 @@ msgstr ""
 msgid "Return, formatted for display. Null for other products."
 msgstr ""
 
+#: src/Email/MissedPickupNotice.php:24
+msgid "Rental missed pickup"
+msgstr ""
+
+#: src/Email/MissedPickupNotice.php:25
+msgid "Sent to the store when a rental has ended and no pickup was recorded."
+msgstr ""
+
+#: src/Email/MissedPickupNotice.php:56
+msgid "Recipient(s)"
+msgstr ""
+
+#. translators: %s: admin email address.
+#: src/Email/MissedPickupNotice.php:59
+#, php-format
+msgid "Enter recipients (comma separated) for this email. Defaults to %s."
+msgstr ""
+
+#: src/Email/MissedPickupNotice.php:75
+msgid "[{site_title}]: Missed rental pickup in order #{order_number}"
+msgstr ""
+
+#: src/Email/MissedPickupNotice.php:84
+msgid "Missed rental pickup"
+msgstr ""
+
 #: src/Email/OverdueNotice.php:22
 msgid "Rental overdue"
 msgstr ""
@@ -763,23 +817,31 @@ msgstr ""
 msgid "Need more time? Please contact us at {store_email} before the return time."
 msgstr ""
 
-#: src/Email/ReturnSummary.php:24
+#: src/Email/ReturnSummary.php:26
 msgid "Rental return summary"
 msgstr ""
 
-#: src/Email/ReturnSummary.php:25
+#: src/Email/ReturnSummary.php:27
 msgid "Sent to customers when a returned rental is settled: deposit refunded, fees and any amount still due. Replaces the refund email for the deposit refund."
 msgstr ""
 
-#: src/Email/ReturnSummary.php:38
+#: src/Email/ReturnSummary.php:41
+msgid "Your rental at {site_title} is complete"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:43
 msgid "Your rental return at {site_title}"
 msgstr ""
 
-#: src/Email/ReturnSummary.php:47
+#: src/Email/ReturnSummary.php:53
+msgid "Your rental is complete"
+msgstr ""
+
+#: src/Email/ReturnSummary.php:55
 msgid "Thanks for returning your rental"
 msgstr ""
 
-#: src/Email/ReturnSummary.php:56
+#: src/Email/ReturnSummary.php:74
 msgid "If you have any questions about this summary, please contact us at {store_email}."
 msgstr ""
 
@@ -963,6 +1025,10 @@ msgstr ""
 msgid "Sorry, %s is no longer available for the chosen period. Please choose another period."
 msgstr ""
 
+#: src/Order/OrderCompletion.php:100
+msgid "All rentals of this order are settled or cancelled."
+msgstr ""
+
 #. translators: 1: product name, 2: error message.
 #: src/Order/RefundSync.php:81
 #, php-format
@@ -982,162 +1048,168 @@ msgid "The settlement of %1$s could not be reopened: %2$s"
 msgstr ""
 
 #. translators: 1: product name, 2: date and time.
-#: src/Order/RentalActions.php:134
+#: src/Order/RentalActions.php:150
 #, php-format
 msgid "%1$s was picked up on %2$s."
 msgstr ""
 
-#: src/Order/RentalActions.php:139
+#: src/Order/RentalActions.php:155
 msgid "The order is not paid yet."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:159
+#: src/Order/RentalActions.php:175
 #, php-format
 msgid "Pickup of %s was undone."
 msgstr ""
 
-#: src/Order/RentalActions.php:193
+#: src/Order/RentalActions.php:209
 msgid "This return is already being settled. Reload the page."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:198
+#: src/Order/RentalActions.php:214
 #, php-format
 msgid "Return of %s was undone."
 msgstr ""
 
-#: src/Order/RentalActions.php:222
+#: src/Order/RentalActions.php:238
 #: src/Rental/Lifecycle.php:269
 msgid "This rental has changed in the meantime. Reload the page and try again."
 msgstr ""
 
 #. translators: %s: error message.
-#: src/Order/RentalActions.php:259
+#: src/Order/RentalActions.php:275
 #, php-format
 msgid "The deposit could not be refunded: %s"
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:326
+#: src/Order/RentalActions.php:342
 #, php-format
 msgid "The rental of %s was cancelled. Its items can be booked by others."
 msgstr ""
 
 #. translators: %s: payment method name.
-#: src/Order/RentalActions.php:368
+#: src/Order/RentalActions.php:384
 #, php-format
 msgid "the deposit was already paid back through %s, so the settlement stays as it is"
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Order/RentalActions.php:377
+#: src/Order/RentalActions.php:393
 #, php-format
 msgid "the customer already paid the fees in order #%s, so the settlement stays as it is"
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Order/RentalActions.php:381
+#: src/Order/RentalActions.php:397
 #, php-format
 msgid "The settlement of order #%s was reopened."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:400
+#: src/Order/RentalActions.php:416
 #, php-format
 msgid "The deposit refund of %s was deleted, so its return is no longer settled."
 msgstr ""
 
-#: src/Order/RentalActions.php:422
-#: src/Order/RentalActions.php:665
-#: src/Order/RentalActions.php:674
+#: src/Order/RentalActions.php:438
+#: src/Order/RentalActions.php:777
+#: src/Order/RentalActions.php:786
 #: src/Rental/Lifecycle.php:257
 #: src/Rental/Lifecycle.php:266
 msgid "This rental booking no longer exists."
 msgstr ""
 
-#: src/Order/RentalActions.php:432
+#: src/Order/RentalActions.php:448
 msgid "There is nothing left to request for this rental."
 msgstr ""
 
 #. translators: 1: product name, 2: order number.
-#: src/Order/RentalActions.php:453
+#: src/Order/RentalActions.php:469
 #, php-format
 msgid "Rental fees not covered by the deposit: %1$s (order #%2$s)"
 msgstr ""
 
 #. translators: 1: amount, 2: order number.
-#: src/Order/RentalActions.php:466
+#: src/Order/RentalActions.php:482
 #, php-format
 msgid "Payment of %1$s requested from the customer in order #%2$s."
 msgstr ""
 
 #. translators: %s: order number.
-#: src/Order/RentalActions.php:471
+#: src/Order/RentalActions.php:487
 #, php-format
 msgid "Rental fees of order #%s that the deposit did not cover."
 msgstr ""
 
-#: src/Order/RentalActions.php:475
+#: src/Order/RentalActions.php:491
 msgid "Payment link emailed to the customer."
 msgstr ""
 
-#: src/Order/RentalActions.php:483
-#: src/Order/RentalActions.php:682
+#: src/Order/RentalActions.php:499
+#: src/Order/RentalActions.php:794
 msgid "This rental is being changed by another request. Try again in a moment."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:527
+#: src/Order/RentalActions.php:543
 #, php-format
 msgid "%s is overdue: it was not returned by the end of the rental."
 msgstr ""
 
+#. translators: %s: product name.
+#: src/Order/RentalActions.php:593
+#, php-format
+msgid "Missed pickup: the rental of %s has ended and no pickup was recorded. Record the pickup if the customer took the items, otherwise cancel the rental."
+msgstr ""
+
 #. translators: 1: product name, 2: date and time.
-#: src/Order/RentalActions.php:612
+#: src/Order/RentalActions.php:724
 #, php-format
 msgid "%1$s was returned on %2$s."
 msgstr ""
 
 #. translators: %s: late fee.
-#: src/Order/RentalActions.php:618
+#: src/Order/RentalActions.php:730
 #, php-format
 msgid "Late fee: %s."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/RentalActions.php:762
+#: src/Order/RentalActions.php:874
 #, php-format
 msgid "Security deposit refund: %s"
 msgstr ""
 
 #. translators: 1: late fee, 2: damage fee.
-#: src/Order/RentalActions.php:766
+#: src/Order/RentalActions.php:878
 #, php-format
 msgid "kept: late fee %1$s, damage fee %2$s"
 msgstr ""
 
 #. translators: 1: product name, 2: deposit, 3: late fee, 4: damage fee, 5: refunded amount.
-#: src/Order/RentalActions.php:786
+#: src/Order/RentalActions.php:898
 #, php-format
 msgid "Return of %1$s settled. Deposit: %2$s. Late fee: %3$s. Damage fee: %4$s. Refunded: %5$s."
 msgstr ""
 
 #. translators: %s: amount.
-#: src/Order/RentalActions.php:795
+#: src/Order/RentalActions.php:907
 #, php-format
 msgid "Not covered by the deposit: %s."
 msgstr ""
 
 #. translators: %s: damage note written by the store.
-#: src/Order/RentalActions.php:799
-#: templates/emails/plain/rentpilot-return-summary.php:60
-#: templates/emails/rentpilot-return-summary.php:78
+#: src/Order/RentalActions.php:911
+#: templates/emails/plain/rentpilot-return-summary.php:72
+#: templates/emails/rentpilot-return-summary.php:98
 #, php-format
 msgid "Damage: %s"
 msgstr ""
 
-#: src/Plugin.php:147
+#: src/Plugin.php:149
 msgid "RentPilot requires WooCommerce to be installed and active."
 msgstr ""
 
@@ -1305,8 +1377,8 @@ msgid "Pickup and return times customers can choose, such as 9:00, 9:30, 10:00. 
 msgstr ""
 
 #: src/Product/Admin/RentalPanelView.php:239
-#: templates/emails/plain/rentpilot-return-summary.php:47
-#: templates/emails/rentpilot-return-summary.php:54
+#: templates/emails/plain/rentpilot-return-summary.php:57
+#: templates/emails/rentpilot-return-summary.php:72
 msgid "Deposit"
 msgstr ""
 
@@ -1614,6 +1686,23 @@ msgstr ""
 msgid "Please send valid return times."
 msgstr ""
 
+#. translators: 1: order number, 2: customer full name.
+#: templates/emails/plain/rentpilot-missed-pickup.php:27
+#: templates/emails/rentpilot-missed-pickup.php:29
+#, php-format
+msgid "These rentals of order #%1$s (%2$s) have ended and no pickup was recorded:"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-missed-pickup.php:39
+#: templates/emails/rentpilot-missed-pickup.php:45
+msgid "If the customer took the items, record the pickup and the return with the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back."
+msgstr ""
+
+#: templates/emails/plain/rentpilot-missed-pickup.php:41
+#: templates/emails/rentpilot-missed-pickup.php:47
+msgid "Open the order"
+msgstr ""
+
 #: templates/emails/plain/rentpilot-order-rental-details.php:19
 #: templates/emails/rentpilot-order-rental-details.php:21
 msgid "Your rental"
@@ -1678,12 +1767,12 @@ msgstr ""
 #: templates/emails/plain/rentpilot-pickup-reminder.php:53
 #: templates/emails/plain/rentpilot-rental-cancelled.php:46
 #: templates/emails/plain/rentpilot-return-reminder.php:53
-#: templates/emails/plain/rentpilot-return-summary.php:71
+#: templates/emails/plain/rentpilot-return-summary.php:83
 #: templates/emails/rentpilot-overdue.php:57
 #: templates/emails/rentpilot-pickup-reminder.php:59
 #: templates/emails/rentpilot-rental-cancelled.php:52
 #: templates/emails/rentpilot-return-reminder.php:59
-#: templates/emails/rentpilot-return-summary.php:95
+#: templates/emails/rentpilot-return-summary.php:115
 msgid "View your order"
 msgstr ""
 
@@ -1712,24 +1801,38 @@ msgstr ""
 msgid "Late returns may be charged a late fee."
 msgstr ""
 
-#: templates/emails/plain/rentpilot-return-summary.php:33
-#: templates/emails/rentpilot-return-summary.php:37
+#. translators: %s: order number.
+#: templates/emails/plain/rentpilot-return-summary.php:35
+#: templates/emails/rentpilot-return-summary.php:41
+#, php-format
+msgid "All rentals of order #%s are complete. Here is the summary:"
+msgstr ""
+
+#: templates/emails/plain/rentpilot-return-summary.php:37
+#: templates/emails/rentpilot-return-summary.php:45
 msgid "We have received your rental back. Here is the summary of your deposit:"
 msgstr ""
 
-#: templates/emails/plain/rentpilot-return-summary.php:50
-#: templates/emails/rentpilot-return-summary.php:57
+#. translators: %s: list of product names.
+#: templates/emails/plain/rentpilot-return-summary.php:52
+#: templates/emails/rentpilot-return-summary.php:64
+#, php-format
+msgid "Cancelled: %s."
+msgstr ""
+
+#: templates/emails/plain/rentpilot-return-summary.php:60
+#: templates/emails/rentpilot-return-summary.php:75
 msgid "Refunded to you"
 msgstr ""
 
-#: templates/emails/plain/rentpilot-return-summary.php:63
-#: templates/emails/rentpilot-return-summary.php:83
+#: templates/emails/plain/rentpilot-return-summary.php:75
+#: templates/emails/rentpilot-return-summary.php:103
 msgid "The refund goes back to your original payment method or is paid back to you by the store. It may take a few days to show."
 msgstr ""
 
 #. translators: %s: amount still to pay.
-#: templates/emails/plain/rentpilot-return-summary.php:67
-#: templates/emails/rentpilot-return-summary.php:89
+#: templates/emails/plain/rentpilot-return-summary.php:79
+#: templates/emails/rentpilot-return-summary.php:109
 #, php-format
 msgid "Your deposit did not cover all the fees. %s is still to be paid; the store will contact you about it."
 msgstr ""

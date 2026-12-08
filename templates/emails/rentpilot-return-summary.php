@@ -9,7 +9,7 @@
  *
  * @var WC_Order                                                            $order              Order.
  * @var list<array{name: string, qty: int, pickup: string, return: string}> $rentals            Rentals.
- * @var array<string, mixed>                                                $details            Extra values: deposit, late_fee, damage_fee, refund, owed (float), damage_note, currency (string).
+ * @var array<string, mixed>                                                $details            Extra values: deposit, late_fee, damage_fee, refund, owed (float), damage_note, currency (string), final (bool: last rental of the order, sent in place of the order completed email), cancelled (string[]: names of cancelled rentals, final summary only).
  * @var string                                                              $email_heading      Heading.
  * @var string                                                              $additional_content Additional content.
  * @var bool                                                                $sent_to_admin      Whether it is sent to the store.
@@ -34,7 +34,16 @@ if ( '' !== $order->get_billing_first_name() ) {
 ?>
 </p>
 
-<p><?php esc_html_e( 'We have received your rental back. Here is the summary of your deposit:', 'rentpilot' ); ?></p>
+<?php if ( ! empty( $details['final'] ) ) : ?>
+	<p>
+	<?php
+	/* translators: %s: order number. */
+	printf( esc_html__( 'All rentals of order #%s are complete. Here is the summary:', 'rentpilot' ), esc_html( $order->get_order_number() ) );
+	?>
+	</p>
+<?php else : ?>
+	<p><?php esc_html_e( 'We have received your rental back. Here is the summary of your deposit:', 'rentpilot' ); ?></p>
+<?php endif; ?>
 
 <?php
 wc_get_template(
@@ -48,6 +57,15 @@ wc_get_template(
 );
 ?>
 
+<?php if ( ! empty( $details['cancelled'] ) ) : ?>
+	<p>
+	<?php
+	/* translators: %s: list of product names. */
+	printf( esc_html__( 'Cancelled: %s.', 'rentpilot' ), esc_html( wp_sprintf( '%l', (array) $details['cancelled'] ) ) );
+	?>
+	</p>
+<?php endif; ?>
+
 <?php
 $rentpilot_price = array( 'currency' => (string) ( $details['currency'] ?? '' ) );
 $rentpilot_lines = array(
@@ -57,6 +75,7 @@ $rentpilot_lines = array(
 	array( __( 'Refunded to you', 'rentpilot' ), (float) ( $details['refund'] ?? 0 ), true ),
 );
 ?>
+<?php if ( empty( $details['final'] ) || (float) ( $details['deposit'] ?? 0 ) > 0 || (float) ( $details['late_fee'] ?? 0 ) > 0 || (float) ( $details['damage_fee'] ?? 0 ) > 0 ) : ?>
 <div style="margin-bottom: 24px;">
 	<table class="td font-family" cellspacing="0" cellpadding="6" style="width: 100%;" border="1">
 		<tbody>
@@ -71,6 +90,7 @@ $rentpilot_lines = array(
 		</tbody>
 	</table>
 </div>
+<?php endif; ?>
 <?php if ( ! empty( $details['damage_note'] ) ) : ?>
 	<p>
 		<?php

@@ -48,6 +48,7 @@ final class OrderRentalsView {
 		return array(
 			Booking::STATUS_HOLD      => __( 'In a cart', 'rentpilot' ),
 			Booking::STATUS_RESERVED  => __( 'Reserved', 'rentpilot' ),
+			Booking::MISSED_PICKUP    => __( 'Missed pickup', 'rentpilot' ),
 			Booking::STATUS_PICKED_UP => __( 'Picked up', 'rentpilot' ),
 			Booking::STATUS_OVERDUE   => __( 'Overdue', 'rentpilot' ),
 			Booking::STATUS_RETURNED  => __( 'Returned', 'rentpilot' ),
@@ -91,19 +92,30 @@ final class OrderRentalsView {
 		if ( null === $booking ) {
 			return;
 		}
-		$marks  = array(
+		$status = $booking->display_status( RentalActions::now() );
+		$marks  = self::status_marks();
+		$labels = self::status_labels();
+		printf(
+			' <mark class="order-status status-%1$s rentpilot-rental-status"><span>%2$s</span></mark>',
+			esc_attr( $marks[ $status ] ?? 'on-hold' ),
+			esc_html( $labels[ $status ] ?? $status )
+		);
+	}
+
+	/**
+	 * WooCommerce order-status mark used for each rental status.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function status_marks(): array {
+		return array(
 			Booking::STATUS_RESERVED  => 'on-hold',
+			Booking::MISSED_PICKUP    => 'failed',
 			Booking::STATUS_PICKED_UP => 'processing',
 			Booking::STATUS_OVERDUE   => 'failed',
 			Booking::STATUS_RETURNED  => 'pending',
 			Booking::STATUS_COMPLETED => 'completed',
 			Booking::STATUS_CANCELLED => 'cancelled',
-		);
-		$labels = self::status_labels();
-		printf(
-			' <mark class="order-status status-%1$s rentpilot-rental-status"><span>%2$s</span></mark>',
-			esc_attr( $marks[ $booking->status ] ?? 'on-hold' ),
-			esc_html( $labels[ $booking->status ] ?? $booking->status )
 		);
 	}
 
@@ -150,8 +162,15 @@ final class OrderRentalsView {
 	private function steps( RentalItem $rental, Booking $booking ): void {
 		switch ( $booking->status ) {
 			case Booking::STATUS_RESERVED:
-				$early = RentalActions::now() < $booking->start;
+				$now   = RentalActions::now();
+				$early = $now < $booking->start;
+				if ( $booking->is_missed_pickup( $now ) ) {
+					echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This rental has ended and no pickup was recorded. If the customer took the items, record the pickup and the return with the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back.', 'rentpilot' ) . '</p></div>';
+				}
 				echo '<p class="rentpilot-rental__step">';
+				if ( ! $early ) {
+					$this->time_field( $rental, __( 'Picked up at', 'rentpilot' ), $booking->start, $now );
+				}
 				$this->button( 'pick_up', __( 'Mark picked up', 'rentpilot' ), true, $early );
 				$this->button( 'cancel', __( 'Cancel rental', 'rentpilot' ) );
 				if ( $early ) {
@@ -168,6 +187,7 @@ final class OrderRentalsView {
 					$this->meta_table( array( __( 'Late fee if returned now', 'rentpilot' ) => $this->money( $rental, $fee ) ) );
 				}
 				echo '<p class="rentpilot-rental__step">';
+				$this->time_field( $rental, __( 'Returned at', 'rentpilot' ), $booking->picked_up ?? $booking->start, RentalActions::now() );
 				$this->button( 'return', __( 'Mark returned', 'rentpilot' ), true );
 				if ( Booking::STATUS_PICKED_UP === $booking->status ) {
 					$this->button( 'undo_pick_up', __( 'Undo pickup', 'rentpilot' ) );
@@ -328,6 +348,28 @@ final class OrderRentalsView {
 		);
 		$this->button( 'request_payment', __( 'Request payment', 'rentpilot' ), true );
 		echo '</p>';
+	}
+
+	/**
+	 * Optional time of a pickup or return, for recording it after the fact. Empty means now,
+	 * so a page left open never records an old time by default.
+	 *
+	 * @param RentalItem         $rental Rental item.
+	 * @param string             $label  Label.
+	 * @param \DateTimeImmutable $min    Earliest time allowed.
+	 * @param \DateTimeImmutable $max    Latest time allowed (now).
+	 */
+	private function time_field( RentalItem $rental, string $label, \DateTimeImmutable $min, \DateTimeImmutable $max ): void {
+		$id   = 'rentpilot-' . $rental->id() . '-time';
+		$zone = wp_timezone();
+		printf(
+			'<label for="%1$s">%2$s</label> <input type="datetime-local" id="%1$s" data-field="time" min="%3$s" max="%4$s" aria-describedby="%1$s-help"> <span id="%1$s-help" class="description">%5$s</span>',
+			esc_attr( $id ),
+			esc_html( $label ),
+			esc_attr( $min->setTimezone( $zone )->format( 'Y-m-d\\TH:i' ) ),
+			esc_attr( $max->setTimezone( $zone )->format( 'Y-m-d\\TH:i' ) ),
+			esc_html__( 'Leave empty for now.', 'rentpilot' )
+		);
 	}
 
 	/**

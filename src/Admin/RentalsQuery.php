@@ -22,9 +22,10 @@ defined( 'ABSPATH' ) || exit;
 final class RentalsQuery {
 
 	/**
-	 * Views that pick rentals by what has to happen today, besides the status views.
+	 * Views that pick rentals by the work to do (today's pickups and returns, missed pickups),
+	 * besides the status views.
 	 */
-	const TODAY_VIEWS = array( 'handout_today', 'collect_today' );
+	const TODAY_VIEWS = array( 'handout_today', 'collect_today', Booking::MISSED_PICKUP );
 
 	/**
 	 * Most days the calendar shows at once.
@@ -96,7 +97,7 @@ final class RentalsQuery {
 				'order'   => 'asc',
 			);
 		}
-		if ( 'collect_today' === $view ) {
+		if ( 'collect_today' === $view || Booking::MISSED_PICKUP === $view ) {
 			return array(
 				'orderby' => 'end',
 				'order'   => 'asc',
@@ -136,6 +137,9 @@ final class RentalsQuery {
 			$query['statuses'] = Booking::out_statuses();
 			$query['end_from'] = $today['from'];
 			$query['end_to']   = $today['to'];
+		} elseif ( Booking::MISSED_PICKUP === $view ) {
+			$query['statuses'] = array( Booking::STATUS_RESERVED );
+			$query['end_to']   = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		} elseif ( in_array( $view, self::statuses(), true ) ) {
 			$query['statuses'] = array( $view );
 		}
@@ -170,12 +174,13 @@ final class RentalsQuery {
 	public function view_counts(): array {
 		$today  = Today::window();
 		$counts = $this->bookings->status_counts();
-		$days   = $this->bookings->today_counts( $today['from'], $today['to'] );
+		$days   = $this->bookings->today_counts( $today['from'], $today['to'], new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) );
 		return array_merge(
 			array(
-				'all'           => array_sum( $counts ),
-				'handout_today' => $days['handout'],
-				'collect_today' => $days['collect'],
+				'all'                  => array_sum( $counts ),
+				'handout_today'        => $days['handout'],
+				'collect_today'        => $days['collect'],
+				Booking::MISSED_PICKUP => $days['missed'],
 			),
 			$counts
 		);

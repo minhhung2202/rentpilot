@@ -7,12 +7,14 @@
 
 namespace RentPilot\Admin;
 
+use RentPilot\Rental\Booking;
 use RentPilot\Rental\BookingRepository;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A dashboard widget with today's counts: rentals to hand out, to collect and overdue, each
+ * A dashboard widget with today's counts: rentals to hand out, to collect, overdue and missed
+ * pickups, each
  * linking to that view of WooCommerce › Rentals. Counts only, one query, no promotion; users
  * can hide it under Screen Options like any widget.
  */
@@ -55,11 +57,12 @@ final class DashboardWidget {
 	 */
 	public function render(): void {
 		$today  = Today::window();
-		$counts = $this->bookings->today_counts( $today['from'], $today['to'] );
+		$counts = $this->bookings->today_counts( $today['from'], $today['to'], new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) );
 		$items  = array(
-			'handout_today' => array( __( 'To hand out', 'rentpilot' ), $counts['handout'] ),
-			'collect_today' => array( __( 'To collect', 'rentpilot' ), $counts['collect'] ),
-			'overdue'       => array( __( 'Overdue', 'rentpilot' ), $counts['overdue'] ),
+			'handout_today'        => array( __( 'To hand out', 'rentpilot' ), $counts['handout'] ),
+			'collect_today'        => array( __( 'To collect', 'rentpilot' ), $counts['collect'] ),
+			'overdue'              => array( __( 'Overdue', 'rentpilot' ), $counts['overdue'] ),
+			Booking::MISSED_PICKUP => array( __( 'Missed pickups', 'rentpilot' ), $counts['missed'] ),
 		);
 
 		echo '<table class="widefat striped"><tbody>';

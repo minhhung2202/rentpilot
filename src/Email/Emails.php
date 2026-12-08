@@ -7,6 +7,7 @@
 
 namespace RentPilot\Email;
 
+use RentPilot\Order\OrderCompletion;
 use RentPilot\Order\RentalActions;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\Booking;
@@ -35,6 +36,7 @@ final class Emails {
 		'RentPilot_Overdue'          => OverdueNotice::class,
 		'RentPilot_Return_Summary'   => ReturnSummary::class,
 		'RentPilot_Rental_Cancelled' => RentalCancelled::class,
+		'RentPilot_Missed_Pickup'    => MissedPickupNotice::class,
 	);
 
 	/**
@@ -65,8 +67,11 @@ final class Emails {
 		add_filter( 'woocommerce_email_enabled_customer_partially_refunded_order', array( $this, 'skip_deposit_refund_email' ), 10, 3 );
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_meta' ) );
 		add_action( 'woocommerce_email_after_order_table', array( $this, 'order_email_section' ), 10, 4 );
-		add_action( 'rentpilot_booking_completed', array( $this, 'send_return_summary' ), 10, 2 );
-		add_action( 'rentpilot_booking_cancelled', array( $this, 'send_cancelled' ), 10, 2 );
+		// After OrderCompletion (priority 20), so the last step of an order sends the final summary.
+		add_action( 'rentpilot_booking_completed', array( $this, 'send_return_summary' ), 30, 2 );
+		add_action( 'rentpilot_booking_cancelled', array( $this, 'send_cancelled' ), 30, 2 );
+		add_filter( 'woocommerce_email_enabled_customer_completed_order', array( $this, 'skip_completed_email' ), 10, 2 );
+		add_action( 'rentpilot_pickups_missed', array( $this, 'send_missed_pickup' ), 10, 2 );
 	}
 
 	/**
@@ -130,7 +135,7 @@ final class Emails {
 	 */
 	public function preview( $email ) {
 		if ( $email instanceof RentalEmail ) {
-			$email->rentals = RentalRows::sample( $email instanceof OverdueNotice );
+			$email->rentals = RentalRows::sample( $email instanceof OverdueNotice || $email instanceof MissedPickupNotice );
 			$email->details = $email->sample_details();
 		}
 		return $email;
@@ -176,7 +181,7 @@ final class Emails {
 	 * @return string[]
 	 */
 	public function hidden_meta( $keys ) {
-		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE ) );
+		return array_merge( (array) $keys, array( Notifier::META_PICKUP, Notifier::META_RETURN, Notifier::META_OVERDUE, RentalActions::META_MISSED_PICKUP ) );
 	}
 
 	/**
@@ -251,6 +256,10 @@ final class Emails {
 		if ( null === $rental ) {
 			return;
 		}
+		if ( OrderCompletion::completed_by( $rental->order() ) === $booking->id ) {
+			$this->send_final_summary( $email, $rental->order() );
+			return;
+		}
 
 		$kept    = $rental->amount( RentalItem::META_DEPOSIT_KEPT );
 		$refund  = $rental->amount( RentalItem::META_DEPOSIT_REFUNDED );
@@ -278,6 +287,101 @@ final class Emails {
 	}
 
 	/**
+	 * Do not send WooCommerce's "Completed order" email for an order RentPilot completed when
+	 * its last rental was settled or cancelled: the final return summary replaces it (unless
+	 * that email is turned off). Orders completed by the store keep WooCommerce's email.
+	 *
+	 * @param mixed $enabled Whether the email is enabled.
+	 * @param mixed $order   Order.
+	 * @return mixed
+	 */
+	public function skip_completed_email( $enabled, $order = null ) {
+		if ( ! $enabled || ! $order instanceof \WC_Order || 0 === OrderCompletion::completed_by( $order ) ) {
+			return $enabled;
+		}
+		$summary = self::email( ReturnSummary::class );
+		if ( null === $summary || ! $summary->is_enabled() ) {
+			return $enabled;
+		}
+
+		/**
+		 * Filters whether WooCommerce's "Completed order" email is also sent for an order that
+		 * RentPilot completed after its last rental (the final return summary is sent either way).
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param bool      $send  Whether to send it. Default false.
+		 * @param \WC_Order $order Order.
+		 */
+		return (bool) apply_filters( 'rentpilot_send_wc_completed_email', false, $order ) ? $enabled : false;
+	}
+
+	/**
+	 * Send the final return summary of an order whose last rental was just settled or
+	 * cancelled: every settled rental with the deposit totals, and the cancelled ones.
+	 *
+	 * @param RentalEmail $email Return summary email.
+	 * @param \WC_Order   $order Completed order.
+	 */
+	private function send_final_summary( RentalEmail $email, \WC_Order $order ): void {
+		$settled   = array();
+		$cancelled = array();
+		$details   = array(
+			'deposit'     => 0.0,
+			'late_fee'    => 0.0,
+			'damage_fee'  => 0.0,
+			'damage_note' => '',
+			'refund'      => 0.0,
+			'owed'        => 0.0,
+			'currency'    => $order->get_currency(),
+			'final'       => true,
+		);
+		$notes     = array();
+		$rentals   = RentalItem::all( $order );
+		foreach ( $rentals as $rental ) {
+			$booking = $rental->booking_id() > 0 ? $this->bookings->get( $rental->booking_id() ) : null;
+			if ( null === $booking || Booking::STATUS_COMPLETED !== $booking->status ) {
+				$cancelled[] = $rental->item()->get_name();
+				continue;
+			}
+			$settled[]              = $rental;
+			$details['deposit']    += $rental->amount( RentalItem::META_DEPOSIT_KEPT ) + $rental->amount( RentalItem::META_DEPOSIT_REFUNDED );
+			$details['late_fee']   += $rental->amount( RentalItem::META_LATE_FEE );
+			$details['damage_fee'] += $rental->amount( RentalItem::META_DAMAGE_FEE );
+			$details['refund']     += $rental->amount( RentalItem::META_DEPOSIT_REFUNDED );
+			$details['owed']       += $rental->amount( RentalItem::META_OWED );
+			$note                   = $rental->value( RentalItem::META_DAMAGE_NOTE );
+			if ( '' !== $note ) {
+				$notes[] = count( $rentals ) > 1 ? $rental->item()->get_name() . ': ' . $note : $note;
+			}
+		}
+		$details['damage_note'] = implode( '; ', $notes );
+		$details['cancelled']   = $cancelled;
+		$email->trigger( $order, RentalRows::rows( $settled ), $details );
+	}
+
+	/**
+	 * Tell the store about rentals of an order that ended with no pickup recorded.
+	 *
+	 * @param mixed $order    Order.
+	 * @param mixed $bookings Reserved bookings whose rental has ended.
+	 */
+	public function send_missed_pickup( $order, $bookings = array() ): void {
+		$email = self::email( MissedPickupNotice::class );
+		if ( ! $order instanceof \WC_Order || null === $email || ! $email->is_enabled() ) {
+			return;
+		}
+		$rentals = array();
+		foreach ( (array) $bookings as $booking ) {
+			$rental = $booking instanceof Booking ? RentalItem::find( $order, $booking->order_item_id ) : null;
+			if ( null !== $rental ) {
+				$rentals[] = $rental;
+			}
+		}
+		$email->trigger( $order, RentalRows::rows( $rentals ) );
+	}
+
+	/**
 	 * Tell the customer about a rental the store cancelled with the "Cancel rental" button.
 	 * Rentals cancelled by a refund, a deleted line or with their order are skipped.
 	 *
@@ -286,6 +390,12 @@ final class Emails {
 	 */
 	public function send_cancelled( $booking, $order = null ): void {
 		if ( ! $booking instanceof Booking ) {
+			return;
+		}
+		$order   = wc_get_order( $booking->order_id );
+		$summary = self::email( ReturnSummary::class );
+		if ( $order instanceof \WC_Order && null !== $summary && $summary->is_enabled() && OrderCompletion::completed_by( $order ) === $booking->id ) {
+			$this->send_final_summary( $summary, $order );
 			return;
 		}
 		$email = self::email( RentalCancelled::class );
