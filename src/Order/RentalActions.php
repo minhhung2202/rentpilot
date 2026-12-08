@@ -57,11 +57,6 @@ final class RentalActions {
 	const MISSED_PICKUP_DAYS = 7;
 
 	/**
-	 * Order statuses whose missed pickups are reported: the order is paid or awaits payment.
-	 */
-	const MISSED_PICKUP_ORDER_STATUSES = array( 'processing', 'on-hold', 'completed' );
-
-	/**
 	 * Whether a deposit refund for a settlement is being created right now.
 	 *
 	 * @var bool
@@ -599,7 +594,7 @@ final class RentalActions {
 		$reported = 0;
 		foreach ( $by_order as $order_id => $bookings ) {
 			$order = wc_get_order( $order_id );
-			if ( ! $order instanceof \WC_Order || ! $order->has_status( self::MISSED_PICKUP_ORDER_STATUSES ) ) {
+			if ( ! $order instanceof \WC_Order || ! MissedPickups::reports_order( $order ) ) {
 				continue;
 			}
 			$missed = array();

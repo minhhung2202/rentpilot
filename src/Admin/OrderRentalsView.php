@@ -7,6 +7,7 @@
 
 namespace RentPilot\Admin;
 
+use RentPilot\Order\MissedPickups;
 use RentPilot\Order\RentalActions;
 use RentPilot\Order\RentalItem;
 use RentPilot\Rental\Booking;
@@ -92,7 +93,7 @@ final class OrderRentalsView {
 		if ( null === $booking ) {
 			return;
 		}
-		$status = $booking->display_status( RentalActions::now() );
+		$status = MissedPickups::is_reported( $booking, $rental->order(), RentalActions::now() ) ? Booking::MISSED_PICKUP : $booking->status;
 		$marks  = self::status_marks();
 		$labels = self::status_labels();
 		printf(

@@ -8,6 +8,7 @@
 namespace RentPilot\Admin;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
+use RentPilot\Order\MissedPickups;
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
 use RentPilot\Rental\Booking;
@@ -138,8 +139,10 @@ final class RentalsQuery {
 			$query['end_from'] = $today['from'];
 			$query['end_to']   = $today['to'];
 		} elseif ( Booking::MISSED_PICKUP === $view ) {
-			$query['statuses'] = array( Booking::STATUS_RESERVED );
-			$query['end_to']   = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+			$now                = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+			$query['statuses']  = array( Booking::STATUS_RESERVED );
+			$query['end_to']    = $now;
+			$query['order_ids'] = array_keys( MissedPickups::by_order( $this->bookings, $now ) );
 		} elseif ( in_array( $view, self::statuses(), true ) ) {
 			$query['statuses'] = array( $view );
 		}
@@ -174,13 +177,13 @@ final class RentalsQuery {
 	public function view_counts(): array {
 		$today  = Today::window();
 		$counts = $this->bookings->status_counts();
-		$days   = $this->bookings->today_counts( $today['from'], $today['to'], new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) );
+		$days   = $this->bookings->today_counts( $today['from'], $today['to'] );
 		return array_merge(
 			array(
 				'all'                  => array_sum( $counts ),
 				'handout_today'        => $days['handout'],
 				'collect_today'        => $days['collect'],
-				Booking::MISSED_PICKUP => $days['missed'],
+				Booking::MISSED_PICKUP => array_sum( MissedPickups::by_order( $this->bookings, new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ) ) ),
 			),
 			$counts
 		);
