@@ -45,7 +45,8 @@ final class Notifier {
 	const META_OVERDUE = '_rentpilot_overdue_notified';
 
 	/**
-	 * Item meta: pickup time (UTC) the store was told had passed with no pickup recorded.
+	 * Item meta: pickup time (UTC) reported as passed with no pickup recorded (the
+	 * rentpilot_pickups_not_recorded action fired; the store email may be turned off).
 	 */
 	const META_PICKUP_LATE = '_rentpilot_pickup_not_recorded_noted';
 
@@ -110,12 +111,6 @@ final class Notifier {
 	 */
 	private $orders = array();
 
-	/**
-	 * Whether the email of the kind being sent is turned on.
-	 *
-	 * @var bool
-	 */
-	private $email_enabled = false;
 
 	/**
 	 * Create the notifier.
@@ -203,9 +198,10 @@ final class Notifier {
 
 	/**
 	 * When a pickup counts as late: the pickup time plus pickup_late_minutes(), or for a
-	 * rental booked by the day, the store's closing time on the pickup day (18:00 when no
-	 * closing time is set). When the late time of a rental booked with times falls after
-	 * closing time, it moves to opening time on the next day the store is open.
+	 * rental booked by the day, the store's closing time on the pickup day (when no closing
+	 * time is set: 18:00, or pickup_late_minutes() after opening time when the store opens
+	 * later). When the late time of a rental booked with times falls after closing time, it
+	 * moves to opening time on the next day the store is open (when an opening time is set).
 	 *
 	 * @param Booking                $booking Booking.
 	 * @param \WC_Order_Item_Product $item    Order item.
@@ -218,15 +214,17 @@ final class Notifier {
 		$day      = $booking->start->setTimezone( wp_timezone() )->setTime( 0, 0 );
 
 		if ( 'yes' !== $item->get_meta( OrderBookings::META_USES_TIME ) ) {
-			// No closing time set: check at 18:00 (or at midnight when the store opens later).
-			if ( 1440 === $closes && $opens < self::DEFAULT_CLOSES ) {
-				$closes = self::DEFAULT_CLOSES;
+			// No closing time set: check at 18:00, or after opening time when the store opens
+			// later, still before the day ends.
+			if ( 1440 === $closes ) {
+				$closes = min( 1439, max( self::DEFAULT_CLOSES, $opens + self::pickup_late_minutes() ) );
 			}
 			return $day->setTime( intdiv( $closes, 60 ), $closes % 60 );
 		}
 
 		$late = $booking->start->modify( '+' . self::pickup_late_minutes() . ' minutes' );
-		if ( 1440 === $closes ) {
+		if ( 1440 === $closes || 0 === $opens ) {
+			// No closing time, or no opening time to move a late check to (it would be midnight).
 			return $late;
 		}
 		$closing = $day->setTime( intdiv( $closes, 60 ), $closes % 60 );
@@ -264,10 +262,10 @@ final class Notifier {
 	 * @param \DateTimeImmutable $now   Current time.
 	 */
 	private function send_due( string $kind, RentalEmail $email, \DateTimeImmutable $now ): void {
-		$this->email_enabled = $email->is_enabled();
-		$lead                = in_array( $kind, array( 'pickup', 'return' ), true ) ? self::lead_hours( $kind ) : 0;
-		$ahead               = $now->modify( '+' . ( $lead + 48 ) . ' hours' );
-		$query               = array(
+		$enabled = $email->is_enabled();
+		$lead    = in_array( $kind, array( 'pickup', 'return' ), true ) ? self::lead_hours( $kind ) : 0;
+		$ahead   = $now->modify( '+' . ( $lead + 48 ) . ' hours' );
+		$query   = array(
 			'pickup'      => array(
 				'statuses'   => array( Booking::STATUS_RESERVED ),
 				// A day rental starts at midnight but is picked up at opening time.
@@ -308,7 +306,7 @@ final class Notifier {
 			);
 			$this->load_orders( $found['items'] );
 			foreach ( $found['items'] as $booking ) {
-				$target = $this->due( $kind, $booking, $now, $lead );
+				$target = $this->due( $kind, $booking, $now, $lead, $enabled );
 				if ( null !== $target ) {
 					$due[ $booking->order_id ][] = array( $booking, $target );
 				}
@@ -372,6 +370,7 @@ final class Notifier {
 	 *
 	 * @param RentalEmail                                                                                  $email   Email.
 	 * @param list<array{order: \WC_Order, rentals: RentalItem[], bookings: Booking[], targets: string[]}> $batches Rentals by order.
+	 * @throws \Throwable When sending the email fails with an error (the rentals are emailed again next run).
 	 */
 	private function send_pickups_not_recorded( RentalEmail $email, array $batches ): void {
 		foreach ( $batches as $batch ) {
@@ -401,12 +400,34 @@ final class Notifier {
 				'rentals' => RentalRows::rows( $batch['rentals'] ),
 			);
 		}
-		if ( $email->trigger_digest( $orders ) ) {
+		try {
+			$sent = $email->trigger_digest( $orders );
+		} catch ( \Throwable $e ) {
+			// Email them again on the next run, then let the error be reported as usual.
+			$this->mark( self::META_PICKUP_LATE_RETRY, $batches );
+			throw $e;
+		}
+		if ( $sent ) {
 			// The store has been told: no missed pickup email for these rentals later.
 			$this->mark( self::META_PICKUP_LATE_EMAILED, $batches );
+			$this->unmark( self::META_PICKUP_LATE_RETRY, $batches );
 		} elseif ( '' !== (string) $email->get_recipient() ) {
 			// Not sent (e.g. the mail server failed): email them again on the next run.
 			$this->mark( self::META_PICKUP_LATE_RETRY, $batches );
+		}
+	}
+
+	/**
+	 * Remove a record from each rental of the batches.
+	 *
+	 * @param string                             $key     Item meta key.
+	 * @param list<array{rentals: RentalItem[]}> $batches Rentals by order.
+	 */
+	private function unmark( string $key, array $batches ): void {
+		foreach ( $batches as $batch ) {
+			foreach ( $batch['rentals'] as $rental ) {
+				wc_delete_order_item_meta( $rental->id(), $key );
+			}
 		}
 	}
 
@@ -444,9 +465,11 @@ final class Notifier {
 	 * @param Booking            $booking Booking.
 	 * @param \DateTimeImmutable $now     Current time.
 	 * @param int                $lead    Hours before the pickup or return.
+	 * @param bool               $enabled Whether the email is turned on (a failed pickup-not-recorded
+	 *                                    email is tried again only then).
 	 * @return string|null UTC time the email is about.
 	 */
-	private function due( string $kind, Booking $booking, \DateTimeImmutable $now, int $lead ): ?string {
+	private function due( string $kind, Booking $booking, \DateTimeImmutable $now, int $lead, bool $enabled ): ?string {
 		$order = $this->order( $booking->order_id );
 		if ( null === $order || in_array( $order->get_status(), self::SKIPPED_STATUSES, true ) ) {
 			return null;
@@ -472,7 +495,7 @@ final class Notifier {
 				return $target;
 			}
 			// Already reported: due again only when its email failed and the email is on.
-			$retry = $this->email_enabled && (string) $item->get_meta( self::META_PICKUP_LATE_RETRY ) === $target;
+			$retry = $enabled && (string) $item->get_meta( self::META_PICKUP_LATE_RETRY ) === $target;
 			return $retry ? $target : null;
 		}
 		// Read from the loaded item; claim() checks again under the lock.
@@ -501,7 +524,7 @@ final class Notifier {
 	}
 
 	/**
-	 * Record, under the booking lock, that a booking is being emailed about a time; false
+	 * Record, under the booking lock, that a booking is being emailed about a time; not claimed
 	 * when it changed meanwhile, was already recorded, or is being changed by another request
 	 * (it is then tried again on the next run). The email itself is sent after the lock is
 	 * released, so an admin action on the booking is never blocked by the mail server.
@@ -526,6 +549,10 @@ final class Notifier {
 					$item = $current->order_item_id;
 					$key  = self::meta_key( $kind );
 					if ( (string) wc_get_order_item_meta( $item, $key, true ) !== $target ) {
+						if ( 'pickup_late' === $kind ) {
+							// A retry left from an earlier pickup time no longer applies.
+							wc_delete_order_item_meta( $item, self::META_PICKUP_LATE_RETRY );
+						}
 						return false !== wc_update_order_item_meta( $item, $key, $target ) ? self::CLAIM_NEW : '';
 					}
 					if ( 'pickup_late' === $kind && (string) wc_get_order_item_meta( $item, self::META_PICKUP_LATE_RETRY, true ) === $target ) {

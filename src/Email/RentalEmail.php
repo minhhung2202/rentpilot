@@ -10,10 +10,10 @@ namespace RentPilot\Email;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A customer email about the rentals of one order. Each email lists the rentals it is about
- * (one email per order, never one per item) and is managed like any WooCommerce email under
- * WooCommerce › Settings › Emails. Templates live in `templates/emails/rentpilot-*.php` and
- * can be copied to `yourtheme/woocommerce/emails/`.
+ * An email about rentals: to the customer about the rentals of one order (one email per
+ * order, never one per item), or to the store (see StoreRentalEmail). It is managed like any
+ * WooCommerce email under WooCommerce › Settings › Emails. Templates live in
+ * `templates/emails/rentpilot-*.php` and can be copied to `yourtheme/woocommerce/emails/`.
  */
 abstract class RentalEmail extends \WC_Email {
 
@@ -33,7 +33,7 @@ abstract class RentalEmail extends \WC_Email {
 
 	/**
 	 * Whether the email is about one order: it then offers the {order_date} and
-	 * {order_number} placeholders.
+	 * {order_number} placeholders. Subclasses set it before calling parent::__construct().
 	 *
 	 * @var bool
 	 */
