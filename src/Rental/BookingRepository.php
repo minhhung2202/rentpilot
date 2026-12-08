@@ -472,6 +472,19 @@ class BookingRepository {
 	}
 
 	/**
+	 * Run a callback while holding a lock on one order's rentals, waiting up to 10 seconds.
+	 *
+	 * @template T
+	 * @param int           $order_id Order ID.
+	 * @param callable(): T $callback Work to do under the lock.
+	 * @return T
+	 * @throws \RuntimeException When the lock cannot be taken in time.
+	 */
+	public function with_order_lock( int $order_id, callable $callback ) {
+		return $this->with_lock( 'order|' . $order_id, 10, $callback );
+	}
+
+	/**
 	 * Run a callback while holding a lock on one booking, without waiting: a second request
 	 * for the same booking (double click, two admins) fails at once instead of repeating work
 	 * such as a refund.

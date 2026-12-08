@@ -78,6 +78,7 @@ final class Plugin {
 		$rentals = new Order\RentalActions( $bookings, new Rental\Lifecycle( $bookings, $availability ), Rental\LateFee::for_store() );
 		$rentals->register();
 		( new Order\RefundSync( $rentals ) )->register();
+		( new Order\OrderCompletion( $bookings ) )->register();
 		if ( is_admin() ) {
 			( new Admin\OrderRentals( $rentals ) )->register();
 			( new Admin\RentalsPage( new Admin\RentalsQuery( $bookings, new Admin\BookingRows( $availability ) ) ) )->register();

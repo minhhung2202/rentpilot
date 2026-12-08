@@ -12,7 +12,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Sent when a returned rental is settled: the deposit, the late and damage fees taken from
  * it, what was refunded and what is still owed. It replaces WooCommerce's refund email for
- * the deposit refund, so the customer gets one email.
+ * the deposit refund, so the customer gets one email. When the last rental of an order is
+ * settled or cancelled and RentPilot completes the order, a final summary of every rental is
+ * sent in place of WooCommerce's "Completed order" email.
  */
 final class ReturnSummary extends RentalEmail {
 
@@ -35,6 +37,9 @@ final class ReturnSummary extends RentalEmail {
 	 * @return string
 	 */
 	public function get_default_subject() {
+		if ( $this->is_final() ) {
+			return __( 'Your rental at {site_title} is complete', 'rentpilot' );
+		}
 		return __( 'Your rental return at {site_title}', 'rentpilot' );
 	}
 
@@ -44,7 +49,20 @@ final class ReturnSummary extends RentalEmail {
 	 * @return string
 	 */
 	public function get_default_heading() {
+		if ( $this->is_final() ) {
+			return __( 'Your rental is complete', 'rentpilot' );
+		}
 		return __( 'Thanks for returning your rental', 'rentpilot' );
+	}
+
+	/**
+	 * Whether this is the final summary of an order, sent in place of WooCommerce's
+	 * "Completed order" email.
+	 *
+	 * @return bool
+	 */
+	private function is_final(): bool {
+		return ! empty( $this->details['final'] );
 	}
 
 	/**

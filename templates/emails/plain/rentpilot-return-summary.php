@@ -9,7 +9,7 @@
  *
  * @var WC_Order                                                            $order              Order.
  * @var list<array{name: string, qty: int, pickup: string, return: string}> $rentals            Rentals.
- * @var array<string, mixed>                                                $details            Extra values: deposit, late_fee, damage_fee, refund, owed (float), damage_note, currency (string).
+ * @var array<string, mixed>                                                $details            Extra values: deposit, late_fee, damage_fee, refund, owed (float), damage_note, currency (string), final (bool: last rental of the order, sent in place of the order completed email), cancelled (string[]: names of cancelled rentals, final summary only).
  * @var string                                                              $email_heading      Heading.
  * @var string                                                              $additional_content Additional content.
  * @var bool                                                                $sent_to_admin      Whether it is sent to the store.
@@ -30,7 +30,12 @@ if ( '' !== $order->get_billing_first_name() ) {
 	echo esc_html__( 'Hi,', 'rentpilot' ) . "\n\n";
 }
 
-echo esc_html__( 'We have received your rental back. Here is the summary of your deposit:', 'rentpilot' ) . "\n\n";
+if ( ! empty( $details['final'] ) ) {
+	/* translators: %s: order number. */
+	echo sprintf( esc_html__( 'All rentals of order #%s are complete. Here is the summary:', 'rentpilot' ), esc_html( $order->get_order_number() ) ) . "\n\n";
+} else {
+	echo esc_html__( 'We have received your rental back. Here is the summary of your deposit:', 'rentpilot' ) . "\n\n";
+}
 
 wc_get_template(
 	'emails/plain/rentpilot-rental-items.php',
@@ -42,6 +47,11 @@ wc_get_template(
 	$email->template_base
 );
 
+if ( ! empty( $details['cancelled'] ) ) {
+	/* translators: %s: list of product names. */
+	echo sprintf( esc_html__( 'Cancelled: %s.', 'rentpilot' ), esc_html( wp_sprintf( '%l', (array) $details['cancelled'] ) ) ) . "\n\n";
+}
+
 $rentpilot_price = array( 'currency' => (string) ( $details['currency'] ?? '' ) );
 $rentpilot_lines = array(
 	array( __( 'Deposit', 'rentpilot' ), (float) ( $details['deposit'] ?? 0 ), false ),
@@ -49,12 +59,14 @@ $rentpilot_lines = array(
 	array( __( 'Damage fee', 'rentpilot' ), -1 * (float) ( $details['damage_fee'] ?? 0 ), false ),
 	array( __( 'Refunded to you', 'rentpilot' ), (float) ( $details['refund'] ?? 0 ), true ),
 );
-foreach ( $rentpilot_lines as $rentpilot_line ) {
-	if ( $rentpilot_line[2] || 0.0 !== $rentpilot_line[1] ) {
-		echo esc_html( $rentpilot_line[0] . ': ' . html_entity_decode( wp_strip_all_tags( wc_price( $rentpilot_line[1], $rentpilot_price ) ), ENT_QUOTES, 'UTF-8' ) ) . "\n";
+if ( empty( $details['final'] ) || (float) ( $details['deposit'] ?? 0 ) > 0 || (float) ( $details['late_fee'] ?? 0 ) > 0 || (float) ( $details['damage_fee'] ?? 0 ) > 0 ) {
+	foreach ( $rentpilot_lines as $rentpilot_line ) {
+		if ( $rentpilot_line[2] || 0.0 !== $rentpilot_line[1] ) {
+			echo esc_html( $rentpilot_line[0] . ': ' . html_entity_decode( wp_strip_all_tags( wc_price( $rentpilot_line[1], $rentpilot_price ) ), ENT_QUOTES, 'UTF-8' ) ) . "\n";
+		}
 	}
+	echo "\n";
 }
-echo "\n";
 if ( ! empty( $details['damage_note'] ) ) {
 	/* translators: %s: damage note written by the store. */
 	echo sprintf( esc_html__( 'Damage: %s', 'rentpilot' ), esc_html( (string) $details['damage_note'] ) ) . "\n\n";
