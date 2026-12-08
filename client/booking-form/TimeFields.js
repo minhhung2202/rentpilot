@@ -475,6 +475,9 @@ export function bestPosition( positions, priced ) {
  * @param {(value: number) => string}                     props.percent         Formats a percentage number for the store's locale.
  * @param {(amount: number, precise?: boolean) => string} props.money           Formats an amount; `precise` keeps decimals.
  * @param {?(() => void)}                                 props.onLaterDay      Lets the customer pick a later return day; null when not allowed.
+ * @param {string}                                        props.error           Why more return points could not be loaded; empty when none.
+ * @param {?(() => void)}                                 props.onRetry         Loads them again.
+ * @param {boolean}                                       props.loadingMore     Whether more return points are loading.
  * @param {string}                                        props.idPrefix        Prefix of element IDs, unique per form.
  * @return {Element} Picker.
  */
@@ -498,6 +501,9 @@ export function LengthPicker( {
 	percent,
 	money,
 	onLaterDay,
+	error = '',
+	onRetry = null,
+	loadingMore = false,
 	idPrefix,
 } ) {
 	const text = ( minutes ) => lengthText( minutes, unit );
@@ -511,10 +517,27 @@ export function LengthPicker( {
 		</button>
 	);
 
+	const loadError = error && (
+		<div className="woocommerce-error rentpilot-length__error" role="alert">
+			{ error }{ ' ' }
+			{ onRetry && (
+				<button
+					type="button"
+					className="rentpilot-length__retry"
+					onClick={ onRetry }
+				>
+					{ __( 'Try again', 'rentpilot' ) }
+				</button>
+			) }
+		</div>
+	);
+
 	if ( ! lengths.length ) {
 		return (
 			<div className="rentpilot-length">
-				<p className="rentpilot-times__note">{ emptyText }</p>
+				{ loadError || (
+					<p className="rentpilot-times__note">{ emptyText }</p>
+				) }
 				{ laterDay }
 			</div>
 		);
@@ -703,6 +726,7 @@ export function LengthPicker( {
 			{ cut && cut.free && (
 				<p className="rentpilot-length__free">{ cut.free }</p>
 			) }
+			{ loadError }
 
 			<fieldset
 				className="rentpilot-length__options"
@@ -766,7 +790,7 @@ export function LengthPicker( {
 						</span>
 					</label>
 				) ) }
-				{ cut && (
+				{ cut && cut.length > 0 && (
 					<div className="rentpilot-length__option is-disabled">
 						<span className="rentpilot-length__what">
 							<strong>{ text( cut.length ) }</strong>
@@ -803,6 +827,11 @@ export function LengthPicker( {
 							) }
 						</option>
 					) ) }
+					{ loadingMore && (
+						<option value="" disabled>
+							{ __( 'Loading later return days…', 'rentpilot' ) }
+						</option>
+					) }
 				</select>
 			</p>
 
