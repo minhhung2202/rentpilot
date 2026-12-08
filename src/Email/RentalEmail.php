@@ -32,16 +32,24 @@ abstract class RentalEmail extends \WC_Email {
 	public $details = array();
 
 	/**
+	 * Whether the email is about one order: it then offers the {order_date} and
+	 * {order_number} placeholders.
+	 *
+	 * @var bool
+	 */
+	protected $per_order = true;
+
+	/**
 	 * Set the shared fields; subclasses set id, title, description and templates first.
 	 */
 	public function __construct() {
 		$this->customer_email = true;
 		$this->email_group    = Emails::GROUP;
 		$this->template_base  = RENTPILOT_PATH . 'templates/';
-		$this->placeholders   = array(
+		$this->placeholders   = $this->per_order ? array(
 			'{order_date}'   => '',
 			'{order_number}' => '',
-		);
+		) : array();
 
 		parent::__construct();
 	}
@@ -75,10 +83,13 @@ abstract class RentalEmail extends \WC_Email {
 	 * @param array<string, mixed>                                                $details Extra template values.
 	 */
 	public function prepare( \WC_Order $order, array $rentals, array $details ): void {
-		$this->object                         = $order;
-		$this->rentals                        = $rentals;
-		$this->details                        = $details;
-		$this->recipient                      = $order->get_billing_email();
+		$this->object    = $order;
+		$this->rentals   = $rentals;
+		$this->details   = $details;
+		$this->recipient = $order->get_billing_email();
+		if ( ! $this->per_order ) {
+			return;
+		}
 		$created                              = $order->get_date_created();
 		$this->placeholders['{order_date}']   = null === $created ? '' : wc_format_datetime( $created );
 		$this->placeholders['{order_number}'] = $order->get_order_number();

@@ -27,6 +27,7 @@ final class PickupNotRecordedNotice extends StoreRentalEmail {
 		$this->description    = __( 'Sent to the store when a pickup time has passed and no pickup was recorded, while the rental is still running.', 'rentpilot' );
 		$this->template_html  = 'emails/rentpilot-pickup-not-recorded.php';
 		$this->template_plain = 'emails/plain/rentpilot-pickup-not-recorded.php';
+		$this->per_order      = false;
 
 		parent::__construct();
 	}
@@ -73,6 +74,6 @@ final class PickupNotRecordedNotice extends StoreRentalEmail {
 	 * @return string
 	 */
 	public function get_default_heading() {
-		return __( 'Rental pickup not recorded', 'rentpilot' );
+		return __( 'Rental pickups not recorded', 'rentpilot' );
 	}
 }
