@@ -169,18 +169,44 @@ final class ProductPanel {
 	/**
 	 * A filtered validation result, or the unfiltered one when a filter broke its shape.
 	 *
+	 * Add-ons may only add settings and errors: the core settings validated by RentPilot are
+	 * put back over the filtered ones (keeping keys an add-on added inside them, such as
+	 * pricing tiers), and the core errors are kept.
+	 *
 	 * @param mixed                                                                $filtered Filtered result.
 	 * @param array{settings: array<string, mixed>, errors: array<string, string>} $fallback Unfiltered result.
 	 * @return array{settings: array<string, mixed>, errors: array<string, string>}
 	 */
-	private static function checked_result( $filtered, array $fallback ): array {
+	public static function checked_result( $filtered, array $fallback ): array {
 		if ( ! is_array( $filtered ) || ! is_array( $filtered['settings'] ?? null ) || ! is_array( $filtered['errors'] ?? null ) ) {
 			return $fallback;
 		}
+		$settings = $filtered['settings'];
+		foreach ( $fallback['settings'] as $key => $value ) {
+			$settings[ $key ] = is_array( $value ) && is_array( $settings[ $key ] ?? null ) ? self::restore( $settings[ $key ], $value ) : $value;
+		}
 		return array(
-			'settings' => $filtered['settings'],
-			'errors'   => array_map( 'strval', $filtered['errors'] ),
+			'settings' => $settings,
+			'errors'   => array_merge( array_map( 'strval', $filtered['errors'] ), $fallback['errors'] ),
 		);
+	}
+
+	/**
+	 * Put validated values back over filtered ones, at every level, keeping extra keys. Lists
+	 * are taken as validated.
+	 *
+	 * @param array<int|string, mixed> $filtered  Filtered values.
+	 * @param array<int|string, mixed> $validated Validated values (a map or a list).
+	 * @return array<int|string, mixed>
+	 */
+	private static function restore( array $filtered, array $validated ): array {
+		if ( array_values( $validated ) === $validated ) {
+			return $validated;
+		}
+		foreach ( $validated as $key => $value ) {
+			$filtered[ $key ] = is_array( $value ) && is_array( $filtered[ $key ] ?? null ) ? self::restore( $filtered[ $key ], $value ) : $value;
+		}
+		return $filtered;
 	}
 
 	/**
