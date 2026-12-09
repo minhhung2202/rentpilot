@@ -134,7 +134,7 @@ final class OrderRentals {
 				'action'   => self::ACTION,
 				'nonce'    => wp_create_nonce( self::ACTION ),
 				'messages' => array(
-					'cancel'  => __( "Cancel this rental and email the customer? Its items become free for other customers and no money is refunded.\n\nRefunding the customer? Use the Refund button instead: it frees the items too. Use Cancel rental only to keep the money (no-show, cancellation fee).", 'rentpilot' ),
+					'cancel'  => __( "Cancel this rental? Its items become free for other customers and no money is refunded.\n\nRefunding the customer? Use the Refund button instead: it frees the items too. Use Cancel rental only to keep the money (no-show, cancellation fee).", 'rentpilot' ),
 					'failed'  => __( 'The request failed. Reload the page and try again.', 'rentpilot' ),
 					'working' => __( 'Saving…', 'rentpilot' ),
 					'editing' => __( 'Save or cancel your changes to the order items first.', 'rentpilot' ),

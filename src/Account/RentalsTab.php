@@ -209,6 +209,10 @@ final class RentalsTab {
 		if ( MissedPickups::is_reported( $booking, $order, $now ) ) {
 			return __( 'Not picked up', 'rentpilot' );
 		}
+		// Still out after the rental end: overdue, even before an overdue check stored it.
+		if ( $booking->is_late( $now ) ) {
+			return __( 'Overdue', 'rentpilot' );
+		}
 		// The store completed the order without recording the pickup: the rental is over.
 		if ( Booking::STATUS_RESERVED === $booking->status && $booking->end <= $now && $order->has_status( 'completed' ) ) {
 			return __( 'Completed', 'rentpilot' );
