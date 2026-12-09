@@ -54,21 +54,34 @@ final class QuoteSummary {
 	}
 
 	/**
-	 * Length of the rental and how it is charged, such as "9 days, charged as 2 weeks".
+	 * Length of the rental and how it is charged, such as "9 days, charged as 2 weeks" or
+	 * "30 days, charged as 1 month". Only said when more is charged than the rental length.
 	 * Hourly rentals are charged for their exact time, so they never say "charged as".
 	 *
-	 * @param string $base_unit Base unit.
-	 * @param int    $minutes   Length of the rental in minutes.
-	 * @param float  $units     Charged length in base units.
-	 * @param int    $quantity  Items rented.
+	 * @param string                                $base_unit Base unit.
+	 * @param int                                   $minutes   Length of the rental in minutes.
+	 * @param float                                 $units     Charged length in base units.
+	 * @param int                                   $quantity  Items rented.
+	 * @param list<array{unit: string, count: int}> $billed    Units actually charged (billed_units()); empty to use $units.
 	 * @return string
 	 */
-	public function rental_time( string $base_unit, int $minutes, float $units, int $quantity ): string {
-		$text    = self::length( $base_unit, $minutes );
-		$charged = (int) round( $units * ( RentalSettings::UNIT_MINUTES[ $base_unit ] ?? 0 ) );
+	public function rental_time( string $base_unit, int $minutes, float $units, int $quantity, array $billed = array() ): string {
+		$text = self::length( $base_unit, $minutes );
+		if ( array() === $billed ) {
+			$billed = array(
+				array(
+					'unit'  => $base_unit,
+					'count' => (int) round( $units ),
+				),
+			);
+		}
+		$charged = 0;
+		foreach ( $billed as $part ) {
+			$charged += (int) $part['count'] * ( RentalSettings::UNIT_MINUTES[ $part['unit'] ] ?? 0 );
+		}
 		if ( 'hour' !== $base_unit && $charged > $minutes ) {
 			/* translators: 1: rental length, such as "9 days", 2: charged length, such as "2 weeks". */
-			$text = sprintf( __( '%1$s, charged as %2$s', 'rentpilot' ), $text, UnitLabels::count( $base_unit, (int) round( $units ) ) );
+			$text = sprintf( __( '%1$s, charged as %2$s', 'rentpilot' ), $text, self::billed_text( $billed ) );
 		}
 		if ( $quantity > 1 ) {
 			/* translators: 1: rental length, 2: number of items. */
@@ -238,6 +251,20 @@ final class QuoteSummary {
 	 */
 	public static function number( float $value ): string {
 		return rtrim( rtrim( number_format( $value, 2, '.', '' ), '0' ), '.' );
+	}
+
+	/**
+	 * Units in words, such as "1 month and 1 week".
+	 *
+	 * @param list<array{unit: string, count: int}> $units Units (billed_units()).
+	 * @return string
+	 */
+	public static function billed_text( array $units ): string {
+		$labels = array();
+		foreach ( $units as $part ) {
+			$labels[] = UnitLabels::count( (string) $part['unit'], (int) $part['count'] );
+		}
+		return array() === $labels ? '' : wp_sprintf( '%l', $labels );
 	}
 
 	/**
