@@ -416,9 +416,9 @@ final class CartItems {
 	}
 
 	/**
-	 * The duration discount and the security deposit of a cart line, so customers see both with
-	 * the item. The deposit itself stays a fee in the totals: it is not taxed, coupons do not
-	 * apply to it and it is refunded on its own fee line.
+	 * The duration discount of a cart line and, when an add-on sets one through the
+	 * `rentpilot_deposit` filter, its security deposit, so customers see both with the item.
+	 * The deposit itself stays a fee in the totals.
 	 *
 	 * @param RentalLine $line Rental line.
 	 * @return list<array{key: string, value: string}>
