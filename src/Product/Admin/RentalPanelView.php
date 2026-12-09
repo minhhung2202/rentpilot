@@ -35,7 +35,7 @@ final class RentalPanelView {
 
 		echo '<div id="rentpilot-product-data" class="panel woocommerce_options_panel hidden rentpilot-panel">';
 
-		$this->pricing_section( $settings['pricing'] );
+		$this->pricing_section( $settings['pricing'], ! is_array( $product->get_meta( RentalSettings::META_KEY ) ) );
 
 		/**
 		 * Fires after the pricing fields of the Rental product data panel. Add-ons print their
@@ -79,8 +79,10 @@ final class RentalPanelView {
 	 * Base unit, rates and the starting package for hourly rentals.
 	 *
 	 * @param array<string, mixed> $pricing Pricing settings.
+	 * @param bool                 $is_new  Whether the product has no rental settings saved yet
+	 *                                      (the minimum rental then follows the base unit).
 	 */
-	private function pricing_section( array $pricing ): void {
+	private function pricing_section( array $pricing, bool $is_new ): void {
 		$this->open_group( __( 'Pricing', 'rentpilot' ) );
 
 		$this->select(
@@ -90,7 +92,10 @@ final class RentalPanelView {
 			$this->unit_labels(),
 			__( 'The usual rental unit. Its price is shown in the shop as the "from" price.', 'rentpilot' ),
 			'',
-			array( 'data-optional-placeholder' => __( 'Optional', 'rentpilot' ) )
+			array(
+				'data-optional-placeholder' => __( 'Optional', 'rentpilot' ),
+				'data-rentpilot-new'        => $is_new ? '1' : '0',
+			)
 		);
 
 		$currency = ' (' . get_woocommerce_currency_symbol() . ')';

@@ -16,13 +16,13 @@ defined( 'ABSPATH' ) || exit;
  *
  *     pricing  => base_unit (hour|day|week|month),
  *                 rates (unit => decimal string, '' = not offered; only the base unit and longer units),
- *                 first_hours (hours int, price decimal string; hourly rentals only),
- *                 tiers (list of min int in base units, discount float)
+ *                 first_hours (hours int, price decimal string; hourly rentals only)
  *     rules    => min_duration, max_duration, buffer, lead_time (each value int, unit),
  *                 pickup_step (int minutes between pickup and return times of hourly rentals)
  *     units    => int, how many identical items can be rented at the same time
- *     deposit  => type (none|fixed|percent), amount decimal string
- *     late_fee => type (none|hour|day), amount decimal string, grace_minutes int
+ *
+ * Add-ons store their own keys in the same array; keep_unknown() keeps them while the add-on
+ * is inactive.
  */
 final class RentalSettings {
 
@@ -232,7 +232,7 @@ final class RentalSettings {
 
 	/**
 	 * Recursively merge stored values over defaults, keeping only known keys.
-	 * Lists (such as tiers) are taken as stored.
+	 * Lists are taken as stored.
 	 *
 	 * @param array<string, mixed> $defaults Defaults.
 	 * @param array<string, mixed> $stored   Stored values.

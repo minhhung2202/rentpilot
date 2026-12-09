@@ -330,12 +330,13 @@ final class BookingController {
 				array( $this, 'format_amount' ),
 				wc_get_price_decimals()
 			);
+			$billed    = QuoteSummary::billed_units( $quote );
 			$data     += array(
-				'rental_time' => $summary->rental_time( $base_unit, $period->minutes(), $quote->base_units(), $qty ),
+				'rental_time' => $summary->rental_time( $base_unit, $period->minutes(), $quote->base_units(), $qty, $billed ),
 				'lines'       => $summary->lines( $quote, $base_unit, $qty ),
 				'duration'    => 'hour' === $base_unit
 					? QuoteSummary::length( $base_unit, $period->minutes() )
-					: UnitLabels::count( $base_unit, (int) round( $quote->base_units() ) ),
+					: ( array() === $billed ? UnitLabels::count( $base_unit, (int) round( $quote->base_units() ) ) : QuoteSummary::billed_text( $billed ) ),
 				'discount'    => $quote->discount(),
 				'rental'      => $this->money( $product, $quote->rental(), true ),
 				'deposit'     => $this->money( $product, $quote->deposit(), false ),
@@ -411,13 +412,7 @@ final class BookingController {
 	 * @return string
 	 */
 	private function billed_label( array $units ): string {
-		$labels = array_map(
-			static function ( array $part ): string {
-				return UnitLabels::count( $part['unit'], $part['count'] );
-			},
-			$units
-		);
-		return array() === $labels ? '' : wp_sprintf( '%l', $labels );
+		return QuoteSummary::billed_text( $units );
 	}
 
 	/**

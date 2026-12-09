@@ -1,0 +1,56 @@
+{
+    "name": "minhhung2202/rentpilot",
+    "description": "Rental System for WooCommerce",
+    "type": "wordpress-plugin",
+    "license": "GPL-3.0-or-later",
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "php-stubs/woocommerce-stubs": "^11.3",
+        "phpcompatibility/phpcompatibility-wp": "^2.1",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.3",
+        "phpunit/phpunit": "^12.5",
+        "szepeviktor/phpstan-wordpress": "^2.0",
+        "woocommerce/woocommerce-sniffs": "^2.0",
+        "yoast/phpunit-polyfills": "^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "RentPilot\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "RentPilot\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "phpstan/extension-installer": true
+        }
+    },
+    "scripts": {
+        "lint": "find . -path ./vendor -prune -o -path ./node_modules -prune -o -name \"*.php\" -print0 | xargs -0 -n1 -P4 php -l -n | (! grep -v \"^No syntax errors\")",
+        "phpcs": "phpcs",
+        "phpcbf": "phpcbf",
+        "phpstan": "phpstan analyse --memory-limit=1G --no-progress",
+        "test": "phpunit",
+        "check": [
+            "@lint",
+            "@phpcs",
+            "@phpstan",
+            "@test"
+        ]
+    },
+    "scripts-descriptions": {
+        "lint": "PHP syntax check",
+        "phpcs": "WooCommerce/WordPress coding standards + PHP 7.4 compatibility",
+        "phpcbf": "Auto-fix coding standard issues",
+        "phpstan": "Static analysis",
+        "test": "Unit tests",
+        "check": "Run every check"
+    }
+}

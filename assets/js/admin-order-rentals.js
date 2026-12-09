@@ -207,7 +207,7 @@
 	}
 
 	/**
-	 * Open or close a panel, such as a settlement form.
+	 * Open or close a panel, such as a form an add-on prints in the rental block.
 	 *
 	 * @param {Element}           block  Rental block.
 	 * @param {HTMLButtonElement} button Toggle button.
@@ -238,8 +238,8 @@
 	}
 
 	/**
-	 * Hide or show the rental actions, so WooCommerce's refund mode and a settlement never
-	 * offer two refunds at once.
+	 * Hide or show the rental actions while WooCommerce's refund mode is open, so a refund
+	 * offered by an add-on in the rental block never runs next to it.
 	 *
 	 * @param {boolean} hidden Hide them.
 	 */
@@ -301,5 +301,4 @@
 			event.preventDefault();
 		}
 	} );
-
 } )();

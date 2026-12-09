@@ -31,10 +31,10 @@ import {
 	addMonths,
 	daysBetween,
 	eachDay,
-	formatter,
+	formatDate,
+	formatTime,
 	monthEnd,
 	monthStart,
-	parse,
 	fromMinutes,
 	toMinutes,
 } from './dates';
@@ -79,15 +79,20 @@ export default function BookingForm( { config, form } ) {
 	const setMax = config.setMaxMinutes || 0;
 	const idPrefix = `rentpilot-${ config.productId }`;
 	const minMonth = monthStart( config.today );
-	const weekdayText = useMemo(
-		() =>
-			formatter( config.locale, {
-				weekday: 'short',
-				day: 'numeric',
-				month: 'short',
-			} ),
-		[ config.locale ]
-	);
+	// Dates and times in the site's formats, as in the cart, checkout and emails. Days in the
+	// form also name the weekday, unless the site's date format already does.
+	const dateFormat = config.dateFormat || 'F j, Y';
+	const timeFormat = config.timeFormat || 'g:i a';
+	const dayFormat = /(^|[^\\])[Dl]/.test( dateFormat )
+		? dateFormat
+		: `D, ${ dateFormat }`;
+	const weekdayText = ( ymd ) => formatDate( ymd, dayFormat );
+	const timeText = ( minutes ) => formatTime( minutes, timeFormat );
+	// Hour buttons of the time picker follow the site's 12- or 24-hour clock.
+	const twelveHour = /(^|[^\\])[gh]/.test( timeFormat );
+	const hourFormat = /(^|[^\\])a/.test( timeFormat ) ? 'g a' : 'g A';
+	const hourText = ( minutes ) =>
+		formatTime( minutes, twelveHour ? hourFormat : 'H' );
 	const percentText = useMemo( () => {
 		let number;
 		try {
@@ -101,15 +106,7 @@ export default function BookingForm( { config, form } ) {
 		}
 		return ( value ) => number.format( value );
 	}, [ config.locale ] );
-	const dateText = useMemo(
-		() =>
-			formatter( config.locale, {
-				day: 'numeric',
-				month: 'short',
-				year: 'numeric',
-			} ),
-		[ config.locale ]
-	);
+	const dateText = ( ymd ) => formatDate( ymd, dateFormat );
 
 	const [ month, setMonth ] = useState( minMonth );
 	const [ days, setDays ] = useState( {} );
@@ -285,8 +282,8 @@ export default function BookingForm( { config, form } ) {
 		sprintf(
 			/* translators: 1: pickup date, 2: return date. */
 			__( 'Rental from %1$s to %2$s.', 'rentpilot' ),
-			dateText.format( parse( from ) ),
-			dateText.format( parse( to ) )
+			dateText( from ),
+			dateText( to )
 		);
 
 	// Hourly rentals: one click picks the pickup day and moves on to the time. After "Return on
@@ -320,7 +317,7 @@ export default function BookingForm( { config, form } ) {
 			sprintf(
 				/* translators: %s: pickup date. */
 				__( 'Pickup date: %s. Now choose a pickup time.', 'rentpilot' ),
-				dateText.format( parse( date ) )
+				dateText( date )
 			)
 		);
 	};
@@ -382,7 +379,7 @@ export default function BookingForm( { config, form } ) {
 						'Pickup date: %s. Now choose how long you need it.',
 						'rentpilot'
 					),
-					dateText.format( parse( date ) )
+					dateText( date )
 				)
 			);
 		}
@@ -734,15 +731,15 @@ export default function BookingForm( { config, form } ) {
 	if ( start && end && hourly ) {
 		dateSummary =
 			start === end
-				? weekdayText.format( parse( start ) )
+				? weekdayText( start )
 				: sprintf(
 						/* translators: 1: pickup date, 2: return date. */
 						__( '%1$s to %2$s', 'rentpilot' ),
-						weekdayText.format( parse( start ) ),
-						weekdayText.format( parse( end ) )
+						weekdayText( start ),
+						weekdayText( end )
 					);
 	} else if ( start && ! hourly ) {
-		dateSummary = weekdayText.format( parse( start ) );
+		dateSummary = weekdayText( start );
 	}
 
 	// Why the list ends: past closing time or a booking (hourly, same day), or a booking (daily).
@@ -766,7 +763,7 @@ export default function BookingForm( { config, form } ) {
 				reason: sprintf(
 					/* translators: %s: closing time. */
 					__( 'past closing time (%s)', 'rentpilot' ),
-					fromMinutes( closes )
+					timeText( closes )
 				),
 				free: '',
 			};
@@ -793,7 +790,7 @@ export default function BookingForm( { config, form } ) {
 			reason: sprintf(
 				/* translators: %s: time or day the next booking starts. */
 				__( 'booked from %s', 'rentpilot' ),
-				fromMinutes( bookedFrom )
+				timeText( bookedFrom )
 			),
 			free:
 				bookedFrom > lastEnd
@@ -803,8 +800,8 @@ export default function BookingForm( { config, form } ) {
 								'Free until %1$s, to leave time to prepare it for the next booking at %2$s.',
 								'rentpilot'
 							),
-							fromMinutes( lastEnd ),
-							fromMinutes( bookedFrom )
+							timeText( lastEnd ),
+							timeText( bookedFrom )
 						)
 					: sprintf(
 							/* translators: %s: last free time or day. */
@@ -812,7 +809,7 @@ export default function BookingForm( { config, form } ) {
 								'Free until %s, the next booking starts then.',
 								'rentpilot'
 							),
-							fromMinutes( lastEnd )
+							timeText( lastEnd )
 						),
 		};
 	} else if ( ! hourly && blockedOn && returnDays.length ) {
@@ -822,7 +819,7 @@ export default function BookingForm( { config, form } ) {
 				reason: sprintf(
 					/* translators: %s: time or day the next booking starts. */
 					__( 'booked from %s', 'rentpilot' ),
-					weekdayText.format( parse( blockedOn ) )
+					weekdayText( blockedOn )
 				),
 				free: sprintf(
 					/* translators: %s: last free time or day. */
@@ -830,27 +827,27 @@ export default function BookingForm( { config, form } ) {
 						'Free until %s, the next booking starts then.',
 						'rentpilot'
 					),
-					weekdayText.format( parse( addDays( blockedOn, -1 ) ) )
+					weekdayText( addDays( blockedOn, -1 ) )
 				),
 			};
 		}
 	}
 
-	const returnDay = end ? weekdayText.format( parse( end ) ) : '';
+	const returnDay = end ? weekdayText( end ) : '';
 	const timeAndDay = ( time, date ) =>
 		sprintf(
 			/* translators: 1: time, 2: day. */
 			_x( '%1$s, %2$s', 'time and day', 'rentpilot' ),
 			time,
-			weekdayText.format( parse( date ) )
+			weekdayText( date )
 		);
 	let pickupText = '';
 	let returnText = '';
 	if ( request && hourly ) {
-		pickupText = timeAndDay( startTime, start );
-		returnText = timeAndDay( endTime, end );
+		pickupText = timeAndDay( timeText( toMinutes( startTime ) ), start );
+		returnText = timeAndDay( timeText( toMinutes( endTime ) ), end );
 	} else if ( request ) {
-		pickupText = weekdayText.format( parse( start ) );
+		pickupText = weekdayText( start );
 		returnText = returnDay;
 	}
 	const lengthProps = {
@@ -957,7 +954,9 @@ export default function BookingForm( { config, form } ) {
 						'date' !== openStep &&
 						( 'time' === editing || ! timeDone )
 					}
-					summary={ startTime }
+					summary={
+						startTime ? timeText( toMinutes( startTime ) ) : ''
+					}
 					onEdit={ () => {
 						setEditing( 'time' );
 						setTimeDone( false );
@@ -980,6 +979,8 @@ export default function BookingForm( { config, form } ) {
 						loading={ loadingSlots }
 						note={ timeNote }
 						idPrefix={ idPrefix }
+						timeText={ timeText }
+						hourText={ hourText }
 						onConfirm={ () => {
 							setTimeDone( true );
 							setEditing( null );
@@ -1025,19 +1026,19 @@ export default function BookingForm( { config, form } ) {
 								? sprintf(
 										/* translators: 1: return time, 2: return day. */
 										__( 'until %1$s, %2$s', 'rentpilot' ),
-										fromMinutes( ends[ position ] ),
+										timeText( ends[ position ] ),
 										returnDay
 									)
 								: sprintf(
 										/* translators: %s: return time or day. */
 										__( 'until %s', 'rentpilot' ),
-										fromMinutes( ends[ position ] )
+										timeText( ends[ position ] )
 									)
 						}
 						optionText={ ( position ) =>
 							lengthOffset
-								? `${ fromMinutes( ends[ position ] ) }, ${ returnDay }`
-								: fromMinutes( ends[ position ] )
+								? `${ timeText( ends[ position ] ) }, ${ returnDay }`
+								: timeText( ends[ position ] )
 						}
 						unit="hour"
 						selectLabel={ __( 'Or return at', 'rentpilot' ) }
@@ -1080,15 +1081,11 @@ export default function BookingForm( { config, form } ) {
 							sprintf(
 								/* translators: %s: return time or day. */
 								__( 'until %s', 'rentpilot' ),
-								weekdayText.format(
-									parse( returnDays[ position ] )
-								)
+								weekdayText( returnDays[ position ] )
 							)
 						}
 						optionText={ ( position ) =>
-							weekdayText.format(
-								parse( returnDays[ position ] )
-							)
+							weekdayText( returnDays[ position ] )
 						}
 						unit={ unit }
 						selectLabel={ __( 'Or return on', 'rentpilot' ) }

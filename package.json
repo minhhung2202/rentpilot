@@ -1,0 +1,23 @@
+{
+	"name": "rentpilot",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Build tooling for RentPilot – Rental System for WooCommerce.",
+	"license": "GPL-3.0-or-later",
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"build": "wp-scripts build",
+		"start": "wp-scripts start",
+		"lint:js": "wp-scripts lint-js client",
+		"lint:css": "wp-scripts lint-style \"client/**/*.scss\"",
+		"format": "wp-scripts format client",
+		"check-engines": "wp-scripts check-engines",
+		"packages-update": "wp-scripts packages-update"
+	},
+	"devDependencies": {
+		"@woocommerce/dependency-extraction-webpack-plugin": "^5.1.0",
+		"@wordpress/scripts": "^37.2.0"
+	}
+}

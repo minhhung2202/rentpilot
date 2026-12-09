@@ -198,6 +198,9 @@ final class BookingForm {
 			),
 			'startOfWeek'   => (int) get_option( 'start_of_week', 1 ),
 			'locale'        => str_replace( '_', '-', determine_locale() ),
+			// The site's formats, so the form shows dates and times like the cart and emails.
+			'dateFormat'    => (string) get_option( 'date_format', 'F j, Y' ),
+			'timeFormat'    => (string) get_option( 'time_format', 'g:i a' ),
 			'today'         => current_datetime()->format( 'Y-m-d' ),
 			/**
 			 * Filters whether the booking form can send the chosen rental to the cart.
