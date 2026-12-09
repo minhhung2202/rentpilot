@@ -1,5 +1,5 @@
 === RentPilot – Rental System for WooCommerce ===
-Contributors: minhhung2202
+Contributors: minhhung
 Tags: rental, rent, hire, equipment rental, woocommerce
 Requires at least: 7.0
 Tested up to: 7.2
