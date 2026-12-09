@@ -262,6 +262,10 @@ final class ProductPanel {
 			return array_map( array( $this, 'normalize_decimals' ), $value );
 		}
 		$separator = wc_get_price_decimal_separator();
-		return '.' === $separator ? $value : str_replace( $separator, '.', (string) $value );
+		// Only numbers: names and other text keep their commas.
+		if ( '.' === $separator || ! preg_match( '/^\s*-?[\d' . preg_quote( $separator, '/' ) . ']+\s*$/', (string) $value ) ) {
+			return $value;
+		}
+		return str_replace( $separator, '.', (string) $value );
 	}
 }
