@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Prints, right under the price on the product page, a short list of the rental terms: length
- * limits, each duration discount ("10% off for 2 hours or more"), the prices of longer units
- * ("Longer rentals: £30 / day and £200 / week.") and the refundable deposit.
+ * limits, each duration discount ("10% off for 2 hours or more") and the prices of longer units
+ * ("Longer rentals: £30 / day and £200 / week.").
  *
  * Only units that fit in the maximum rental are listed. A longer unit that still caps the price
  * (for example a day rate on a product rented for at most 7 hours) is shown as
@@ -71,7 +71,7 @@ final class PriceDetails {
 	}
 
 	/**
-	 * Text lines: rental length limits, offers, longer-unit prices, then the deposit.
+	 * Text lines: rental length limits, offers, then longer-unit prices.
 	 *
 	 * @param RentalProduct $product Product.
 	 * @return string[]

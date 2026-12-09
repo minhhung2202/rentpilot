@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:          RentPilot – Rental System for WooCommerce
- * Plugin URI:           https://woocommerce.com/products/rentpilot/
+ * Plugin URI:           https://github.com/minhhung2202/rentpilot
  * Description:          Rent products by the hour, day, week or month, with live prices, availability by units and pickup and return tracking.
  * Version:              1.0.0
  * Author:               Minh Hung
@@ -11,7 +11,6 @@
  * Text Domain:          rentpilot
  * Domain Path:          /languages
  * Requires at least:    7.0
- * Tested up to:         7.1
  * Requires PHP:         7.4
  * Requires Plugins:     woocommerce
  * WC requires at least: 11.2
