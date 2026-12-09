@@ -17,18 +17,6 @@ CLAUDE.local.md
 !/docs/pdf/
 /notes/
 
-# Local dev tooling (owner keeps the repo to plugin files only)
-/composer.json
-/composer.lock
-/phpcs.xml
-/phpstan.neon.dist
-/phpunit.xml.dist
-/tests/
-/package.json
-/package-lock.json
-/webpack.config.js
-/eslint.config.cjs
-
 # Tooling caches & reports
 .phpunit.result.cache
 .phpunit.cache/
@@ -38,6 +26,7 @@ phpcs-report*
 /test-results/
 /playwright-report/
 /blob-report/
+/tests/e2e/.results/
 /.wp-env/
 .eslintcache
 .stylelintcache
@@ -51,6 +40,7 @@ phpcs.local.xml
 phpunit.xml
 phpstan.neon
 .wp-env.override.json
+/tests/e2e/.admin-state.json
 
 # Logs
 *.log
