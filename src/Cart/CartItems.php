@@ -416,9 +416,9 @@ final class CartItems {
 	}
 
 	/**
-	 * The duration discount of a cart line and, when an add-on sets one through the
-	 * `rentpilot_deposit` filter, its security deposit, so customers see both with the item.
-	 * The deposit itself stays a fee in the totals.
+	 * The long rental discount and the security deposit of a cart line, when a filter sets
+	 * them (`rentpilot_length_discount`, `rentpilot_deposit`), so customers see them with the
+	 * item. A deposit itself stays a fee in the totals.
 	 *
 	 * @param RentalLine $line Rental line.
 	 * @return list<array{key: string, value: string}>
