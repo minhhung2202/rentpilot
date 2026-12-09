@@ -335,8 +335,9 @@ final class OrderBookings {
 	}
 
 	/**
-	 * Release the items of checkout orders left unpaid for longer than the hold time, so an
-	 * abandoned checkout does not block them for good. WooCommerce cancels such orders itself
+	 * Release the items of checkout orders left unpaid for longer than the hold time since
+	 * their last update (as WooCommerce does for unpaid orders), so an abandoned checkout does
+	 * not block them for good, while a customer retrying payment on an older order keeps them. WooCommerce cancels such orders itself
 	 * only when stock management is on. Orders created in the admin are left alone, like
 	 * WooCommerce does. Runs from WP-Cron; the order itself is not changed.
 	 *
@@ -358,10 +359,10 @@ final class OrderBookings {
 
 			$orders = wc_get_orders(
 				array(
-					'post__in'     => $ids,
-					'status'       => array( 'pending' ),
-					'date_created' => '<' . $cutoff,
-					'limit'        => -1,
+					'post__in'      => $ids,
+					'status'        => array( 'pending' ),
+					'date_modified' => '<' . $cutoff,
+					'limit'         => -1,
 				)
 			);
 			foreach ( (array) $orders as $order ) {
