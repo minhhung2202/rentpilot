@@ -6,6 +6,7 @@
  *   plus "first hours" pricing for hourly rentals.
  * - Shows the amount fields of a select only when it is not set to "none".
  * - Notes under longer-unit prices that the maximum rental makes them a cap only, or unused.
+ * - On a new product, keeps the default minimum rental in the "Rented by" unit (hour or day).
  */
 /* global jQuery */
 
@@ -95,10 +96,27 @@
 		} );
 	}
 
+	// On a new product, the default minimum rental (1 day) follows "Rented by": 1 hour for
+	// hourly rentals, 1 day otherwise. A minimum the merchant changed is left alone.
+	const $minValue = $panel.find( '#rentpilot_rules_min_duration_value' );
+	const $minUnit = $panel.find( '#rentpilot_rules_min_duration_unit' );
+
+	function followMinimumToBaseUnit() {
+		if ( '1' !== String( $baseUnit.data( 'rentpilot-new' ) ) ) {
+			return;
+		}
+		const isHourly = 'hour' === $baseUnit.val();
+		const from = isHourly ? 'day' : 'hour';
+		if ( '1' === $minValue.val() && from === $minUnit.val() ) {
+			$minUnit.val( isHourly ? 'hour' : 'day' ).trigger( 'change' );
+		}
+	}
+
 	showPricesForBaseUnit();
 	showRateNotes();
 	$baseUnit.on( 'change', function () {
 		showPricesForBaseUnit();
+		followMinimumToBaseUnit();
 		showRateNotes();
 	} );
 	$maxValue.add( $maxUnit ).on( 'input change', showRateNotes );

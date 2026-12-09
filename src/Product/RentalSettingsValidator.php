@@ -35,8 +35,14 @@ final class RentalSettingsValidator {
 		$this->errors = array();
 		$defaults     = RentalSettings::defaults();
 
+		$pricing = $this->pricing( (array) ( $input['pricing'] ?? array() ) );
+		// An hourly rental with no minimum unit given gets a minimum in hours, not days.
+		if ( 'hour' === $pricing['base_unit'] ) {
+			$defaults['rules']['min_duration']['unit'] = 'hour';
+		}
+
 		$settings = array(
-			'pricing' => $this->pricing( (array) ( $input['pricing'] ?? array() ) ),
+			'pricing' => $pricing,
 			'rules'   => $this->rules( (array) ( $input['rules'] ?? array() ), $defaults['rules'] ),
 			'units'   => $this->integer( $input['units'] ?? 1, 'units', 1, 9999 ),
 		);
