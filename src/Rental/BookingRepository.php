@@ -243,7 +243,7 @@ class BookingRepository {
 
 		// $sql holds only placeholders, matched by $args (the sniff cannot count them in a
 		// built string); $orderby and $order come from the allow-lists above.
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$sql}", array_merge( array( Schema::bookings_table() ), $args ) ) );
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
@@ -252,7 +252,7 @@ class BookingRepository {
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		return array(
 			'items' => array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) ),
@@ -308,7 +308,7 @@ class BookingRepository {
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		$rows = $wpdb->get_results(
-			$sql . $wpdb->prepare( ' ORDER BY product_id, start_gmt, id LIMIT %d', max( 1, $limit ) ), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Both parts are prepared above.
+			$sql . $wpdb->prepare( ' ORDER BY product_id, start_gmt, id LIMIT %d', max( 1, $limit ) ), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Both parts are prepared above.
 			ARRAY_A
 		);
 		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );

@@ -98,6 +98,6 @@ final class Schema {
 	 */
 	public static function drop(): void {
 		global $wpdb;
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::bookings_table() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- Dropping our own table on opted-in uninstall.
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::bookings_table() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Dropping our own table on opted-in uninstall.
 	}
 }
