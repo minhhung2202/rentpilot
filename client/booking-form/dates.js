@@ -4,6 +4,7 @@
  * Every calculation runs in UTC on calendar dates, so the visitor's own timezone never
  * moves a day. The store timezone is applied on the server.
  */
+import { gmdateI18n } from '@wordpress/date';
 
 /**
  * Date object (UTC midnight) of a `Y-m-d` string.
@@ -158,4 +159,29 @@ export function formatter( locale, options ) {
 	} catch {
 		return new Intl.DateTimeFormat( undefined, settings );
 	}
+}
+
+/**
+ * A date in a PHP date format (the site's date format), with the site's month and day names.
+ *
+ * @param {string} ymd        Date.
+ * @param {string} dateFormat PHP date format, such as `d/m/Y`.
+ * @return {string} Date text.
+ */
+export function formatDate( ymd, dateFormat ) {
+	return gmdateI18n( dateFormat, `${ ymd }T00:00:00Z` );
+}
+
+/**
+ * A time of day in a PHP time format (the site's time format). 1440 (`24:00`) is midnight.
+ *
+ * @param {number} minutes    Minutes after midnight.
+ * @param {string} timeFormat PHP time format, such as `g:i A`.
+ * @return {string} Time text.
+ */
+export function formatTime( minutes, timeFormat ) {
+	return gmdateI18n(
+		timeFormat,
+		`2000-01-01T${ fromMinutes( minutes % 1440 ) }:00Z`
+	);
 }

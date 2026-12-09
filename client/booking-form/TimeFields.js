@@ -201,14 +201,16 @@ function SlotButton( { label, time, free, pressed, onPick } ) {
  * hour takes one click and "04:30" is ":30" then "04" (or "04", then "Change" and ":30").
  * Taken times stay visible but crossed out.
  *
- * @param {Object}                  props           Props.
- * @param {Object[]}                props.slots     Slots of the pickup day: { time, can_start }.
- * @param {string}                  props.value     Chosen time.
- * @param {(value: string) => void} props.onChange  Called with a time.
- * @param {boolean}                 props.loading   Whether slots are loading.
- * @param {string}                  props.note      Note under the times, such as the minimum notice.
- * @param {string}                  props.idPrefix  Prefix of element IDs, unique per form.
- * @param {() => void}              props.onConfirm Moves on to the rental length.
+ * @param {Object}                      props           Props.
+ * @param {Object[]}                    props.slots     Slots of the pickup day: { time, can_start }.
+ * @param {string}                      props.value     Chosen time.
+ * @param {(value: string) => void}     props.onChange  Called with a time.
+ * @param {boolean}                     props.loading   Whether slots are loading.
+ * @param {string}                      props.note      Note under the times, such as the minimum notice.
+ * @param {string}                      props.idPrefix  Prefix of element IDs, unique per form.
+ * @param {() => void}                  props.onConfirm Moves on to the rental length.
+ * @param {(minutes: number) => string} props.timeText  Formats a time in the site's time format.
+ * @param {(minutes: number) => string} props.hourText  Formats a whole hour on the site's clock.
  * @return {Element} Picker.
  */
 export function TimePicker( {
@@ -219,7 +221,10 @@ export function TimePicker( {
 	note,
 	idPrefix,
 	onConfirm,
+	timeText = ( minutes ) => String( minutes ),
+	hourText = ( minutes ) => String( minutes / 60 ).padStart( 2, '0' ),
 } ) {
+	const show = ( time ) => timeText( toMinutes( time ) );
 	const [ chosenHour, setChosenHour ] = useState( '' );
 	const [ chosenMinute, setChosenMinute ] = useState( '' );
 	const noteId = `${ idPrefix }-time-note`;
@@ -297,8 +302,12 @@ export function TimePicker( {
 					? hours.map( ( hour ) => (
 							<SlotButton
 								key={ hour }
-								label={ hour }
-								time={ minute ? `${ hour }:${ minute }` : hour }
+								label={ hourText( Number( hour ) * 60 ) }
+								time={
+									minute
+										? show( `${ hour }:${ minute }` )
+										: hourText( Number( hour ) * 60 )
+								}
 								free={ hourFree( hour ) }
 								pressed={ hour === valueHour }
 								onPick={ () => pickHour( hour ) }
@@ -307,8 +316,8 @@ export function TimePicker( {
 					: slots.map( ( slot ) => (
 							<SlotButton
 								key={ slot.time }
-								label={ slot.time }
-								time={ slot.time }
+								label={ show( slot.time ) }
+								time={ show( slot.time ) }
 								free={ slot.can_start }
 								pressed={ slot.time === value }
 								onPick={ () => onChange( slot.time ) }
@@ -331,7 +340,7 @@ export function TimePicker( {
 								label={ `:${ item }` }
 								time={
 									valueHour
-										? `${ valueHour }:${ item }`
+										? show( `${ valueHour }:${ item }` )
 										: `:${ item }`
 								}
 								free={
@@ -361,7 +370,7 @@ export function TimePicker( {
 									'Pickup at <strong>%s</strong>',
 									'rentpilot'
 								),
-								value
+								show( value )
 							),
 							{ strong: <strong /> }
 						) }
