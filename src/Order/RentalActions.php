@@ -215,6 +215,20 @@ final class RentalActions {
 		$this->run(
 			$rental,
 			function ( Booking $booking, RentalItem $rental ): Booking {
+				/**
+				 * Filters why a returned rental cannot be completed yet; empty when it can. Add-ons
+				 * block it while they still have work to do on the return, such as a deposit
+				 * settlement.
+				 *
+				 * @since 1.0.1
+				 *
+				 * @param string     $error  Error message, empty to allow.
+				 * @param RentalItem $rental Rental item.
+				 */
+				$error = (string) apply_filters( 'rentpilot_complete_error', '', $rental );
+				if ( '' !== $error ) {
+					throw new LifecycleException( $error );
+				}
 				$done = $this->lifecycle->complete( $booking->id );
 				/* translators: %s: product name. */
 				$rental->order()->add_order_note( sprintf( __( 'The rental of %s is completed.', 'rentpilot' ), $rental->item()->get_name() ), 0, true );
