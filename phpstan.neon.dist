@@ -1,0 +1,11 @@
+parameters:
+	level: 6
+	phpVersion: 70400
+	paths:
+		- rentpilot.php
+		- uninstall.php
+		- src
+	bootstrapFiles:
+		- tests/phpstan-bootstrap.php
+	scanFiles:
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
