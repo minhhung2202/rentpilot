@@ -107,17 +107,25 @@ final class Lifecycle {
 	 * Undo a pickup recorded by mistake. The rental is reserved again, or cancelled when its
 	 * order no longer keeps its items (cancelled, failed, refunded or trashed): the order
 	 * released its other rentals already, and nothing would release this one later.
+	 * Items refunded while they were out are not booked again: the rental keeps at most
+	 * `$qty` items, and none (cancelled) when `$qty` is 0.
 	 *
-	 * @param int  $booking_id Booking ID.
-	 * @param bool $release    Whether the order no longer keeps its items.
+	 * @param int      $booking_id Booking ID.
+	 * @param bool     $release    Whether the order no longer keeps its items.
+	 * @param int|null $qty        Items not refunded; null to keep the booked quantity.
 	 * @return Booking
 	 * @throws LifecycleException When the booking is not picked up.
 	 */
-	public function undo_pick_up( int $booking_id, bool $release = false ): Booking {
+	public function undo_pick_up( int $booking_id, bool $release = false, ?int $qty = null ): Booking {
 		return $this->change(
 			$booking_id,
 			array( Booking::STATUS_PICKED_UP ),
-			static function ( Booking $booking ) use ( $release ): void {
+			static function ( Booking $booking ) use ( $release, $qty ): void {
+				if ( null !== $qty && $qty < 1 ) {
+					$release = true;
+				} elseif ( null !== $qty && $qty < $booking->qty ) {
+					$booking->qty = $qty;
+				}
 				$booking->status    = $release ? Booking::STATUS_CANCELLED : Booking::STATUS_RESERVED;
 				$booking->picked_up = null;
 			}

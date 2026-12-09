@@ -1564,8 +1564,12 @@ msgctxt "block keyword"
 msgid "calendar"
 msgstr ""
 
-#: src/Order/RentalActions.php:147
+#: src/Order/RentalActions.php:149
 msgid "The order is no longer active, so its items were released and can be booked by others."
+msgstr ""
+
+#: src/Order/RentalActions.php:151
+msgid "Its items were refunded, so the rental was cancelled and the items can be booked by others."
 msgstr ""
 
 #: src/Order/RentalActions.php:310

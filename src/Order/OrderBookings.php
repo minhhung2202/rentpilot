@@ -495,7 +495,7 @@ final class OrderBookings {
 	/**
 	 * Reserve again the cancelled bookings of an order whose items still exist, if still free.
 	 * Rentals cancelled on their own (by the merchant, or because their line was refunded) stay
-	 * cancelled.
+	 * cancelled, and so do lines with every item refunded, even without the cancel reason.
 	 *
 	 * @param \WC_Order $order Order.
 	 */
@@ -503,7 +503,7 @@ final class OrderBookings {
 		$now = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		foreach ( $this->bookings->find_by_order( $order->get_id() ) as $booking ) {
 			$item = OrderBatch::line( $order, $booking->order_item_id );
-			if ( Booking::STATUS_CANCELLED !== $booking->status || null === $item || '' !== (string) $item->get_meta( RentalItem::META_CANCELLED ) ) {
+			if ( Booking::STATUS_CANCELLED !== $booking->status || null === $item || '' !== (string) $item->get_meta( RentalItem::META_CANCELLED ) || 0 === ( new RentalItem( $order, $item ) )->qty_left() ) {
 				continue;
 			}
 

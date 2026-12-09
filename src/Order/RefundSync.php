@@ -16,6 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * Keeps rentals in step with WooCommerce refunds:
  * - refunding a rental line that was not picked up frees its items (all of them, or the
  *   refunded quantity); refunds of fee lines, such as a deposit refund, change nothing;
+ * - refunding a rental line whose items are out frees nothing, but a fully refunded line is
+ *   marked so that undoing the pickup or reopening the order does not book it again;
  * - deleting the refund of a settlement puts the rental back to returned, not settled.
  */
 final class RefundSync {
@@ -74,6 +76,10 @@ final class RefundSync {
 					$this->refunded_after_release( $rental, $booking, $left );
 					continue;
 				}
+				if ( in_array( $booking->status, Booking::out_statuses(), true ) ) {
+					$this->refunded_while_out( $rental, $left );
+					continue;
+				}
 				if ( Booking::STATUS_RESERVED !== $booking->status ) {
 					continue;
 				}
@@ -114,8 +120,25 @@ final class RefundSync {
 	}
 
 	/**
+	 * The items of a refunded line are still with the customer, so the rental stays out until
+	 * they come back. A fully refunded line gets the "refund" cancel reason, so undoing the
+	 * pickup cancels it and reopening the order does not book it again. A partly refunded line
+	 * needs no mark: the order keeps the refunded quantity, and undoing the pickup books only
+	 * the items not refunded (see RentalActions::undo_pick_up()).
+	 *
+	 * @param RentalItem $rental Rental item.
+	 * @param int        $left   Items not refunded.
+	 */
+	private function refunded_while_out( RentalItem $rental, int $left ): void {
+		if ( 0 === $left && '' === $rental->value( RentalItem::META_CANCELLED ) ) {
+			$rental->save( array( RentalItem::META_CANCELLED => 'refund' ) );
+		}
+	}
+
+	/**
 	 * A refund was deleted: if it was a settlement's deposit refund, the return is no longer
-	 * settled. A rental cancelled by a line refund stays cancelled; the merchant is told.
+	 * settled. A rental cancelled by a line refund stays cancelled; the merchant is told. A
+	 * rental whose items are still out loses its refund mark, as nothing was cancelled.
 	 *
 	 * @param int|string $refund_id Refund ID.
 	 * @param int|string $order_id  Order ID.
@@ -127,12 +150,19 @@ final class RefundSync {
 		}
 
 		foreach ( RentalItem::all( $order ) as $rental ) {
-			if ( 'refund' === $rental->value( RentalItem::META_CANCELLED ) && $rental->qty_left() > 0 ) {
-				$order->add_order_note(
-					/* translators: %s: product name. */
-					sprintf( __( 'A refund was deleted, but the rental of %s stays cancelled. Book it again if the customer still needs it.', 'rentpilot' ), $rental->item()->get_name() )
-				);
+			if ( 'refund' !== $rental->value( RentalItem::META_CANCELLED ) || 0 === $rental->qty_left() ) {
+				continue;
 			}
+			$booking = $this->actions->booking( $rental );
+			if ( null !== $booking && in_array( $booking->status, Booking::out_statuses(), true ) ) {
+				$rental->item()->delete_meta_data( RentalItem::META_CANCELLED );
+				$rental->item()->save();
+				continue;
+			}
+			$order->add_order_note(
+				/* translators: %s: product name. */
+				sprintf( __( 'A refund was deleted, but the rental of %s stays cancelled. Book it again if the customer still needs it.', 'rentpilot' ), $rental->item()->get_name() )
+			);
 		}
 	}
 }

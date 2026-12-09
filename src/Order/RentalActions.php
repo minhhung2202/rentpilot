@@ -140,11 +140,15 @@ final class RentalActions {
 			function ( Booking $booking, RentalItem $rental ): Booking {
 				// An order that released its items (cancelled, failed, refunded) frees this one too.
 				$release = $rental->order()->has_status( OrderBookings::RELEASED_STATUSES );
-				$done    = $this->lifecycle->undo_pick_up( $booking->id, $release );
+				// Items refunded while they were out are not booked again (see RefundSync).
+				$left = 'refund' === $rental->value( RentalItem::META_CANCELLED ) ? 0 : $rental->qty_left();
+				$done = $this->lifecycle->undo_pick_up( $booking->id, $release, $left );
 				/* translators: %s: product name. */
 				$note = sprintf( __( 'Pickup of %s was undone.', 'rentpilot' ), $rental->item()->get_name() );
 				if ( $release ) {
 					$note .= ' ' . __( 'The order is no longer active, so its items were released and can be booked by others.', 'rentpilot' );
+				} elseif ( 0 === $left ) {
+					$note .= ' ' . __( 'Its items were refunded, so the rental was cancelled and the items can be booked by others.', 'rentpilot' );
 				}
 				$rental->order()->add_order_note( $note, 0, true );
 				return $done;
