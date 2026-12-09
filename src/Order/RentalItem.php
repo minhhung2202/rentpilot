@@ -9,6 +9,7 @@ namespace RentPilot\Order;
 
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
+use RentPilot\Rental\Booking;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -111,6 +112,18 @@ final class RentalItem {
 	 */
 	public function booking_id(): int {
 		return absint( $this->item->get_meta( OrderBookings::META_BOOKING_ID ) );
+	}
+
+	/**
+	 * Whether a booking is this item's own: it was reserved for this order and this line. The
+	 * booking ID in the item meta is only a pointer; a booking that belongs to another order or
+	 * line (or went back to being a cart hold) is not this item's booking.
+	 *
+	 * @param Booking $booking Booking.
+	 * @return bool
+	 */
+	public function owns( Booking $booking ): bool {
+		return $booking->order_id === $this->order->get_id() && $booking->order_item_id === $this->id();
 	}
 
 	/**

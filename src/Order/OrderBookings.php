@@ -76,6 +76,17 @@ final class OrderBookings {
 	const DISPLAY_KEY = 'rentpilot_period_';
 
 	/**
+	 * Legacy order item meta: rental deposit, written by versions before the Free/Pro split.
+	 * Nothing writes it any more; it is only kept out of the admin meta list on old orders.
+	 */
+	const META_LEGACY_DEPOSIT = '_rentpilot_deposit';
+
+	/**
+	 * Prefix of internal item meta keys that are never shown as raw rows, whoever wrote them.
+	 */
+	const INTERNAL_META_PREFIX = '_rentpilot_';
+
+	/**
 	 * Order statuses in which an order keeps its rental items.
 	 */
 	const ACTIVE_STATUSES = array( 'pending', 'on-hold', 'processing', 'completed' );
@@ -123,6 +134,7 @@ final class OrderBookings {
 		add_action( 'woocommerce_untrash_order', array( $this, 'restore_untrashed' ) );
 
 		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'formatted_meta' ), 10, 2 );
+		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'remove_internal_meta' ), 99 );
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_meta' ) );
 		add_action( 'woocommerce_after_order_itemmeta', array( $this, 'admin_period' ), 10, 2 );
 	}
@@ -247,10 +259,13 @@ final class OrderBookings {
 				continue;
 			}
 
-			$booking_id = absint( $item->get_meta( self::META_BOOKING_ID ) );
-			$booking    = $booking_id > 0 ? $this->bookings->get( $booking_id ) : null;
-			if ( null !== $booking && $booking->order_id === $order->get_id() && Booking::STATUS_HOLD !== $booking->status ) {
+			$own = $this->own_booking( $order, $item );
+			if ( null !== $own ) {
 				// Still this order's (reserved, picked up, … or cancelled, which restore_order() handles).
+				if ( absint( $item->get_meta( self::META_BOOKING_ID ) ) !== $own->id ) {
+					$item->update_meta_data( self::META_BOOKING_ID, (string) $own->id );
+					$item->save();
+				}
 				continue;
 			}
 
@@ -258,14 +273,20 @@ final class OrderBookings {
 			if ( ! $product instanceof RentalProduct ) {
 				continue;
 			}
+			// Only the cart hold the item came from may be taken over: the cart may have turned
+			// this order's reservation back into a hold, or given it to a newer unpaid order. The
+			// stored booking ID is not used here, so a booking that never was this item's (another
+			// order's reservation, someone else's cart hold) is never moved to this order.
 			// The order is paid: only free items matter, not the booking rules. A free item is
 			// preferred over the reservation of another unpaid order, which is taken only when
 			// nothing else is free.
-			$other    = null !== $booking && Booking::STATUS_RESERVED === $booking->status && $booking->order_id > 0 ? $booking->order_id : 0;
+			$hold_id  = absint( $item->get_meta( self::META_HOLD_ID ) );
+			$hold     = $hold_id > 0 ? $this->bookings->get( $hold_id ) : null;
+			$other    = null !== $hold && Booking::STATUS_RESERVED === $hold->status && $hold->order_id > 0 ? $hold->order_id : 0;
 			$origin   = null;
-			$reserved = $this->reserve_item( $order, $item, $product, $now, $origin, false, $other > 0 ? 0 : $booking_id );
+			$reserved = $this->reserve_item( $order, $item, $product, $now, $origin, false, $other > 0 ? 0 : $hold_id );
 			if ( null === $reserved && $other > 0 ) {
-				$reserved = $this->reserve_item( $order, $item, $product, $now, $origin, false, $booking_id );
+				$reserved = $this->reserve_item( $order, $item, $product, $now, $origin, false, $hold_id );
 				$previous = null === $reserved ? false : wc_get_order( $other );
 				if ( $previous instanceof \WC_Order ) {
 					$previous->add_order_note(
@@ -379,6 +400,29 @@ final class OrderBookings {
 	}
 
 	/**
+	 * Drop internal `_rentpilot_*` rows from an item's formatted meta. The admin order screen and
+	 * the order preview ask for every meta key and hide only the exact keys of
+	 * `woocommerce_hidden_order_itemmeta`, so keys written by an inactive add-on or by an older
+	 * version would otherwise show as raw rows. Readable rows (`rentpilot_period_*`, …) and the
+	 * meta of other plugins are kept.
+	 *
+	 * @param mixed $formatted_meta Formatted meta; other filters may hand over a non-array.
+	 * @return mixed
+	 */
+	public function remove_internal_meta( $formatted_meta ) {
+		if ( ! is_array( $formatted_meta ) ) {
+			return $formatted_meta;
+		}
+		foreach ( $formatted_meta as $index => $meta ) {
+			$key = is_object( $meta ) && isset( $meta->key ) ? (string) $meta->key : '';
+			if ( 0 === strpos( $key, self::INTERNAL_META_PREFIX ) ) {
+				unset( $formatted_meta[ $index ] );
+			}
+		}
+		return $formatted_meta;
+	}
+
+	/**
 	 * Keep our item meta out of the admin's editable meta list. The pickup and return are shown
 	 * read-only by admin_period() instead, so saving an order never stores them as plain meta.
 	 *
@@ -398,6 +442,7 @@ final class OrderBookings {
 				self::META_BOOKING_ID,
 				self::META_LINE,
 				RentalItem::META_CANCELLED,
+				self::META_LEGACY_DEPOSIT,
 				self::DISPLAY_KEY . '0',
 				self::DISPLAY_KEY . '1',
 			)
@@ -552,7 +597,8 @@ final class OrderBookings {
 	 * @param \DateTimeImmutable     $now     Current time.
 	 * @param string|null            $origin  Set to what the reservation was before (see HoldService::reserve()).
 	 * @param bool                   $check_rules Whether to apply the booking rules (false once the order is paid).
-	 * @param int|null               $booking_id  Booking to take over; null for the item's own booking or hold.
+	 * @param int|null               $booking_id  Booking to take over; null for the item's own reservation
+	 *                                            in this order, or else the cart hold it came from.
 	 * @return Booking|null
 	 */
 	private function reserve_item( \WC_Order $order, \WC_Order_Item_Product $item, RentalProduct $product, \DateTimeImmutable $now, ?string &$origin, bool $check_rules = true, ?int $booking_id = null ): ?Booking {
@@ -564,10 +610,8 @@ final class OrderBookings {
 		}
 
 		if ( null === $booking_id ) {
-			$booking_id = absint( $item->get_meta( self::META_BOOKING_ID ) );
-			if ( 0 === $booking_id ) {
-				$booking_id = absint( $item->get_meta( self::META_HOLD_ID ) );
-			}
+			$own        = $this->own_booking( $order, $item );
+			$booking_id = null !== $own ? $own->id : absint( $item->get_meta( self::META_HOLD_ID ) );
 		}
 
 		try {
@@ -587,5 +631,26 @@ final class OrderBookings {
 		} catch ( \RuntimeException $e ) {
 			return null;
 		}
+	}
+
+	/**
+	 * The item's booking in this order: the booking its stored booking ID points to, or else the
+	 * one its cart hold ID points to (the hold became this order's reservation at checkout), when
+	 * that booking belongs to this order. Null otherwise: the IDs are only pointers in item meta,
+	 * and a booking of another order or a cart hold is not this order's.
+	 *
+	 * @param \WC_Order              $order Order.
+	 * @param \WC_Order_Item_Product $item  Order item.
+	 * @return Booking|null
+	 */
+	private function own_booking( \WC_Order $order, \WC_Order_Item_Product $item ): ?Booking {
+		foreach ( array( self::META_BOOKING_ID, self::META_HOLD_ID ) as $key ) {
+			$id      = absint( $item->get_meta( $key ) );
+			$booking = $id > 0 ? $this->bookings->get( $id ) : null;
+			if ( null !== $booking && $order->get_id() > 0 && $booking->order_id === $order->get_id() ) {
+				return $booking;
+			}
+		}
+		return null;
 	}
 }
