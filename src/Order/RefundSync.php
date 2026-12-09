@@ -64,12 +64,19 @@ final class RefundSync {
 				continue;
 			}
 			$booking = $this->actions->booking( $rental );
-			if ( null === $booking || Booking::STATUS_RESERVED !== $booking->status ) {
+			if ( null === $booking ) {
 				continue;
 			}
 
 			$left = $rental->qty_left();
 			try {
+				if ( Booking::STATUS_CANCELLED === $booking->status ) {
+					$this->refunded_after_release( $rental, $booking, $left );
+					continue;
+				}
+				if ( Booking::STATUS_RESERVED !== $booking->status ) {
+					continue;
+				}
 				if ( 0 === $left ) {
 					$this->actions->cancel( $rental, 'refund' );
 				} elseif ( $left < $booking->qty ) {
@@ -81,6 +88,28 @@ final class RefundSync {
 					sprintf( __( 'The refunded rental of %1$s could not be released: %2$s', 'rentpilot' ), $rental->item()->get_name(), $e->getMessage() )
 				);
 			}
+		}
+	}
+
+	/**
+	 * A refund that makes the whole order refunded sets the order to Refunded first, which
+	 * releases all its rentals before this handler runs. Record the refund on the line anyway,
+	 * as for a reserved rental, so reopening the order books only what was not refunded: a
+	 * fully refunded line gets the "refund" cancel reason, a partly refunded one fewer items.
+	 *
+	 * @param RentalItem $rental  Rental item.
+	 * @param Booking    $booking Its cancelled booking.
+	 * @param int        $left    Items not refunded.
+	 * @throws LifecycleException When the quantity cannot be lowered.
+	 */
+	private function refunded_after_release( RentalItem $rental, Booking $booking, int $left ): void {
+		if ( '' !== $rental->value( RentalItem::META_CANCELLED ) ) {
+			return;
+		}
+		if ( 0 === $left ) {
+			$rental->save( array( RentalItem::META_CANCELLED => 'refund' ) );
+		} elseif ( $left < $booking->qty ) {
+			$this->actions->set_quantity( $rental, $left );
 		}
 	}
 
