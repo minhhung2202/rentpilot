@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-3.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: RentPilot – Rental System for WooCommerce 1.0.0\n"
+"Project-Id-Version: RentPilot – Rental System for WooCommerce 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/rentpilot\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T08:34:12+00:00\n"
+"POT-Creation-Date: 2026-12-09T09:42:43+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.6.0\n"
 "X-Domain: rentpilot\n"
@@ -422,36 +422,42 @@ msgid "This time was not saved: enter it as HH:MM."
 msgstr ""
 
 #. translators: 1: product name, 2: reason.
-#: src/Cart/CartItems.php:226
-#: src/Cart/CartItems.php:275
+#: src/Cart/CartItems.php:228
+#: src/Cart/CartItems.php:277
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: src/Cart/CartItems.php:451
+#: src/Cart/CartItems.php:474
 msgid "Long rental discount"
 msgstr ""
 
 #. translators: 1: discount percentage, 2: discount amount, such as "-£2".
-#: src/Cart/CartItems.php:453
+#: src/Cart/CartItems.php:476
 msgid "%1$s%% (%2$s)"
 msgstr ""
 
-#: src/Cart/CartItems.php:458
+#: src/Cart/CartItems.php:488
 msgid "Security deposit"
 msgstr ""
 
 #. translators: %s: deposit amount.
-#: src/Cart/CartItems.php:460
+#: src/Cart/CartItems.php:490
 msgid "%s (refundable, added to the totals)"
 msgstr ""
 
-#: src/Cart/CartItems.php:524
+#. translators: %s: amount added to the price, such as "£6".
+#: src/Cart/CartItems.php:505
+msgctxt "price surcharge"
+msgid "+%s"
+msgstr ""
+
+#: src/Cart/CartItems.php:566
 #: src/Rental/QuoteService.php:114
 msgid "This item is not available for the chosen period."
 msgstr ""
 
 #. translators: 1: product name, 2: reason, such as "This item is not available for the chosen period."
-#: src/Cart/CartItems.php:534
+#: src/Cart/CartItems.php:576
 msgid "%1$s was removed from your cart. %2$s"
 msgstr ""
 
@@ -543,46 +549,46 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: package length, such as "3 hours".
-#: src/Frontend/QuoteSummary.php:108
+#: src/Frontend/QuoteSummary.php:110
 msgid "Starting package (first %s)"
 msgstr ""
 
 #. translators: %s: discount percentage.
-#: src/Frontend/QuoteSummary.php:132
+#: src/Frontend/QuoteSummary.php:145
 msgid "Long rental discount (%s%%)"
 msgstr ""
 
-#: src/Frontend/QuoteSummary.php:136
+#: src/Frontend/QuoteSummary.php:150
 msgid "Price adjustment"
 msgstr ""
 
 #. translators: 1: extra rental time, such as "1 hour 30 minutes", 2: price per hour, such as "£5".
-#: src/Frontend/QuoteSummary.php:205
+#: src/Frontend/QuoteSummary.php:222
 msgid "Extra time: %1$s at %2$s / hour"
 msgstr ""
 
 #. translators: 1: rental time, such as "2 hours 30 minutes", 2: price per hour, such as "£5".
-#: src/Frontend/QuoteSummary.php:207
+#: src/Frontend/QuoteSummary.php:224
 msgid "Time: %1$s at %2$s / hour"
 msgstr ""
 
 #. translators: 1: number of weeks, 2: price per week.
-#: src/Frontend/QuoteSummary.php:214
+#: src/Frontend/QuoteSummary.php:231
 msgid "Weeks: %1$d × %2$s"
 msgstr ""
 
 #. translators: 1: number of months, 2: price per month.
-#: src/Frontend/QuoteSummary.php:217
+#: src/Frontend/QuoteSummary.php:234
 msgid "Months: %1$d × %2$s"
 msgstr ""
 
 #. translators: 1: number of days, 2: price per day.
-#: src/Frontend/QuoteSummary.php:220
+#: src/Frontend/QuoteSummary.php:237
 msgid "Days: %1$d × %2$s"
 msgstr ""
 
 #. translators: %d: number of minutes.
-#: src/Frontend/QuoteSummary.php:242
+#: src/Frontend/QuoteSummary.php:259
 #: build/booking-form.js:7
 #: client/booking-form/TimeFields.js:156
 msgid "%d minute"
@@ -605,23 +611,23 @@ msgstr ""
 msgid "Rentals of at least %s."
 msgstr ""
 
-#: src/Order/OrderBookings.php:227
+#: src/Order/OrderBookings.php:238
 msgid "The rental items of this order were released and can be booked by others."
 msgstr ""
 
 #. translators: 1: product name, 2: order number.
-#: src/Order/OrderBookings.php:300
+#: src/Order/OrderBookings.php:311
 msgid "%1$s was given to the paid order #%2$s and is no longer reserved for this order."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/OrderBookings.php:311
-#: src/Order/OrderBookings.php:537
+#: src/Order/OrderBookings.php:322
+#: src/Order/OrderBookings.php:576
 msgid "%s is no longer free for the rental period of this order. Please check the booking."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/OrderBookings.php:570
+#: src/Order/OrderBookings.php:609
 msgid "Sorry, %s is no longer available for the chosen period. Please choose another period."
 msgstr ""
 
