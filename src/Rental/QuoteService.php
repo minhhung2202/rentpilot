@@ -81,7 +81,7 @@ final class QuoteService {
 			}
 		}
 
-		$quote = $this->prices->quote( $settings, $period->minutes(), max( 1, $qty ) );
+		$quote = $this->prices->quote( $settings, $period->minutes(), max( 1, $qty ), $period );
 		if ( null === $quote ) {
 			$errors['no_price'] = __( 'This item has no rental price yet.', 'rentpilot' );
 		}

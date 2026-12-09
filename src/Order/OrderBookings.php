@@ -71,6 +71,17 @@ final class OrderBookings {
 	const META_LINE = '_rentpilot_line';
 
 	/**
+	 * Line item meta: price rows shown at checkout (long rental discount, adjustments for the
+	 * dates rented), as a list of `key` / `value` texts.
+	 */
+	const META_PRICE_ROWS = '_rentpilot_price_rows';
+
+	/**
+	 * Key prefix of the price rows added to an item's formatted meta.
+	 */
+	const PRICE_DISPLAY_KEY = 'rentpilot_price_';
+
+	/**
 	 * Key prefix of the pickup and return rows added to an item's formatted meta.
 	 */
 	const DISPLAY_KEY = 'rentpilot_period_';
@@ -402,7 +413,34 @@ final class OrderBookings {
 				'display_value' => wpautop( esc_html( $row['value'] ) ),
 			);
 		}
+		foreach ( self::price_rows( $item ) as $index => $row ) {
+			$formatted_meta[ self::PRICE_DISPLAY_KEY . $index ] = (object) array(
+				'key'           => self::PRICE_DISPLAY_KEY . $index,
+				'value'         => $row['value'],
+				'display_key'   => $row['key'],
+				'display_value' => wpautop( esc_html( $row['value'] ) ),
+			);
+		}
 		return $formatted_meta;
+	}
+
+	/**
+	 * Price rows kept on an order item at checkout (see CartItems::add_price_rows()).
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return list<array{key: string, value: string}>
+	 */
+	public static function price_rows( \WC_Order_Item_Product $item ): array {
+		$rows = array();
+		foreach ( (array) $item->get_meta( self::META_PRICE_ROWS ) as $row ) {
+			if ( is_array( $row ) && isset( $row['key'], $row['value'] ) && is_scalar( $row['key'] ) && is_scalar( $row['value'] ) ) {
+				$rows[] = array(
+					'key'   => (string) $row['key'],
+					'value' => (string) $row['value'],
+				);
+			}
+		}
+		return $rows;
 	}
 
 	/**
@@ -447,6 +485,7 @@ final class OrderBookings {
 				self::META_HOLD_ID,
 				self::META_BOOKING_ID,
 				self::META_LINE,
+				self::META_PRICE_ROWS,
 				RentalItem::META_CANCELLED,
 				self::META_LEGACY_DEPOSIT,
 				self::DISPLAY_KEY . '0',

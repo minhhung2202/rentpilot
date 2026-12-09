@@ -23,6 +23,9 @@ defined( 'ABSPATH' ) || exit;
  *   discount, if one applies, is taken off this price only.
  * - Longer units: any mix of the offered longer units (week, month…) and base units, such as
  *   1 week + 2 days, or one more longer unit when that is cheaper than the remainder.
+ *
+ * When the period is known, add-ons may then add price adjustments for the dates rented (such
+ * as a weekend surcharge) through `rentpilot_price_adjustments`.
  */
 final class PriceCalculator {
 
@@ -57,9 +60,10 @@ final class PriceCalculator {
 	 * @param array<string, mixed> $settings Rental settings (as returned by RentalSettings::get()).
 	 * @param int                  $minutes  Billed length in minutes.
 	 * @param int                  $quantity Number of items rented.
+	 * @param RentalPeriod|null    $period   Dates rented, when known. Needed for adjustments by date.
 	 * @return Quote|null
 	 */
-	public function quote( array $settings, int $minutes, int $quantity = 1 ): ?Quote {
+	public function quote( array $settings, int $minutes, int $quantity = 1, ?RentalPeriod $period = null ): ?Quote {
 		$pricing   = (array) ( $settings['pricing'] ?? array() );
 		$base_unit = (string) ( $pricing['base_unit'] ?? '' );
 		$rates     = $this->offered_rates( $pricing, $base_unit );
@@ -95,6 +99,51 @@ final class PriceCalculator {
 			$discount = 0.0;
 		}
 
+		$breakdown = array(
+			'package'     => $mix['package'] ? $package : null,
+			'units'       => array(),
+			'adjustments' => array(),
+		);
+		foreach ( $mix['units'] as $unit => $count ) {
+			$breakdown['units'][] = array(
+				'unit'  => $unit,
+				'count' => $count,
+				'rate'  => $rates[ $unit ],
+			);
+		}
+
+		if ( null !== $period ) {
+			/**
+			 * Filters the price adjustments of a rental for the dates it covers, such as a weekend
+			 * surcharge or a low-season discount. Runs after the long-rental discount. Each
+			 * adjustment is an amount for one item, added to the price; a negative amount lowers it.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param list<array{label: string, amount: float}> $adjustments Adjustments. Default none.
+			 * @param array<string, mixed>                      $settings    Rental settings.
+			 * @param RentalPeriod                              $period      Dates rented.
+			 * @param float                                     $price       Price of one item so far, after the discount.
+			 * @param array<string, mixed>                      $context     Billed `minutes`, `base_units`, `discount`
+			 *                                                               (percent) and the `breakdown` (package, units).
+			 */
+			$adjustments              = apply_filters(
+				'rentpilot_price_adjustments',
+				array(),
+				$settings,
+				$period,
+				$price,
+				array(
+					'minutes'    => $minutes,
+					'base_units' => $base_units,
+					'discount'   => $discount,
+					'breakdown'  => $breakdown,
+				)
+			);
+			$breakdown['adjustments'] = self::clean_adjustments( $adjustments );
+			$price                   += array_sum( array_column( $breakdown['adjustments'], 'amount' ) );
+		}
+
 		/**
 		 * Filters the rental price of a rental, before rounding and before the deposit is worked out.
 		 * The result is split evenly over the items and rounded per item, so that a cart line
@@ -106,8 +155,9 @@ final class PriceCalculator {
 		 * @param array<string, mixed> $settings Rental settings.
 		 * @param int                  $minutes  Billed length in minutes.
 		 * @param int                  $quantity Number of items rented.
+		 * @param RentalPeriod|null    $period   Dates rented, when known (since 1.1.0).
 		 */
-		$price = (float) apply_filters( 'rentpilot_rental_price', $price * $quantity, $settings, $minutes, $quantity );
+		$price = (float) apply_filters( 'rentpilot_rental_price', max( 0.0, $price ) * $quantity, $settings, $minutes, $quantity, $period );
 
 		// Rounded per item, so a cart line (item price × quantity) always matches the quote.
 		$per_item = $this->money( max( 0.0, $price ) / $quantity );
@@ -124,19 +174,31 @@ final class PriceCalculator {
 		$deposit = max( 0.0, (float) apply_filters( 'rentpilot_deposit', 0.0, $settings, $per_item ) );
 		$deposit = round( $this->money( $deposit ) * $quantity, $this->decimals );
 
-		$breakdown = array(
-			'package' => $mix['package'] ? $package : null,
-			'units'   => array(),
-		);
-		foreach ( $mix['units'] as $unit => $count ) {
-			$breakdown['units'][] = array(
-				'unit'  => $unit,
-				'count' => $count,
-				'rate'  => $rates[ $unit ],
-			);
-		}
-
 		return new Quote( $rental, $deposit, $base_units, $discount, $breakdown );
+	}
+
+	/**
+	 * Adjustments from the filter that can be used: a label and a finite, non-zero amount.
+	 *
+	 * @param mixed $adjustments Filtered adjustments.
+	 * @return list<array{label: string, amount: float}>
+	 */
+	private static function clean_adjustments( $adjustments ): array {
+		$clean = array();
+		foreach ( (array) $adjustments as $adjustment ) {
+			if ( ! is_array( $adjustment ) || ! is_numeric( $adjustment['amount'] ?? null ) ) {
+				continue;
+			}
+			$label  = trim( (string) ( $adjustment['label'] ?? '' ) );
+			$amount = round( (float) $adjustment['amount'], 8 );
+			if ( '' !== $label && is_finite( $amount ) && 0.0 !== $amount ) {
+				$clean[] = array(
+					'label'  => $label,
+					'amount' => $amount,
+				);
+			}
+		}
+		return $clean;
 	}
 
 	/**
