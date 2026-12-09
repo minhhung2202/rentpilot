@@ -179,6 +179,8 @@ final class BookingForm {
 			'minMinutes'    => $rules->min_minutes( $settings ),
 			'maxMinutes'    => $rules->max_minutes( $settings ),
 			'setMaxMinutes' => $rules->set_max_minutes( $settings ),
+			// Kept free after each rental; same-day return times must leave it before the next booking.
+			'bufferMinutes' => AvailabilityService::buffer_minutes( $settings ),
 			'minLabel'      => $limits->min_label(),
 			'maxLabel'      => $limits->max_label(),
 			'minDays'       => $limits->min_days(),

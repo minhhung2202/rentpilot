@@ -21,6 +21,7 @@ import {
 	endTimes,
 	keyPositions,
 	lengthText,
+	nextTaken,
 	startTimes,
 } from './TimeFields';
 import { fetchAvailability, fetchPrices, fetchQuote, fetchSlots } from './api';
@@ -398,6 +399,7 @@ export default function BookingForm( { config, form } ) {
 				qty,
 				minMinutes: config.minMinutes,
 				maxMinutes: config.maxMinutes,
+				bufferMinutes: config.bufferMinutes || 0,
 			} )
 		: [];
 
@@ -775,21 +777,43 @@ export default function BookingForm( { config, form } ) {
 		! lengthOffset &&
 		( tooShort || ! setMax )
 	) {
+		// When the buffer cut the list, the next booking starts up to a buffer (plus a slot)
+		// after the last return time: that time is kept free to prepare the item.
+		const buffer = config.bufferMinutes || 0;
+		const taken = nextTaken( slots[ start ], startTime, qty );
+		const bookedFrom =
+			buffer > 0 &&
+			null !== taken &&
+			taken > lastEnd &&
+			taken - lastEnd < buffer + slots[ start ].step
+				? taken
+				: lastEnd;
 		cut = {
 			length: tooShort ? setMax : 0,
 			reason: sprintf(
 				/* translators: %s: time or day the next booking starts. */
 				__( 'booked from %s', 'rentpilot' ),
-				fromMinutes( lastEnd )
+				fromMinutes( bookedFrom )
 			),
-			free: sprintf(
-				/* translators: %s: last free time or day. */
-				__(
-					'Free until %s, the next booking starts then.',
-					'rentpilot'
-				),
-				fromMinutes( lastEnd )
-			),
+			free:
+				bookedFrom > lastEnd
+					? sprintf(
+							/* translators: 1: last return time, 2: time the next booking starts. */
+							__(
+								'Free until %1$s, to leave time to prepare it for the next booking at %2$s.',
+								'rentpilot'
+							),
+							fromMinutes( lastEnd ),
+							fromMinutes( bookedFrom )
+						)
+					: sprintf(
+							/* translators: %s: last free time or day. */
+							__(
+								'Free until %s, the next booking starts then.',
+								'rentpilot'
+							),
+							fromMinutes( lastEnd )
+						),
 		};
 	} else if ( ! hourly && blockedOn && returnDays.length ) {
 		if ( ! setMax || tooShort ) {

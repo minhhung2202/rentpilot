@@ -67,6 +67,7 @@ final class RentalActions {
 	public function register(): void {
 		add_action( 'woocommerce_before_delete_order', array( $this, 'order_deleted' ), 5, 2 );
 		add_action( 'woocommerce_before_delete_order_item', array( $this, 'item_deleted' ) );
+		add_action( 'woocommerce_before_save_order_item', array( $this, 'item_saving' ) );
 	}
 
 	/**
@@ -137,9 +138,19 @@ final class RentalActions {
 		$this->run(
 			$rental,
 			function ( Booking $booking, RentalItem $rental ): Booking {
-				$done = $this->lifecycle->undo_pick_up( $booking->id );
+				// An order that released its items (cancelled, failed, refunded) frees this one too.
+				$release = $rental->order()->has_status( OrderBookings::RELEASED_STATUSES );
+				// Items refunded while they were out are not booked again (see RefundSync).
+				$left = 'refund' === $rental->value( RentalItem::META_CANCELLED ) ? 0 : $rental->qty_left();
+				$done = $this->lifecycle->undo_pick_up( $booking->id, $release, $left );
 				/* translators: %s: product name. */
-				$rental->order()->add_order_note( sprintf( __( 'Pickup of %s was undone.', 'rentpilot' ), $rental->item()->get_name() ), 0, true );
+				$note = sprintf( __( 'Pickup of %s was undone.', 'rentpilot' ), $rental->item()->get_name() );
+				if ( $release ) {
+					$note .= ' ' . __( 'The order is no longer active, so its items were released and can be booked by others.', 'rentpilot' );
+				} elseif ( 0 === $left ) {
+					$note .= ' ' . __( 'Its items were refunded, so the rental was cancelled and the items can be booked by others.', 'rentpilot' );
+				}
+				$rental->order()->add_order_note( $note, 0, true );
 				return $done;
 			},
 			true
@@ -251,6 +262,94 @@ final class RentalActions {
 				return $this->lifecycle->reduce_quantity( $booking->id, $qty );
 			}
 		);
+	}
+
+	/**
+	 * Book another number of items for a rental that was not picked up. See
+	 * Lifecycle::set_quantity().
+	 *
+	 * @param RentalItem $rental Rental item.
+	 * @param int        $qty    Items to book.
+	 * @throws LifecycleException When not allowed, or not enough items are free.
+	 */
+	public function set_quantity( RentalItem $rental, int $qty ): void {
+		$this->run(
+			$rental,
+			function ( Booking $booking, RentalItem $rental ) use ( $qty ): Booking {
+				return $this->lifecycle->set_quantity( $booking->id, $qty, $rental->settings(), self::now() );
+			}
+		);
+	}
+
+	/**
+	 * The merchant is saving a rental line in the order editor: keep its booking in step with
+	 * a changed quantity (less the refunded items). When the booking cannot follow (the items
+	 * are out, or not enough are free), the line keeps its quantity and totals and an order
+	 * note says why, so the line never books fewer items than it charges for.
+	 *
+	 * @param mixed $item Order item about to be saved.
+	 * @throws LifecycleException Caught here; the line keeps its quantity.
+	 */
+	public function item_saving( $item ): void {
+		if ( ! $item instanceof \WC_Order_Item_Product || $item->get_id() <= 0 || ! array_key_exists( 'quantity', $item->get_changes() ) || '' === (string) $item->get_meta( OrderBookings::META_START ) ) {
+			return;
+		}
+		$order = wc_get_order( $item->get_order_id() );
+		if ( ! $order instanceof \WC_Order ) {
+			return;
+		}
+		$rental  = new RentalItem( $order, $item );
+		$booking = $this->booking( $rental );
+		if ( null === $booking ) {
+			return;
+		}
+
+		$qty = $rental->qty_left();
+		if ( $qty === $booking->qty || ( $qty < 1 && Booking::STATUS_CANCELLED === $booking->status ) ) {
+			return;
+		}
+
+		try {
+			if ( $qty < 1 || ! in_array( $booking->status, array( Booking::STATUS_RESERVED, Booking::STATUS_CANCELLED ), true ) ) {
+				throw new LifecycleException( __( 'The quantity of a rental can only be changed before its items are picked up, and not below the refunded quantity.', 'rentpilot' ) );
+			}
+			$this->set_quantity( $rental, $qty );
+		} catch ( LifecycleException $e ) {
+			$data = $item->get_data();
+			$item->set_props(
+				array(
+					'quantity' => $data['quantity'],
+					'total'    => $data['total'],
+					'subtotal' => $data['subtotal'],
+					'taxes'    => $data['taxes'],
+				)
+			);
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: product name, 2: quantity kept, 3: reason. */
+					__( 'The quantity of %1$s was kept at %2$s: %3$s', 'rentpilot' ),
+					$item->get_name(),
+					wc_stock_amount( $data['quantity'] ),
+					$e->getMessage()
+				),
+				0,
+				true
+			);
+			return;
+		}
+
+		if ( Booking::STATUS_RESERVED === $booking->status ) {
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: product name, 2: number of items. */
+					_n( 'The rental of %1$s now books %2$d item.', 'The rental of %1$s now books %2$d items.', $qty, 'rentpilot' ),
+					$item->get_name(),
+					$qty
+				),
+				0,
+				true
+			);
+		}
 	}
 
 	/**

@@ -24,20 +24,43 @@ export function startTimes( day ) {
 }
 
 /**
+ * Start of the first slot on the pickup day, from the pickup time on, with fewer free items
+ * than wanted: when the next booking takes them. Null when none is taken that day.
+ *
+ * @param {Object} day       Slots response of the pickup day.
+ * @param {string} startTime Pickup time.
+ * @param {number} qty       Quantity.
+ * @return {?number} Minutes after midnight, or null.
+ */
+export function nextTaken( day, startTime, qty ) {
+	if ( ! day || ! startTime ) {
+		return null;
+	}
+	const from = toMinutes( startTime );
+	const taken = day.slots.find(
+		( slot ) => toMinutes( slot.time ) >= from && slot.free < qty
+	);
+	return taken ? toMinutes( taken.time ) : null;
+}
+
+/**
  * Return times that can be picked, as minutes after midnight of the return day.
  *
- * On the pickup day only times up to the next taken slot are offered. On a later day every
- * time within opening hours is offered; the quote then checks the whole period.
+ * On the pickup day only times that leave the product's buffer free before the next taken
+ * slot are offered, as the server checks the period up to its end plus the buffer. On a
+ * later day every time within opening hours is offered; the quote then checks the whole
+ * period.
  *
- * @param {Object} options            Options.
- * @param {Object} options.startDay   Slots response of the pickup day.
- * @param {Object} options.endDay     Slots response of the return day.
- * @param {string} options.start      Pickup date.
- * @param {string} options.end        Return date.
- * @param {string} options.startTime  Pickup time.
- * @param {number} options.qty        Quantity.
- * @param {number} options.minMinutes Shortest rental.
- * @param {number} options.maxMinutes Longest rental.
+ * @param {Object} options               Options.
+ * @param {Object} options.startDay      Slots response of the pickup day.
+ * @param {Object} options.endDay        Slots response of the return day.
+ * @param {string} options.start         Pickup date.
+ * @param {string} options.end           Return date.
+ * @param {string} options.startTime     Pickup time.
+ * @param {number} options.qty           Quantity.
+ * @param {number} options.minMinutes    Shortest rental.
+ * @param {number} options.maxMinutes    Longest rental.
+ * @param {number} options.bufferMinutes Preparation time after each rental.
  * @return {number[]} Minutes.
  */
 export function endTimes( {
@@ -49,6 +72,7 @@ export function endTimes( {
 	qty,
 	minMinutes,
 	maxMinutes,
+	bufferMinutes = 0,
 } ) {
 	if ( ! startDay || ! endDay || ! startTime ) {
 		return [];
@@ -65,18 +89,16 @@ export function endTimes( {
 	};
 
 	if ( 0 === offset ) {
-		const times = [];
-		for ( const slot of startDay.slots ) {
-			const slotStart = toMinutes( slot.time );
-			if ( slotStart < from ) {
-				continue;
-			}
-			if ( slot.free < qty ) {
-				break;
-			}
-			times.push( slotStart + startDay.step );
-		}
-		return times.filter( fits );
+		const taken = nextTaken( startDay, startTime, qty );
+		return startDay.slots
+			.map( ( slot ) => toMinutes( slot.time ) )
+			.filter( ( slotStart ) => slotStart >= from )
+			.map( ( slotStart ) => slotStart + startDay.step )
+			.filter(
+				( minutes ) =>
+					null === taken || minutes + bufferMinutes <= taken
+			)
+			.filter( fits );
 	}
 
 	const times = endDay.slots.map( ( slot ) => toMinutes( slot.time ) );

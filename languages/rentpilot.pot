@@ -111,7 +111,7 @@ msgstr ""
 
 #: src/Admin/OrderRentals.php:137
 msgid ""
-"Cancel this rental and email the customer? Its items become free for other customers and no money is refunded.\n"
+"Cancel this rental? Its items become free for other customers and no money is refunded.\n"
 "\n"
 "Refunding the customer? Use the Refund button instead: it frees the items too. Use Cancel rental only to keep the money (no-show, cancellation fee)."
 msgstr ""
@@ -1562,4 +1562,44 @@ msgstr ""
 #: blocks/booking-form/block.json
 msgctxt "block keyword"
 msgid "calendar"
+msgstr ""
+
+#: src/Order/RentalActions.php:149
+msgid "The order is no longer active, so its items were released and can be booked by others."
+msgstr ""
+
+#: src/Order/RentalActions.php:151
+msgid "Its items were refunded, so the rental was cancelled and the items can be booked by others."
+msgstr ""
+
+#: src/Order/RentalActions.php:310
+msgid "The quantity of a rental can only be changed before its items are picked up, and not below the refunded quantity."
+msgstr ""
+
+#. translators: 1: product name, 2: quantity kept, 3: reason.
+#: src/Order/RentalActions.php:326
+#, php-format
+msgid "The quantity of %1$s was kept at %2$s: %3$s"
+msgstr ""
+
+#. translators: 1: product name, 2: number of items.
+#: src/Order/RentalActions.php:341
+#, php-format
+msgid "The rental of %1$s now books %2$d item."
+msgid_plural "The rental of %1$s now books %2$d items."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of items free for the rental period.
+#: src/Rental/Lifecycle.php:299
+#, php-format
+msgid "Only %d item is free for the rental period."
+msgid_plural "Only %d items are free for the rental period."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: last return time, 2: time the next booking starts.
+#: build/booking-form.js:34
+#, php-format,js-format
+msgid "Free until %1$s, to leave time to prepare it for the next booking at %2$s."
 msgstr ""
