@@ -104,18 +104,21 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Undo a pickup recorded by mistake.
+	 * Undo a pickup recorded by mistake. The rental is reserved again, or cancelled when its
+	 * order no longer keeps its items (cancelled, failed, refunded or trashed): the order
+	 * released its other rentals already, and nothing would release this one later.
 	 *
-	 * @param int $booking_id Booking ID.
+	 * @param int  $booking_id Booking ID.
+	 * @param bool $release    Whether the order no longer keeps its items.
 	 * @return Booking
 	 * @throws LifecycleException When the booking is not picked up.
 	 */
-	public function undo_pick_up( int $booking_id ): Booking {
+	public function undo_pick_up( int $booking_id, bool $release = false ): Booking {
 		return $this->change(
 			$booking_id,
 			array( Booking::STATUS_PICKED_UP ),
-			static function ( Booking $booking ): void {
-				$booking->status    = Booking::STATUS_RESERVED;
+			static function ( Booking $booking ) use ( $release ): void {
+				$booking->status    = $release ? Booking::STATUS_CANCELLED : Booking::STATUS_RESERVED;
 				$booking->picked_up = null;
 			}
 		);
@@ -263,6 +266,43 @@ final class Lifecycle {
 			array( Booking::STATUS_RESERVED ),
 			static function ( Booking $booking ) use ( $qty ): void {
 				$booking->qty = max( 1, min( $booking->qty, $qty ) );
+			}
+		);
+	}
+
+	/**
+	 * Set the number of items of a rental that was not picked up, such as after the merchant
+	 * changed the quantity of its order line. More items are booked only when they are free for
+	 * the whole period, buffer included. A cancelled rental blocks nothing, so it only keeps
+	 * the number to book if its order is reopened.
+	 *
+	 * @param int                  $booking_id Booking ID.
+	 * @param int                  $qty        New quantity, at least 1.
+	 * @param array<string, mixed> $settings   Rental settings of the product.
+	 * @param \DateTimeImmutable   $now        Current time.
+	 * @return Booking
+	 * @throws LifecycleException When the items are out or back, or not enough items are free.
+	 */
+	public function set_quantity( int $booking_id, int $qty, array $settings, \DateTimeImmutable $now ): Booking {
+		$qty = max( 1, $qty );
+		return $this->change(
+			$booking_id,
+			array( Booking::STATUS_RESERVED, Booking::STATUS_CANCELLED ),
+			function ( Booking $booking ) use ( $qty, $settings, $now ): void {
+				if ( Booking::STATUS_RESERVED === $booking->status && $qty > $booking->qty ) {
+					$minutes = max( 1, intdiv( $booking->end->getTimestamp() - $booking->start->getTimestamp(), 60 ) );
+					$free    = $this->availability->available_units( $booking->product_id, $settings, new RentalPeriod( $booking->start, $booking->end, $minutes ), $now, $booking->id );
+					if ( $free < $qty ) {
+						throw new LifecycleException(
+							sprintf(
+								/* translators: %d: number of items free for the rental period. */
+								_n( 'Only %d item is free for the rental period.', 'Only %d items are free for the rental period.', $free, 'rentpilot' ),
+								$free
+							)
+						);
+					}
+				}
+				$booking->qty = $qty;
 			}
 		);
 	}

@@ -92,6 +92,11 @@ final class OrderBookings {
 	const ACTIVE_STATUSES = array( 'pending', 'on-hold', 'processing', 'completed' );
 
 	/**
+	 * Order statuses in which an order has released its rental items (see release()).
+	 */
+	const RELEASED_STATUSES = array( 'cancelled', 'failed', 'refunded', 'trash' );
+
+	/**
 	 * Holds and reservations.
 	 *
 	 * @var HoldService
