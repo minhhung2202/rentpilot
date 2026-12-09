@@ -68,7 +68,7 @@ export default function Calendar( {
 	loading,
 	idPrefix,
 } ) {
-	const [ focused, setFocused ] = useState( start || month );
+	const [ focused, setFocused ] = useState( start || null );
 	const [ hovered, setHovered ] = useState( null );
 	const gridRef = useRef();
 	const keyboard = useRef( false );
@@ -89,9 +89,25 @@ export default function Calendar( {
 		[ locale ]
 	);
 
-	// Keep the focusable day inside the month shown.
-	const activeDay =
-		focused.slice( 0, 7 ) === month.slice( 0, 7 ) ? focused : month;
+	// Keep the focusable day inside the month shown. With none picked there yet, the grid is
+	// entered on the selected day, else today, else the first day that can be picked, so
+	// keyboard users never start on a past or disabled day.
+	const inMonth = ( date ) =>
+		!! date && date.slice( 0, 7 ) === month.slice( 0, 7 );
+	const entryDay = () => {
+		if ( inMonth( start ) ) {
+			return start;
+		}
+		if ( inMonth( today ) && isSelectable( today ) ) {
+			return today;
+		}
+		const first = eachDay( month, monthEnd( month ) ).find( isSelectable );
+		if ( first ) {
+			return first;
+		}
+		return inMonth( today ) ? today : month;
+	};
+	const activeDay = inMonth( focused ) ? focused : entryDay();
 
 	useEffect( () => {
 		if ( keyboard.current && gridRef.current ) {
