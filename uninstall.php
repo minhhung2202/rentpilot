@@ -49,4 +49,8 @@ $rentpilot_email_options = $wpdb->get_col( $wpdb->prepare( "SELECT option_name F
 foreach ( $rentpilot_email_options as $rentpilot_email_option ) {
 	delete_option( $rentpilot_email_option );
 }
-delete_option( 'rentpilot_remove_data_on_uninstall' );
+// RentPilot Pro reads this opt-in when it is deleted: keep it while Pro is still installed, and
+// Pro removes it then.
+if ( ! file_exists( WP_PLUGIN_DIR . '/rentpilot-pro/rentpilot-pro.php' ) ) {
+	delete_option( 'rentpilot_remove_data_on_uninstall' );
+}
