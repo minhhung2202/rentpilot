@@ -70,14 +70,16 @@ final class RentalActions {
 	}
 
 	/**
-	 * Booking of a rental item.
+	 * Booking of a rental item; null when it has none, or when the stored booking ID points to
+	 * a booking that is not this item's own (see RentalItem::owns()).
 	 *
 	 * @param RentalItem $rental Rental item.
 	 * @return Booking|null
 	 */
 	public function booking( RentalItem $rental ): ?Booking {
-		$id = $rental->booking_id();
-		return $id > 0 ? $this->bookings->get( $id ) : null;
+		$id      = $rental->booking_id();
+		$booking = $id > 0 ? $this->bookings->get( $id ) : null;
+		return null !== $booking && $rental->owns( $booking ) ? $booking : null;
 	}
 
 	/**
@@ -424,10 +426,11 @@ final class RentalActions {
 				$booking->id,
 				function () use ( $booking, $rental, $action ): Booking {
 					$current = $this->bookings->get( $booking->id );
-					if ( null === $current ) {
+					$fresh   = self::fresh( $rental );
+					if ( null === $current || ! $fresh->owns( $current ) ) {
 						throw new LifecycleException( __( 'This rental booking no longer exists.', 'rentpilot' ) );
 					}
-					return $action( $current, self::fresh( $rental ) );
+					return $action( $current, $fresh );
 				}
 			);
 		} catch ( LifecycleException $e ) {

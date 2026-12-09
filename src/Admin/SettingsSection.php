@@ -152,7 +152,7 @@ final class SettingsSection {
 				'id'      => self::OPTION_REMOVE_DATA,
 				'type'    => 'checkbox',
 				'default' => 'no',
-				'desc'    => __( 'Delete all bookings and rental settings when RentPilot is deleted. This cannot be undone.', 'rentpilot' ),
+				'desc'    => __( 'Delete all bookings, rental settings and the rental details stored on orders when RentPilot is deleted. This cannot be undone.', 'rentpilot' ),
 			),
 			array(
 				'type' => 'sectionend',

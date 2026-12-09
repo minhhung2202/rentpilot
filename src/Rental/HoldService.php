@@ -187,7 +187,9 @@ class HoldService {
 	 * @param BookingRules         $rules         Booking rules of the product.
 	 * @param RentalPeriod         $period        Period.
 	 * @param int                  $qty           Quantity.
-	 * @param int                  $booking_id    Hold (or earlier reservation) of the line, 0 for none.
+	 * @param int                  $booking_id    Hold (or earlier reservation) of the line, 0 for none. Any hold
+	 *                                            or unpaid reservation passed here may be taken over, so
+	 *                                            callers pass only a booking tied to this line.
 	 * @param int                  $order_id      Order ID.
 	 * @param int                  $order_item_id Order item ID.
 	 * @param \DateTimeImmutable   $now           Current time.

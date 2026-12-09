@@ -80,7 +80,7 @@ A week is 7 days and a month is 30 days. A week or month that has started is cha
 
 = What happens to my data if I delete the plugin? =
 
-Rental data is kept unless you enable data removal on uninstall in the settings.
+Rental data is kept unless you enable "Remove data on deletion" under WooCommerce › Settings › Products › Rentals. Then deleting the plugin removes all bookings, the rental settings of products, the rental details stored on orders and the RentPilot settings.
 
 == Changelog ==
 

@@ -179,7 +179,7 @@ final class RentalsTab {
 		}
 		$rental  = RentalItem::find( $order, $item->get_id() );
 		$booking = null === $rental || 0 === $rental->booking_id() ? null : $this->bookings->get( $rental->booking_id() );
-		if ( null === $booking ) {
+		if ( null === $booking || ! $rental->owns( $booking ) ) {
 			return $formatted_meta;
 		}
 
