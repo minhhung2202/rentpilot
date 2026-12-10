@@ -122,6 +122,14 @@ final class OrderBookings {
 	private $bookings;
 
 	/**
+	 * Order item being printed on the admin order screen, while its meta is printed; 0 otherwise.
+	 * Its price rows are then printed by admin_period(), under the rental period.
+	 *
+	 * @var int
+	 */
+	private $admin_item = 0;
+
+	/**
 	 * Create the order integration.
 	 *
 	 * @param HoldService       $holds    Holds and reservations.
@@ -152,6 +160,7 @@ final class OrderBookings {
 		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'formatted_meta' ), 10, 2 );
 		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'remove_internal_meta' ), 99 );
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_meta' ) );
+		add_action( 'woocommerce_before_order_itemmeta', array( $this, 'admin_item_start' ), 10, 2 );
 		add_action( 'woocommerce_after_order_itemmeta', array( $this, 'admin_period' ), 10, 2 );
 	}
 
@@ -413,7 +422,9 @@ final class OrderBookings {
 				'display_value' => wpautop( esc_html( $row['value'] ) ),
 			);
 		}
-		foreach ( self::price_rows( $item ) as $index => $row ) {
+		// The admin order screen prints the price rows under the period (admin_period()).
+		$price_rows = $this->admin_item === $item->get_id() ? array() : self::price_rows( $item );
+		foreach ( $price_rows as $index => $row ) {
 			$formatted_meta[ self::PRICE_DISPLAY_KEY . $index ] = (object) array(
 				'key'           => self::PRICE_DISPLAY_KEY . $index,
 				'value'         => $row['value'],
@@ -495,19 +506,38 @@ final class OrderBookings {
 	}
 
 	/**
-	 * Admin order screen: the pickup and return under the item, read-only.
+	 * Admin order screen: note which item's meta is about to be printed, so its price rows are
+	 * left out of the meta list and printed under the period instead (see admin_period()).
+	 *
+	 * @param int   $item_id Order item ID.
+	 * @param mixed $item    Order item.
+	 */
+	public function admin_item_start( $item_id, $item ): void {
+		$this->admin_item = $item instanceof \WC_Order_Item_Product ? (int) $item_id : 0;
+	}
+
+	/**
+	 * Admin order screen: the pickup and return under the item, then its price rows, read-only,
+	 * in the same order as the cart, checkout, emails and My Account.
 	 *
 	 * @param int   $item_id Order item ID.
 	 * @param mixed $item    Order item.
 	 */
 	public function admin_period( $item_id, $item ): void {
 		unset( $item_id );
+		$this->admin_item = 0;
 		if ( ! $item instanceof \WC_Order_Item_Product ) {
 			return;
 		}
 		$rows = $this->period_rows( $item );
 		if ( array() === $rows ) {
 			return;
+		}
+		foreach ( self::price_rows( $item ) as $row ) {
+			$rows[] = array(
+				'label' => $row['key'],
+				'value' => $row['value'],
+			);
 		}
 
 		echo '<table cellspacing="0" class="display_meta rentpilot-order-period">';
