@@ -17,6 +17,18 @@ defined( 'ABSPATH' ) || exit;
 final class RentalPanelView {
 
 	/**
+	 * HTML allowed in the output of wc_help_tip().
+	 */
+	const HELP_TIP_HTML = array(
+		'span' => array(
+			'class'      => true,
+			'tabindex'   => true,
+			'aria-label' => true,
+			'data-tip'   => true,
+		),
+	);
+
+	/**
 	 * Field errors keyed by dotted path.
 	 *
 	 * @var array<string, string>
@@ -300,27 +312,29 @@ final class RentalPanelView {
 		echo '<p class="form-field rentpilot-duration">';
 		printf( '<label for="%1$s">%2$s</label>', esc_attr( $this->id( $value_path ) ), esc_html( $label ) );
 		printf(
-			'<input type="number" min="%1$d" step="1" id="%2$s" name="%3$s" value="%4$s"%5$s />',
+			'<input type="number" min="%1$d" step="1" id="%2$s" name="%3$s" value="%4$s"',
 			(int) $min,
 			esc_attr( $this->id( $value_path ) ),
 			esc_attr( $this->name( $value_path ) ),
-			esc_attr( (string) $duration['value'] ),
-			$this->error_attributes_html( $value_path ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in error_attributes_html().
+			esc_attr( (string) $duration['value'] )
 		);
+		$this->print_error_attributes( $value_path );
+		echo ' />';
 		printf(
-			'<label class="screen-reader-text" for="%1$s">%2$s</label><select id="%1$s" name="%3$s"%4$s>',
+			'<label class="screen-reader-text" for="%1$s">%2$s</label><select id="%1$s" name="%3$s"',
 			esc_attr( $this->id( $unit_path ) ),
 			/* translators: %s: field label, such as "Minimum rental". */
 			esc_html( sprintf( __( '%s unit', 'rentpilot' ), $label ) ),
-			esc_attr( $this->name( $unit_path ) ),
-			$this->error_attributes_html( $unit_path ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in error_attributes_html().
+			esc_attr( $this->name( $unit_path ) )
 		);
+		$this->print_error_attributes( $unit_path );
+		echo '>';
 		foreach ( $units as $unit => $unit_label ) {
 			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $unit ), selected( $duration['unit'], $unit, false ), esc_html( $unit_label ) );
 		}
 		echo '</select>';
 		if ( '' !== $description ) {
-			echo wc_help_tip( $description ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wc_help_tip() escapes its output.
+			echo wp_kses( wc_help_tip( $description ), self::HELP_TIP_HTML );
 		}
 		echo '</p>';
 		$this->error_message( $value_path );
@@ -357,6 +371,17 @@ final class RentalPanelView {
 			'aria-invalid'     => 'true',
 			'aria-describedby' => $this->id( $path ) . '-error',
 		);
+	}
+
+	/**
+	 * Print the ARIA attributes linking a field to its error, if any.
+	 *
+	 * @param string $path Dotted field path.
+	 */
+	public function print_error_attributes( string $path ): void {
+		foreach ( $this->error_attributes( $path ) as $name => $value ) {
+			echo ' ' . esc_attr( $name ) . '="' . esc_attr( $value ) . '"';
+		}
 	}
 
 	/**
