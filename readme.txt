@@ -28,6 +28,7 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 * Minimum and maximum rental length, minimum notice and how far ahead customers can book.
 * Store opening days and hours, and closed dates, under WooCommerce › Settings › Products › Rentals.
 * Items are held while they are in the cart and reserved when the order is placed, so the same item is never booked twice.
+* Add-ons can offer extras with a rental (such as a helmet or insurance); extras with limited stock are held and reserved with the rental.
 
 **Pickup and return**
 
@@ -92,6 +93,8 @@ Rental data is kept unless you enable "Remove data on deletion" under WooCommerc
 * Added - `rentpilot_price_adjustments` filter for price changes by rental dates; the rental period is passed to `rentpilot_rental_price`.
 * Added - Price adjustments and the long rental discount are shown with the item in orders and emails.
 * Fix - Text in rental settings keeps its commas when the store uses a comma as decimal separator.
+* Added - `rentpilot_rental_extras` and `rentpilot_extra_lines` filters for optional or required extras rented with an item, priced in the booking form, cart, checkout, order and emails, with stock checked for the rental dates.
+* Added - The `rentpilot_deposit` filter gets the extras price per item.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
