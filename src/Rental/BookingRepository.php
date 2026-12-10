@@ -28,7 +28,7 @@ class BookingRepository {
 	/**
 	 * Column formats, in the order of to_row(). wpdb writes NULL for null values whatever the format.
 	 */
-	const FORMATS = array( '%d', '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
+	const FORMATS = array( '%d', '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
 
 	/**
 	 * Insert a booking and set its ID.
@@ -624,6 +624,7 @@ class BookingRepository {
 		$booking->returned      = empty( $row['returned_gmt'] ) ? null : $this->parse( (string) $row['returned_gmt'] );
 		$booking->created       = $this->parse( (string) $row['created_gmt'] );
 		$booking->updated       = $this->parse( (string) $row['updated_gmt'] );
+		$booking->extras        = self::extras( $row['extras'] ?? null );
 		return $booking;
 	}
 
@@ -650,7 +651,21 @@ class BookingRepository {
 			'returned_gmt'      => null === $booking->returned ? null : $this->format( $booking->returned ),
 			'created_gmt'       => $this->format( $booking->created ?? $this->now() ),
 			'updated_gmt'       => $this->format( $booking->updated ?? $this->now() ),
+			'extras'            => array() === $booking->extras ? null : (string) wp_json_encode( $booking->extras ),
 		);
+	}
+
+	/**
+	 * Extra keys stored in a row: a JSON list, or null for none.
+	 *
+	 * @param mixed $value Column value.
+	 * @return list<string>
+	 */
+	private static function extras( $value ): array {
+		if ( ! is_string( $value ) || '' === $value ) {
+			return array();
+		}
+		return Extras::keys( json_decode( $value, true ) );
 	}
 
 	/**

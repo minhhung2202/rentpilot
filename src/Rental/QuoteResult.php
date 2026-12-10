@@ -36,16 +36,55 @@ final class QuoteResult {
 	private $errors;
 
 	/**
+	 * Extras of the rental (see Extras::selection()).
+	 *
+	 * @var list<string>
+	 */
+	private $extras;
+
+	/**
+	 * How many of each extra with a stock are free for the period, keyed by extra key; empty
+	 * when the period was not checked.
+	 *
+	 * @var array<string, int>
+	 */
+	private $free_extras;
+
+	/**
 	 * Create a result.
 	 *
-	 * @param RentalPeriod|null     $period Requested period.
-	 * @param Quote|null            $quote  Price.
-	 * @param array<string, string> $errors Problems, keyed by code.
+	 * @param RentalPeriod|null     $period      Requested period.
+	 * @param Quote|null            $quote       Price.
+	 * @param array<string, string> $errors      Problems, keyed by code.
+	 * @param string[]              $extras      Extras of the rental.
+	 * @param array<string, int>    $free_extras Free count of each extra with a stock.
 	 */
-	public function __construct( ?RentalPeriod $period, ?Quote $quote, array $errors ) {
-		$this->period = $period;
-		$this->quote  = $quote;
-		$this->errors = $errors;
+	public function __construct( ?RentalPeriod $period, ?Quote $quote, array $errors, array $extras = array(), array $free_extras = array() ) {
+		$this->period      = $period;
+		$this->quote       = $quote;
+		$this->errors      = $errors;
+		$this->extras      = $extras;
+		$this->free_extras = $free_extras;
+	}
+
+	/**
+	 * Extras of the rental: the requested ones the product offers, plus the required ones.
+	 *
+	 * @return list<string>
+	 */
+	public function extras(): array {
+		return $this->extras;
+	}
+
+	/**
+	 * How many of each extra with a stock are free for the period, keyed by extra key. Extras
+	 * without a stock are not listed. Empty when the period was not checked (invalid input or
+	 * a booking rule failed).
+	 *
+	 * @return array<string, int>
+	 */
+	public function free_extras(): array {
+		return $this->free_extras;
 	}
 
 	/**

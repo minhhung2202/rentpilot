@@ -14,6 +14,7 @@ use RentPilot\Product\UnitLabels;
 use RentPilot\Rental\AvailabilityService;
 use RentPilot\Rental\BookingRules;
 use RentPilot\Rental\Calendar;
+use RentPilot\Rental\Extras;
 use RentPilot\Rental\PeriodFactory;
 use RentPilot\Rental\QuoteService;
 
@@ -126,14 +127,22 @@ final class BookingController {
 				'callback'            => array( $this, 'get_quote' ),
 				'permission_callback' => array( $this, 'can_read_product' ),
 				'args'                => array(
-					'start' => $time,
-					'end'   => $time,
-					'qty'   => array(
+					'start'  => $time,
+					'end'    => $time,
+					'qty'    => array(
 						'type'              => 'integer',
 						'default'           => 1,
 						'minimum'           => 1,
 						'maximum'           => 9999,
 						'sanitize_callback' => 'absint',
+						'validate_callback' => 'rest_validate_request_arg',
+					),
+					'extras' => array(
+						'type'              => 'array',
+						'default'           => array(),
+						'items'             => array( 'type' => 'string' ),
+						'maxItems'          => Extras::MAX,
+						'sanitize_callback' => array( Extras::class, 'keys' ),
 						'validate_callback' => 'rest_validate_request_arg',
 					),
 				),
@@ -303,7 +312,9 @@ final class BookingController {
 			(string) $request['start'],
 			(string) $request['end'],
 			(int) $request['qty'],
-			$this->now()
+			$this->now(),
+			0,
+			Extras::keys( $request['extras'] )
 		);
 
 		$errors = array();
@@ -314,34 +325,36 @@ final class BookingController {
 			);
 		}
 
-		$data   = array(
+		$qty     = max( 1, (int) $request['qty'] );
+		$summary = new QuoteSummary(
+			function ( float $price ) use ( $product ): float {
+				return $this->display_price( $product, $price );
+			},
+			array( $this, 'format_amount' ),
+			wc_get_price_decimals()
+		);
+		$data    = array(
 			'bookable' => $result->is_bookable(),
 			'errors'   => $errors,
+			'extras'   => $this->extras_state( $product, $result, $qty, $summary->extra_amounts( $this->quotes->offered_extra_lines( $settings, $result, $qty ), $qty ) ),
 		);
-		$quote  = $result->quote();
-		$period = $result->period();
+		$quote   = $result->quote();
+		$period  = $result->period();
 		if ( null !== $quote && null !== $period ) {
 			$base_unit = (string) $settings['pricing']['base_unit'];
-			$qty       = max( 1, (int) $request['qty'] );
-			$summary   = new QuoteSummary(
-				function ( float $price ) use ( $product ): float {
-					return $this->display_price( $product, $price );
-				},
-				array( $this, 'format_amount' ),
-				wc_get_price_decimals()
-			);
 			$billed    = QuoteSummary::billed_units( $quote );
 			$rental    = $this->money( $product, $quote->rental(), true );
 			$data     += array(
-				'rental_time' => $summary->rental_time( $base_unit, $period->minutes(), $quote->base_units(), $qty, $billed ),
-				'lines'       => $summary->lines( $quote, $base_unit, $qty ),
-				'duration'    => 'hour' === $base_unit
+				'rental_time'  => $summary->rental_time( $base_unit, $period->minutes(), $quote->base_units(), $qty, $billed ),
+				'lines'        => $summary->lines( $quote, $base_unit, $qty ),
+				'duration'     => 'hour' === $base_unit
 					? QuoteSummary::length( $base_unit, $period->minutes() )
 					: ( array() === $billed ? UnitLabels::count( $base_unit, (int) round( $quote->base_units() ) ) : QuoteSummary::billed_text( $billed ) ),
-				'discount'    => $quote->discount(),
-				'rental'      => $rental,
-				'deposit'     => $this->money( $product, $quote->deposit(), false ),
-				'total'       => $this->money( $product, $rental['amount'] + $quote->deposit(), false ),
+				'discount'     => $quote->discount(),
+				'rental'       => $rental,
+				'extras_price' => $this->money( $product, $summary->extras_amount( $quote, $qty ), false ),
+				'deposit'      => $this->money( $product, $quote->deposit(), false ),
+				'total'        => $this->money( $product, $rental['amount'] + $summary->extras_amount( $quote, $qty ) + $quote->deposit(), false ),
 			);
 		}
 
@@ -355,6 +368,35 @@ final class BookingController {
 		 * @param \RentPilot\Rental\QuoteResult   $result  Checked and priced request.
 		 */
 		return $this->response( (array) apply_filters( 'rentpilot_quote_response', $data, $product, $result ) );
+	}
+
+	/**
+	 * Extras of the product and the chosen ones, as sent with a quote: whether each one is chosen,
+	 * whether enough of it is free for the period and quantity (null when the period was not
+	 * checked) and what it costs with this rental for all items (null when it has no price),
+	 * chosen or not (since 1.1.0).
+	 *
+	 * @param RentalProduct                                          $product Product.
+	 * @param \RentPilot\Rental\QuoteResult                          $result  Checked request.
+	 * @param int                                                    $qty     Quantity.
+	 * @param array<string, array{amount: float, formatted: string}> $amounts Shown amount of each extra, keyed by key.
+	 * @return list<array{key: string, selected: bool, available: bool|null, free: int|null, amount: array{amount: float, formatted: string}|null}>
+	 */
+	private function extras_state( RentalProduct $product, \RentPilot\Rental\QuoteResult $result, int $qty, array $amounts = array() ): array {
+		$checked = null !== $result->period() && ! isset( $result->errors()['invalid_period'] );
+		$free    = $result->free_extras();
+		$state   = array();
+		foreach ( Extras::definitions( RentalSettings::get( $product ) ) as $key => $extra ) {
+			$stocked = null !== $extra['stock'];
+			$state[] = array(
+				'key'       => (string) $key,
+				'selected'  => in_array( $key, $result->extras(), true ),
+				'available' => ! $stocked ? true : ( $checked && isset( $free[ $key ] ) ? $free[ $key ] >= $qty : null ),
+				'free'      => $stocked && isset( $free[ $key ] ) ? $free[ $key ] : null,
+				'amount'    => $amounts[ $key ] ?? null,
+			);
+		}
+		return $state;
 	}
 
 	/**

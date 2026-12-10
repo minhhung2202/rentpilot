@@ -89,7 +89,7 @@ final class StoreApi {
 	public function cart_item_data( $item = array() ): array {
 		$line = is_array( $item ) ? RentalLine::from_cart_item( $item ) : null;
 		if ( null === $line ) {
-			return array_fill_keys( array( 'start', 'end', 'uses_time', 'pickup', 'return' ), null );
+			return array_fill_keys( array( 'start', 'end', 'uses_time', 'pickup', 'return', 'extras' ), null );
 		}
 
 		return array(
@@ -98,6 +98,7 @@ final class StoreApi {
 			'uses_time' => $line->uses_time(),
 			'pickup'    => PeriodText::format( $line->start(), $line->uses_time() ),
 			'return'    => PeriodText::format( $line->end(), $line->uses_time() ),
+			'extras'    => $line->extras(),
 		);
 	}
 
@@ -127,13 +128,21 @@ final class StoreApi {
 			),
 			'pickup'    => $string( __( 'Pickup, formatted for display. Null for other products.', 'rentpilot' ) ),
 			'return'    => $string( __( 'Return, formatted for display. Null for other products.', 'rentpilot' ) ),
+			'extras'    => array(
+				'description' => __( 'Keys of the extras rented with the item, one of each per item. Null for other products.', 'rentpilot' ),
+				'type'        => array( 'array', 'null' ),
+				'items'       => array( 'type' => 'string' ),
+				'context'     => array( 'view', 'edit' ),
+				'readonly'    => true,
+			),
 		);
 	}
 
 	/**
-	 * Cart block quantity selector: at most the items free for the line's period. Never below the
-	 * line's current quantity, so WooCommerce does not lower it quietly: when those items are no
-	 * longer free, the hold check removes the line with a message instead.
+	 * Cart block quantity selector: at most the items (and the line's extras with a stock) free
+	 * for the line's period. Never below the line's current quantity, so WooCommerce does not
+	 * lower it quietly: when those items are no longer free, the hold check removes the line with
+	 * a message instead.
 	 *
 	 * @param mixed       $value   Maximum so far.
 	 * @param \WC_Product $product Product.
@@ -148,14 +157,14 @@ final class StoreApi {
 			return $value;
 		}
 
-		$key = $line->product()->get_id() . '|' . $line->start() . '|' . $line->end() . '|' . $line->hold_id();
+		$key = $line->product()->get_id() . '|' . $line->start() . '|' . $line->end() . '|' . $line->hold_id() . '|' . implode( ',', $line->extras() );
 		if ( ! isset( $this->free[ $key ] ) ) {
-			$this->free[ $key ] = $this->quotes->free_units(
-				$line->product()->get_id(),
-				$line->settings(),
-				$period,
-				new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ),
-				$line->hold_id()
+			$now                = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+			$this->free[ $key ] = min(
+				array_merge(
+					array( $this->quotes->free_units( $line->product()->get_id(), $line->settings(), $period, $now, $line->hold_id() ) ),
+					array_values( $this->quotes->free_extras( $line->product()->get_id(), $line->settings(), $period, $now, $line->hold_id(), $line->extras() ) )
+				)
 			);
 		}
 		return max( 1, $line->qty(), min( (int) $value, $this->free[ $key ] ) );

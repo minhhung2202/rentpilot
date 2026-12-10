@@ -10,8 +10,8 @@ namespace RentPilot\Rental;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Turns customer input (start, end, quantity) into a checked, priced rental:
- * a valid period, the booking rules, free items, then the price.
+ * Turns customer input (start, end, quantity, extras) into a checked, priced rental:
+ * a valid period, the booking rules, free items and extras, then the price.
  */
 final class QuoteService {
 
@@ -60,33 +60,114 @@ final class QuoteService {
 	 * @param int                  $qty        Quantity.
 	 * @param \DateTimeImmutable   $now        Current time.
 	 * @param int                  $exclude_id Booking to leave out of availability (the cart line's own hold), 0 for none.
+	 * @param string[]             $extras     Requested extra keys; required extras are always added (since 1.1.0).
 	 * @return QuoteResult
 	 */
-	public function quote( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, \DateTimeImmutable $now, int $exclude_id = 0 ): QuoteResult {
+	public function quote( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, \DateTimeImmutable $now, int $exclude_id = 0, array $extras = array() ): QuoteResult {
+		$extras = Extras::selection( $settings, $extras );
 		try {
 			$period = $this->periods->from_input( $settings, $start, $end );
 		} catch ( \InvalidArgumentException $e ) {
-			return new QuoteResult( null, null, array( 'invalid_period' => __( 'Please choose a valid rental period.', 'rentpilot' ) ) );
+			return new QuoteResult( null, null, array( 'invalid_period' => __( 'Please choose a valid rental period.', 'rentpilot' ) ), $extras );
 		}
 
 		$errors = $rules->check( $settings, $period, $now );
+		$free   = array();
 
 		if ( $qty < 1 ) {
 			$errors['invalid_quantity'] = __( 'Please choose a quantity of at least 1.', 'rentpilot' );
 		} elseif ( array() === $errors ) {
 			// Only look up bookings for a period the rules allow.
-			$free = $this->free_units( $product_id, $settings, $period, $now, $exclude_id );
-			if ( $free < $qty ) {
-				$errors['unavailable'] = self::unavailable_message( $free );
+			$units = $this->free_units( $product_id, $settings, $period, $now, $exclude_id );
+			if ( $units < $qty ) {
+				$errors['unavailable'] = self::unavailable_message( $units );
 			}
+			$free    = $this->free_extras( $product_id, $settings, $period, $now, $exclude_id );
+			$errors += self::extras_errors( $settings, $extras, $free, $qty );
 		}
 
-		$quote = $this->prices->quote( $settings, $period->minutes(), max( 1, $qty ), $period );
+		$quote = $this->prices->quote( $settings, $period->minutes(), max( 1, $qty ), $period, $extras );
 		if ( null === $quote ) {
 			$errors['no_price'] = __( 'This item has no rental price yet.', 'rentpilot' );
 		}
 
-		return new QuoteResult( $period, $quote, $errors );
+		return new QuoteResult( $period, $quote, $errors, $extras, $free );
+	}
+
+	/**
+	 * What each extra the product offers would cost with a priced rental, chosen or not, for
+	 * one item (see PriceCalculator::offered_extra_lines()). Empty when the rental has no price.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @param QuoteResult          $result   Checked and priced rental.
+	 * @param int                  $qty      Quantity.
+	 * @return list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>
+	 */
+	public function offered_extra_lines( array $settings, QuoteResult $result, int $qty ): array {
+		$quote  = $result->quote();
+		$period = $result->period();
+		if ( null === $quote || null === $period ) {
+			return array();
+		}
+		$qty = max( 1, $qty );
+		return $this->prices->offered_extra_lines( $settings, $period->minutes(), $qty, $period, $quote->rental() / $qty );
+	}
+
+	/**
+	 * How many of each extra with a stock are free for a period.
+	 *
+	 * @param int                  $product_id Product ID.
+	 * @param array<string, mixed> $settings   Rental settings.
+	 * @param RentalPeriod         $period     Period.
+	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param int                  $exclude_id Booking to leave out, 0 for none.
+	 * @param list<string>|null    $keys       Only these extras; null for every extra.
+	 * @return array<string, int> Free count, keyed by extra key.
+	 */
+	public function free_extras( int $product_id, array $settings, RentalPeriod $period, \DateTimeImmutable $now, int $exclude_id = 0, ?array $keys = null ): array {
+		return $this->availability->free_extras( $product_id, $settings, $period, Extras::stocks( $settings, $keys ), $now, $exclude_id );
+	}
+
+	/**
+	 * Whether the extras of a rental are free for a period and quantity.
+	 *
+	 * @param int                  $product_id Product ID.
+	 * @param array<string, mixed> $settings   Rental settings.
+	 * @param RentalPeriod         $period     Period.
+	 * @param string[]             $extras     Extra keys of the rental.
+	 * @param int                  $qty        Quantity.
+	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param int                  $exclude_id Booking to leave out, 0 for none.
+	 * @return bool
+	 */
+	public function extras_free( int $product_id, array $settings, RentalPeriod $period, array $extras, int $qty, \DateTimeImmutable $now, int $exclude_id = 0 ): bool {
+		if ( array() === $extras ) {
+			return true;
+		}
+		$free = $this->free_extras( $product_id, $settings, $period, $now, $exclude_id, $extras );
+		return array() === self::extras_errors( $settings, $extras, $free, $qty );
+	}
+
+	/**
+	 * Problems with the extras of a rental: one per chosen extra that is not free enough.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @param string[]             $extras   Extra keys of the rental.
+	 * @param array<string, int>   $free     Free count of each extra with a stock.
+	 * @param int                  $qty      Quantity (one extra per item).
+	 * @return array<string, string> Messages, keyed by `extra_unavailable:{key}`.
+	 */
+	public static function extras_errors( array $settings, array $extras, array $free, int $qty ): array {
+		$errors      = array();
+		$definitions = Extras::definitions( $settings );
+		foreach ( $extras as $key ) {
+			if ( isset( $free[ $key ], $definitions[ $key ] ) && $free[ $key ] < $qty ) {
+				$errors[ 'extra_unavailable:' . $key ] = Extras::unavailable_message( (string) $definitions[ $key ]['label'], $free[ $key ] );
+			}
+		}
+		return $errors;
 	}
 
 	/**

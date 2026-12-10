@@ -9,6 +9,7 @@ namespace RentPilot\Cart;
 
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
+use RentPilot\Rental\Extras;
 use RentPilot\Rental\PeriodFactory;
 use RentPilot\Rental\RentalPeriod;
 
@@ -22,6 +23,8 @@ defined( 'ABSPATH' ) || exit;
  * - `rentpilot_hold`: the booking that keeps the items (`id`): a hold, or the reservation of an
  *   order that is not paid yet. It is added after the line exists, so it never changes the
  *   line's key; its expiry is only kept in the bookings table.
+ * - `rentpilot_extras` (since 1.1.0): keys of the extras chosen with the rental, only when there
+ *   are any. Part of the item key, so the same period with other extras is a separate line.
  */
 final class RentalLine {
 
@@ -34,6 +37,11 @@ final class RentalLine {
 	 * Cart item key of the hold.
 	 */
 	const HOLD_KEY = 'rentpilot_hold';
+
+	/**
+	 * Cart item key of the chosen extras.
+	 */
+	const EXTRAS_KEY = 'rentpilot_extras';
 
 	/**
 	 * Product.
@@ -78,21 +86,30 @@ final class RentalLine {
 	private $hold_id;
 
 	/**
+	 * Extras as stored on the cart item.
+	 *
+	 * @var list<string>
+	 */
+	private $extras;
+
+	/**
 	 * Create a line.
 	 *
-	 * @param RentalProduct $product      Product.
-	 * @param string        $start        Start input.
-	 * @param string        $end          End input.
-	 * @param int           $qty          Quantity.
-	 * @param int           $hold_id      Hold ID.
+	 * @param RentalProduct $product Product.
+	 * @param string        $start   Start input.
+	 * @param string        $end     End input.
+	 * @param int           $qty     Quantity.
+	 * @param int           $hold_id Hold ID.
+	 * @param string[]      $extras  Extra keys stored on the cart item.
 	 */
-	public function __construct( RentalProduct $product, string $start, string $end, int $qty, int $hold_id = 0 ) {
+	public function __construct( RentalProduct $product, string $start, string $end, int $qty, int $hold_id = 0, array $extras = array() ) {
 		$this->product  = $product;
 		$this->settings = RentalSettings::get( $product );
 		$this->start    = $start;
 		$this->end      = $end;
 		$this->qty      = max( 1, $qty );
 		$this->hold_id  = $hold_id;
+		$this->extras   = Extras::keys( $extras );
 	}
 
 	/**
@@ -114,7 +131,8 @@ final class RentalLine {
 			(string) $period['start'],
 			(string) $period['end'],
 			(int) ( $item['quantity'] ?? 1 ),
-			(int) ( $hold['id'] ?? 0 )
+			(int) ( $hold['id'] ?? 0 ),
+			Extras::keys( $item[ self::EXTRAS_KEY ] ?? array() )
 		);
 	}
 
@@ -184,6 +202,28 @@ final class RentalLine {
 	 */
 	public function hold_id(): int {
 		return $this->hold_id;
+	}
+
+	/**
+	 * Extras of the line: the chosen ones the product still offers, plus any required ones.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return list<string>
+	 */
+	public function extras(): array {
+		return Extras::selection( $this->settings, $this->extras );
+	}
+
+	/**
+	 * Extra keys as stored on the cart item, part of its key.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return list<string>
+	 */
+	public function stored_extras(): array {
+		return $this->extras;
 	}
 
 	/**

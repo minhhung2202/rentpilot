@@ -26,6 +26,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * When the period is known, add-ons may then add price adjustments for the dates rented (such
  * as a weekend surcharge) through `rentpilot_price_adjustments`.
+ *
+ * Extras chosen with the rental (such as a helmet) are priced by add-ons through
+ * `rentpilot_extra_lines`, after the rental price: no discount applies to them, and the
+ * deposit is worked out on the rental price alone.
  */
 final class PriceCalculator {
 
@@ -61,9 +65,11 @@ final class PriceCalculator {
 	 * @param int                  $minutes  Billed length in minutes.
 	 * @param int                  $quantity Number of items rented.
 	 * @param RentalPeriod|null    $period   Dates rented, when known. Needed for adjustments by date.
+	 * @param string[]             $extras   Keys of the extras chosen (see Extras::selection()); extras the
+	 *                                       product does not offer are left out (since 1.1.0).
 	 * @return Quote|null
 	 */
-	public function quote( array $settings, int $minutes, int $quantity = 1, ?RentalPeriod $period = null ): ?Quote {
+	public function quote( array $settings, int $minutes, int $quantity = 1, ?RentalPeriod $period = null, array $extras = array() ): ?Quote {
 		$pricing   = (array) ( $settings['pricing'] ?? array() );
 		$base_unit = (string) ( $pricing['base_unit'] ?? '' );
 		$rates     = $this->offered_rates( $pricing, $base_unit );
@@ -165,6 +171,10 @@ final class PriceCalculator {
 		// Rounded per item, so a cart line (item price × quantity) always matches the quote.
 		$per_item = $this->money( max( 0.0, $price ) / $quantity );
 		$rental   = round( $per_item * $quantity, $this->decimals );
+
+		$breakdown['extras'] = $this->extra_lines( $settings, $extras, $minutes, $quantity, $period, $per_item );
+		$extras_per_item     = array_sum( array_column( $breakdown['extras'], 'amount' ) );
+
 		/**
 		 * Filters the security deposit of one item. RentPilot itself charges none.
 		 *
@@ -172,12 +182,130 @@ final class PriceCalculator {
 		 *
 		 * @param float                $deposit  Deposit of one item.
 		 * @param array<string, mixed> $settings Rental settings.
-		 * @param float                $per_item Rental price of one item.
+		 * @param float                $per_item Rental price of one item, without extras.
+		 * @param array<string, mixed> $context  `extras`: price of the extras of one item (since 1.1.0).
 		 */
-		$deposit = max( 0.0, (float) apply_filters( 'rentpilot_deposit', 0.0, $settings, $per_item ) );
+		$deposit = max( 0.0, (float) apply_filters( 'rentpilot_deposit', 0.0, $settings, $per_item, array( 'extras' => $extras_per_item ) ) );
 		$deposit = round( $this->money( $deposit ) * $quantity, $this->decimals );
 
-		return new Quote( $rental, $deposit, $base_units, $discount, $breakdown );
+		return new Quote( $rental, $deposit, $base_units, $discount, $breakdown, round( $extras_per_item * $quantity, $this->decimals ) );
+	}
+
+	/**
+	 * Price lines of every extra the product offers, chosen or not, for one item: what each one
+	 * would cost with this rental, so the booking form can show it next to every extra. Priced
+	 * through `rentpilot_extra_lines` like the chosen ones; quotes and totals are not changed.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @param int                  $minutes  Billed length in minutes.
+	 * @param int                  $quantity Number of items rented.
+	 * @param RentalPeriod|null    $period   Dates rented, when known.
+	 * @param float                $per_item Rental price of one item.
+	 * @return list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>
+	 */
+	public function offered_extra_lines( array $settings, int $minutes, int $quantity, ?RentalPeriod $period, float $per_item ): array {
+		return $this->extra_lines( $settings, array_keys( Extras::definitions( $settings ) ), $minutes, max( 1, $quantity ), $period, $per_item );
+	}
+
+	/**
+	 * Price lines of the chosen extras, for one item, each rounded to the price decimals.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @param string[]             $keys     Chosen extra keys.
+	 * @param int                  $minutes  Billed length in minutes.
+	 * @param int                  $quantity Number of items rented.
+	 * @param RentalPeriod|null    $period   Dates rented, when known.
+	 * @param float                $per_item Rental price of one item.
+	 * @return list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>
+	 */
+	private function extra_lines( array $settings, array $keys, int $minutes, int $quantity, ?RentalPeriod $period, float $per_item ): array {
+		$keys = Extras::keys( $keys );
+		if ( array() === $keys ) {
+			return array();
+		}
+		$chosen = array_intersect_key( Extras::definitions( $settings ), array_flip( $keys ) );
+		if ( array() === $chosen ) {
+			return array();
+		}
+
+		/**
+		 * Filters the price lines of the extras chosen with a rental. Return one line per extra:
+		 * its `key`, a `label` for customers (such as "Helmet ({rate} / day × 3 days)"), and the
+		 * `amount` for one item, which is charged once per item rented. Optional: a `rate` (a
+		 * price per unit, shown in place of `{rate}` like the unit rates of the price lines) and
+		 * `meta`, plain values kept with the order item (such as the unit price and how it is
+		 * charged), so later changes to the product do not change past orders. Lines for extras
+		 * that were not chosen, or with an amount below 0, are left out.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param list<array<string, mixed>>           $lines    Lines. Default none: RentPilot does not price extras.
+		 * @param array<string, array<string, mixed>>  $chosen   Chosen extras, keyed by key (see `rentpilot_rental_extras`).
+		 * @param array<string, mixed>                 $settings Rental settings.
+		 * @param RentalPeriod|null                    $period   Dates rented, when known.
+		 * @param array<string, mixed>                 $context  Billed `minutes`, `quantity` and the rental price
+		 *                                                       of one item (`price`).
+		 */
+		$filtered = apply_filters(
+			'rentpilot_extra_lines',
+			array(),
+			$chosen,
+			$settings,
+			$period,
+			array(
+				'minutes'  => $minutes,
+				'quantity' => $quantity,
+				'price'    => $per_item,
+			)
+		);
+		return $this->clean_extra_lines( $filtered, $chosen );
+	}
+
+	/**
+	 * Extra lines from the filter that can be used, in the order of the chosen extras: one per
+	 * chosen extra, with an amount of 0 or more rounded to the price decimals.
+	 *
+	 * @param mixed                               $filtered Filtered lines.
+	 * @param array<string, array<string, mixed>> $chosen   Chosen extras, keyed by key.
+	 * @return list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>
+	 */
+	private function clean_extra_lines( $filtered, array $chosen ): array {
+		$lines = array();
+		foreach ( (array) $filtered as $line ) {
+			$key = is_array( $line ) && is_string( $line['key'] ?? null ) ? $line['key'] : '';
+			if ( ! isset( $chosen[ $key ] ) || isset( $lines[ $key ] ) || ! is_numeric( $line['amount'] ?? null ) ) {
+				continue;
+			}
+			$amount = $this->money( (float) $line['amount'] );
+			if ( ! is_finite( $amount ) || $amount < 0 ) {
+				continue;
+			}
+			$label = is_scalar( $line['label'] ?? null ) ? trim( (string) $line['label'] ) : '';
+			$clean = array(
+				'key'    => $key,
+				'label'  => '' === $label ? (string) $chosen[ $key ]['label'] : $label,
+				'amount' => $amount,
+			);
+			if ( is_numeric( $line['rate'] ?? null ) && is_finite( (float) $line['rate'] ) ) {
+				$clean['rate'] = (float) $line['rate'];
+			}
+			$meta = array_filter( (array) ( $line['meta'] ?? array() ), 'is_scalar' );
+			if ( array() !== $meta ) {
+				$clean['meta'] = $meta;
+			}
+			$lines[ $key ] = $clean;
+		}
+
+		// In the product's order, whatever order the filter returned them in.
+		$ordered = array();
+		foreach ( array_keys( $chosen ) as $key ) {
+			if ( isset( $lines[ $key ] ) ) {
+				$ordered[] = $lines[ $key ];
+			}
+		}
+		return $ordered;
 	}
 
 	/**

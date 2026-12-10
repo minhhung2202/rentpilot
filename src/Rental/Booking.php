@@ -106,6 +106,13 @@ final class Booking {
 	public $qty = 1;
 
 	/**
+	 * Keys of the rental extras booked with the items, one of each per item (see Extras).
+	 *
+	 * @var list<string>
+	 */
+	public $extras = array();
+
+	/**
 	 * Status, one of the STATUS_* constants.
 	 *
 	 * @var string
