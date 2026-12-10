@@ -7,8 +7,9 @@
 # Output: dist/rentpilot.zip with a single root folder rentpilot/.
 # Source is the tracked files of the ref (never the working tree), minus
 # everything matched by the ref's .distignore, plus a fresh JS build in build/.
-# The JS tooling files (package.json, package-lock.json, webpack.config.js) are
-# kept out of git, so they are taken from the working tree.
+# The JS tooling files (package.json, package-lock.json, webpack.config.js) come
+# from the ref; the working tree copies are used only for older refs that did
+# not track them.
 
 set -euo pipefail
 
@@ -47,7 +48,8 @@ git archive --format=tar "$REF" | tar -x -C "$STAGE"
 echo "==> Building JS"
 cp -R "$STAGE/." "$JS/"
 for f in package.json package-lock.json webpack.config.js; do
-	[ -f "$ROOT/$f" ] || die "$f is missing from the plugin folder."
+	[ -f "$JS/$f" ] && continue
+	[ -f "$ROOT/$f" ] || die "$f is missing from $REF and from the plugin folder."
 	cp "$ROOT/$f" "$JS/"
 done
 # Always a clean install from package-lock.json: a symlinked local node_modules
@@ -60,6 +62,13 @@ done
 mkdir -p "$STAGE/build"
 (cd "$JS/build" && find . -type f ! -name '*.map' -exec cp --parents {} "$STAGE/build/" \;)
 [ -f "$STAGE/build/index.php" ] || printf '<?php\n// Silence is golden.\n' > "$STAGE/build/index.php"
+# The generated *.asset.php files only return an array; add the direct-access guard every
+# shipped PHP file has (W6).
+while IFS= read -r -d '' f; do
+	grep -q "defined( 'ABSPATH' )" "$f" && continue
+	sed -i "1s/^<?php[[:space:]]*/<?php\ndefined( 'ABSPATH' ) || exit;\n/" "$f"
+	php -r 'define( "ABSPATH", "/" ); exit( is_array( include $argv[1] ) ? 0 : 1 );' "$f" || die "${f#"$STAGE"/} does not return an array after adding the guard."
+done < <(find "$STAGE/build" -type f -name '*.asset.php' -print0)
 
 # 3. Remove everything matched by .distignore (leading / = anchored at the root).
 echo "==> Applying .distignore"

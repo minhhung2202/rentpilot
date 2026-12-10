@@ -209,9 +209,14 @@ final class SettingsSection {
 		$opens = $this->time( StoreSchedule::OPTION_OPENS, $raw_value );
 
 		// Check the pair here too, so a valid opening time is not stored next to an older closing
-		// time it does not fit (the store would then fall back to open all day).
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce checked the settings nonce before sanitizing.
-		$posted = isset( $_POST[ StoreSchedule::OPTION_CLOSES ] ) ? substr( sanitize_text_field( wp_unslash( $_POST[ StoreSchedule::OPTION_CLOSES ] ) ), 0, 5 ) : (string) get_option( StoreSchedule::OPTION_CLOSES, '' );
+		// time it does not fit (the store would then fall back to open all day). The closing time
+		// posted with the same form is read only from a verified WooCommerce settings request;
+		// otherwise the stored one is used.
+		$posted = (string) get_option( StoreSchedule::OPTION_CLOSES, '' );
+		$nonce  = isset( $_REQUEST['_wpnonce'] ) ? sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ) : '';
+		if ( wp_verify_nonce( $nonce, 'woocommerce-settings' ) && current_user_can( 'manage_woocommerce' ) && isset( $_POST[ StoreSchedule::OPTION_CLOSES ] ) ) {
+			$posted = substr( sanitize_text_field( wp_unslash( $_POST[ StoreSchedule::OPTION_CLOSES ] ) ), 0, 5 );
+		}
 		if ( null !== $opens && '' !== $opens && StoreSchedule::is_time( $posted ) && $posted <= $opens ) {
 			$this->bad_hours = true;
 			$this->error( StoreSchedule::OPTION_OPENS, self::hours_error() );

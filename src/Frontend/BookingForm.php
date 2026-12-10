@@ -28,6 +28,11 @@ final class BookingForm {
 	const SHORTCODE = 'rentpilot_booking_form';
 
 	/**
+	 * Template of the form, overridable in `yourtheme/woocommerce/rentpilot/`.
+	 */
+	const TEMPLATE = 'single-product/add-to-cart/rental.php';
+
+	/**
 	 * Products whose form is already on the page.
 	 *
 	 * @var array<int, true>
@@ -56,8 +61,13 @@ final class BookingForm {
 	 */
 	public function output_add_to_cart(): void {
 		global $product;
-		if ( $product instanceof RentalProduct ) {
-			echo $this->render( $product, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in the template.
+		if ( ! $product instanceof RentalProduct ) {
+			return;
+		}
+		$args = $this->template_args( $product, true );
+		if ( null !== $args ) {
+			// Printed by the template, which escapes every value; WooCommerce's add-to-cart form hooks fire inside it.
+			wc_get_template( self::TEMPLATE, $args, WC()->template_path() . 'rentpilot/', RENTPILOT_PATH . 'templates/' );
 		}
 	}
 
@@ -107,24 +117,35 @@ final class BookingForm {
 	 * @return string
 	 */
 	public function render( RentalProduct $product, bool $woo_hooks = false ): string {
-		if ( isset( $this->rendered[ $product->get_id() ] ) ) {
+		$args = $this->template_args( $product, $woo_hooks );
+		if ( null === $args ) {
 			return '';
+		}
+		return wc_get_template_html( self::TEMPLATE, $args, WC()->template_path() . 'rentpilot/', RENTPILOT_PATH . 'templates/' );
+	}
+
+	/**
+	 * Template arguments of the form of a product, and its script enqueued; null when the form is
+	 * already on the page.
+	 *
+	 * @param RentalProduct $product   Product.
+	 * @param bool          $woo_hooks Whether to fire WooCommerce's add-to-cart form hooks (product page only).
+	 * @return array<string, mixed>|null
+	 */
+	private function template_args( RentalProduct $product, bool $woo_hooks ): ?array {
+		if ( isset( $this->rendered[ $product->get_id() ] ) ) {
+			return null;
 		}
 		$this->rendered[ $product->get_id() ] = true;
 
 		Assets::enqueue_form();
 		$settings = RentalSettings::get( $product );
 
-		return wc_get_template_html(
-			'single-product/add-to-cart/rental.php',
-			array(
-				'product'   => $product,
-				'config'    => $this->config( $product, $settings ),
-				'notes'     => $woo_hooks ? array() : $this->notes( $product, $settings ),
-				'woo_hooks' => $woo_hooks,
-			),
-			WC()->template_path() . 'rentpilot/',
-			RENTPILOT_PATH . 'templates/'
+		return array(
+			'product'   => $product,
+			'config'    => $this->config( $product, $settings ),
+			'notes'     => $woo_hooks ? array() : $this->notes( $product, $settings ),
+			'woo_hooks' => $woo_hooks,
 		);
 	}
 

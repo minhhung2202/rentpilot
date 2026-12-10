@@ -52,6 +52,6 @@
 	</rule>
 	<!-- WooCommerce capabilities. -->
 	<rule ref="WordPress.WP.Capabilities">
-		<properties><property name="custom_capabilities" type="array"><element value="edit_shop_orders"/></property></properties>
+		<properties><property name="custom_capabilities" type="array"><element value="edit_shop_orders"/><element value="manage_woocommerce"/></property></properties>
 	</rule>
 </ruleset>
