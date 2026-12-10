@@ -331,6 +331,7 @@ final class BookingController {
 				wc_get_price_decimals()
 			);
 			$billed    = QuoteSummary::billed_units( $quote );
+			$rental    = $this->money( $product, $quote->rental(), true );
 			$data     += array(
 				'rental_time' => $summary->rental_time( $base_unit, $period->minutes(), $quote->base_units(), $qty, $billed ),
 				'lines'       => $summary->lines( $quote, $base_unit, $qty ),
@@ -338,9 +339,9 @@ final class BookingController {
 					? QuoteSummary::length( $base_unit, $period->minutes() )
 					: ( array() === $billed ? UnitLabels::count( $base_unit, (int) round( $quote->base_units() ) ) : QuoteSummary::billed_text( $billed ) ),
 				'discount'    => $quote->discount(),
-				'rental'      => $this->money( $product, $quote->rental(), true ),
+				'rental'      => $rental,
 				'deposit'     => $this->money( $product, $quote->deposit(), false ),
-				'total'       => $this->money( $product, $this->display_price( $product, $quote->rental() ) + $quote->deposit(), false ),
+				'total'       => $this->money( $product, $rental['amount'] + $quote->deposit(), false ),
 			);
 		}
 
@@ -492,7 +493,8 @@ final class BookingController {
 	}
 
 	/**
-	 * An amount and its formatted text.
+	 * An amount and its formatted text. The amount is rounded to the store's price decimals, as
+	 * shown, so sums such as the total carry no float noise (713.58, not 713.5799999999999).
 	 *
 	 * @param RentalProduct $product Product.
 	 * @param float         $amount  Amount.
@@ -501,6 +503,7 @@ final class BookingController {
 	 */
 	private function money( RentalProduct $product, float $amount, bool $taxable ): array {
 		$amount = $taxable ? $this->display_price( $product, $amount ) : $amount;
+		$amount = round( round( $amount, 8 ), wc_get_price_decimals() );
 		return array(
 			'amount'    => $amount,
 			'formatted' => $this->format_amount( $amount ),

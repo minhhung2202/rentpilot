@@ -1,5 +1,10 @@
 *** RentPilot Changelog ***
 
+2026-12-09 - version 1.1.0
+* Added - `rentpilot_price_adjustments` filter for price changes by rental dates; the rental period is passed to `rentpilot_rental_price`.
+* Added - Price adjustments and the long rental discount are shown with the item in orders and emails.
+* Fix - Text in rental settings keeps its commas when the store uses a comma as decimal separator.
+
 2026-12-08 - version 1.0.0
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
 * Added - Availability by units with buffer time, booking limits, opening hours and closed dates.

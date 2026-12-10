@@ -9,6 +9,7 @@ namespace RentPilot\Cart;
 
 use RentPilot\Frontend\PeriodText;
 use RentPilot\Frontend\QuoteSummary;
+use RentPilot\Order\OrderBookings;
 use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
 use RentPilot\Rental\Booking;
@@ -100,6 +101,7 @@ final class CartItems {
 
 		add_action( 'woocommerce_before_calculate_totals', array( $this, 'set_prices' ), 20 );
 		add_filter( 'woocommerce_get_item_data', array( $this, 'item_data' ), 10, 2 );
+		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'add_price_rows' ), 10, 3 );
 	}
 
 	/**
@@ -385,7 +387,7 @@ final class CartItems {
 				continue;
 			}
 
-			$quote = $this->prices->quote( $line->settings(), $period->minutes(), $line->qty() );
+			$quote = $this->prices->quote( $line->settings(), $period->minutes(), $line->qty(), $period );
 			if ( null !== $quote ) {
 				$line->product()->set_price( (string) ( $quote->rental() / $line->qty() ) );
 			}
@@ -416,22 +418,44 @@ final class CartItems {
 	}
 
 	/**
-	 * The long rental discount and the security deposit of a cart line, when a filter sets
-	 * them (`rentpilot_length_discount`, `rentpilot_deposit`), so customers see them with the
-	 * item. A deposit itself stays a fee in the totals.
+	 * Keep the price rows of a rental line (long rental discount, adjustments for the dates
+	 * rented) on its order item, as shown at checkout, so orders and emails show them too.
 	 *
-	 * @param RentalLine $line Rental line.
+	 * @param mixed  $item   Order item.
+	 * @param string $key    Cart item key.
+	 * @param mixed  $values Cart item.
+	 */
+	public function add_price_rows( $item, $key, $values ): void {
+		unset( $key );
+		$line = is_array( $values ) ? RentalLine::from_cart_item( $values ) : null;
+		if ( null === $line || ! $item instanceof \WC_Order_Item_Product ) {
+			return;
+		}
+		$rows = $this->price_rows( $line, false );
+		if ( array() !== $rows ) {
+			$item->add_meta_data( OrderBookings::META_PRICE_ROWS, $rows, true );
+		}
+	}
+
+	/**
+	 * The long rental discount, adjustments for the dates rented (such as a weekend surcharge)
+	 * and the security deposit of a cart line, when filters set them (`rentpilot_length_discount`,
+	 * `rentpilot_price_adjustments`, `rentpilot_deposit`), so customers see them with the item.
+	 * A deposit itself stays a fee in the totals.
+	 *
+	 * @param RentalLine $line         Rental line.
+	 * @param bool       $with_deposit Whether to add the deposit row.
 	 * @return list<array{key: string, value: string}>
 	 */
-	private function price_rows( RentalLine $line ): array {
+	private function price_rows( RentalLine $line, bool $with_deposit = true ): array {
 		$period = $line->period();
-		$quote  = null === $period ? null : $this->prices->quote( $line->settings(), $period->minutes(), $line->qty() );
+		$quote  = null === $period ? null : $this->prices->quote( $line->settings(), $period->minutes(), $line->qty(), $period );
 		if ( null === $period || null === $quote ) {
 			return array();
 		}
 
 		$rows = array();
-		if ( $quote->discount() > 0 ) {
+		if ( $quote->discount() > 0 || array() !== $quote->adjustments() ) {
 			$product = $line->product();
 			$summary = new QuoteSummary(
 				static function ( float $price ) use ( $product ): float {
@@ -444,16 +468,22 @@ final class CartItems {
 				array( self::class, 'plain_price' ),
 				wc_get_price_decimals()
 			);
-			// With a discount, the last summary line is the discount.
-			$lines  = $summary->lines( $quote, (string) ( $line->settings()['pricing']['base_unit'] ?? 'day' ), $line->qty() );
-			$last   = end( $lines );
-			$rows[] = array(
-				'key'   => __( 'Long rental discount', 'rentpilot' ),
-				/* translators: 1: discount percentage, 2: discount amount, such as "-£2". */
-				'value' => sprintf( __( '%1$s%% (%2$s)', 'rentpilot' ), QuoteSummary::number( $quote->discount() ), false === $last ? '' : $last['amount']['formatted'] ),
-			);
+			foreach ( $summary->lines( $quote, (string) ( $line->settings()['pricing']['base_unit'] ?? 'day' ), $line->qty() ) as $summary_line ) {
+				if ( 'discount' === $summary_line['type'] ) {
+					$rows[] = array(
+						'key'   => __( 'Long rental discount', 'rentpilot' ),
+						/* translators: 1: discount percentage, 2: discount amount, such as "-£2". */
+						'value' => sprintf( __( '%1$s%% (%2$s)', 'rentpilot' ), QuoteSummary::number( $quote->discount() ), $summary_line['amount']['formatted'] ),
+					);
+				} elseif ( 'adjustment' === $summary_line['type'] ) {
+					$rows[] = array(
+						'key'   => $summary_line['label'],
+						'value' => self::signed( $summary_line['amount']['amount'], $summary_line['amount']['formatted'] ),
+					);
+				}
+			}
 		}
-		if ( $quote->deposit() > 0 ) {
+		if ( $with_deposit && $quote->deposit() > 0 ) {
 			$rows[] = array(
 				'key'   => __( 'Security deposit', 'rentpilot' ),
 				/* translators: %s: deposit amount. */
@@ -461,6 +491,18 @@ final class CartItems {
 			);
 		}
 		return $rows;
+	}
+
+	/**
+	 * A formatted amount with a plus sign when it is positive, so a surcharge reads "+£6".
+	 *
+	 * @param float  $amount    Amount.
+	 * @param string $formatted Formatted amount.
+	 * @return string
+	 */
+	private static function signed( float $amount, string $formatted ): string {
+		/* translators: %s: amount added to the price, such as "£6". */
+		return $amount > 0 ? sprintf( _x( '+%s', 'price surcharge', 'rentpilot' ), $formatted ) : $formatted;
 	}
 
 	/**

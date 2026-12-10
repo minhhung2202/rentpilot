@@ -32,6 +32,11 @@ final class ProductPanel {
 	const ERRORS_TTL = 300;
 
 	/**
+	 * Keys of text fields, such as a price rule's name: their values are never read as numbers.
+	 */
+	const TEXT_KEYS = array( 'name', 'label', 'title', 'description', 'note', 'text' );
+
+	/**
 	 * Hook into the product edit screen.
 	 */
 	public function register(): void {
@@ -252,16 +257,26 @@ final class ProductPanel {
 	}
 
 	/**
-	 * Turn the store's decimal separator into a dot so the validator can read decimals.
+	 * Turn the store's decimal separator into a dot so the validator can read decimals. Only
+	 * numbers in fields that are not text fields change: "-12,5" becomes "-12.5", while a rule
+	 * named "2,5" or "Summer, peak" keeps its comma.
 	 *
-	 * @param mixed $value Sanitized value.
+	 * @param mixed      $value Sanitized value.
+	 * @param int|string $key   Key of the value.
 	 * @return mixed
 	 */
-	private function normalize_decimals( $value ) {
+	private function normalize_decimals( $value, $key = '' ) {
 		if ( is_array( $value ) ) {
-			return array_map( array( $this, 'normalize_decimals' ), $value );
+			$normalized = array();
+			foreach ( $value as $child_key => $child ) {
+				$normalized[ $child_key ] = $this->normalize_decimals( $child, $child_key );
+			}
+			return $normalized;
 		}
 		$separator = wc_get_price_decimal_separator();
-		return '.' === $separator ? $value : str_replace( $separator, '.', (string) $value );
+		if ( '.' === $separator || in_array( (string) $key, self::TEXT_KEYS, true ) || ! preg_match( '/^\s*[+-]?[\d' . preg_quote( $separator, '/' ) . ']+\s*$/', (string) $value ) ) {
+			return $value;
+		}
+		return str_replace( $separator, '.', (string) $value );
 	}
 }
