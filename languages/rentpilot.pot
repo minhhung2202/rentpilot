@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T09:42:43+00:00\n"
+"POT-Creation-Date: 2026-12-10T02:10:55+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.6.0\n"
 "X-Domain: rentpilot\n"
@@ -250,8 +250,8 @@ msgstr ""
 #: src/Admin/RentalsListTable.php:62
 #: templates/myaccount/rentals.php:37
 #: templates/myaccount/rentals.php:58
-#: build/booking-form.js:2
-#: client/booking-form/Summary.js:54
+#: build/booking-form.js:3
+#: client/booking-form/Summary.js:78
 msgid "Pickup"
 msgstr ""
 
@@ -447,6 +447,8 @@ msgstr ""
 
 #. translators: %s: amount added to the price, such as "£6".
 #: src/Cart/CartItems.php:505
+#: build/booking-form.js:3
+#: client/booking-form/Summary.js:18
 msgctxt "price surcharge"
 msgid "+%s"
 msgstr ""
@@ -554,42 +556,42 @@ msgid "Starting package (first %s)"
 msgstr ""
 
 #. translators: %s: discount percentage.
-#: src/Frontend/QuoteSummary.php:145
+#: src/Frontend/QuoteSummary.php:146
 msgid "Long rental discount (%s%%)"
 msgstr ""
 
-#: src/Frontend/QuoteSummary.php:150
+#: src/Frontend/QuoteSummary.php:151
 msgid "Price adjustment"
 msgstr ""
 
 #. translators: 1: extra rental time, such as "1 hour 30 minutes", 2: price per hour, such as "£5".
-#: src/Frontend/QuoteSummary.php:222
+#: src/Frontend/QuoteSummary.php:235
 msgid "Extra time: %1$s at %2$s / hour"
 msgstr ""
 
 #. translators: 1: rental time, such as "2 hours 30 minutes", 2: price per hour, such as "£5".
-#: src/Frontend/QuoteSummary.php:224
+#: src/Frontend/QuoteSummary.php:237
 msgid "Time: %1$s at %2$s / hour"
 msgstr ""
 
 #. translators: 1: number of weeks, 2: price per week.
-#: src/Frontend/QuoteSummary.php:231
+#: src/Frontend/QuoteSummary.php:244
 msgid "Weeks: %1$d × %2$s"
 msgstr ""
 
 #. translators: 1: number of months, 2: price per month.
-#: src/Frontend/QuoteSummary.php:234
+#: src/Frontend/QuoteSummary.php:247
 msgid "Months: %1$d × %2$s"
 msgstr ""
 
 #. translators: 1: number of days, 2: price per day.
-#: src/Frontend/QuoteSummary.php:237
+#: src/Frontend/QuoteSummary.php:250
 msgid "Days: %1$d × %2$s"
 msgstr ""
 
 #. translators: %d: number of minutes.
-#: src/Frontend/QuoteSummary.php:259
-#: build/booking-form.js:7
+#: src/Frontend/QuoteSummary.php:272
+#: build/booking-form.js:8
 #: client/booking-form/TimeFields.js:156
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -611,23 +613,23 @@ msgstr ""
 msgid "Rentals of at least %s."
 msgstr ""
 
-#: src/Order/OrderBookings.php:238
+#: src/Order/OrderBookings.php:247
 msgid "The rental items of this order were released and can be booked by others."
 msgstr ""
 
 #. translators: 1: product name, 2: order number.
-#: src/Order/OrderBookings.php:311
+#: src/Order/OrderBookings.php:320
 msgid "%1$s was given to the paid order #%2$s and is no longer reserved for this order."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/OrderBookings.php:322
-#: src/Order/OrderBookings.php:576
+#: src/Order/OrderBookings.php:331
+#: src/Order/OrderBookings.php:606
 msgid "%s is no longer free for the rental period of this order. Please check the booking."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Order/OrderBookings.php:609
+#: src/Order/OrderBookings.php:639
 msgid "Sorry, %s is no longer available for the chosen period. Please choose another period."
 msgstr ""
 
@@ -714,11 +716,11 @@ msgstr ""
 msgid "RentPilot requires WooCommerce to be installed and active."
 msgstr ""
 
-#: src/Product/Admin/ProductPanel.php:52
+#: src/Product/Admin/ProductPanel.php:57
 msgid "Rental"
 msgstr ""
 
-#: src/Product/Admin/ProductPanel.php:137
+#: src/Product/Admin/ProductPanel.php:142
 msgid "The rental settings were not saved. Fix the highlighted fields in the Rental tab and update the product again."
 msgstr ""
 
@@ -920,7 +922,7 @@ msgstr ""
 
 #. translators: %d: number of hours.
 #: src/Product/UnitLabels.php:28
-#: build/booking-form.js:6
+#: build/booking-form.js:7
 #: client/booking-form/TimeFields.js:150
 msgid "%d hour"
 msgid_plural "%d hours"
@@ -929,7 +931,7 @@ msgstr[1] ""
 
 #. translators: %d: number of weeks.
 #: src/Product/UnitLabels.php:32
-#: build/booking-form.js:3
+#: build/booking-form.js:4
 #: client/booking-form/TimeFields.js:127
 msgid "%d week"
 msgid_plural "%d weeks"
@@ -938,7 +940,7 @@ msgstr[1] ""
 
 #. translators: %d: number of months.
 #: src/Product/UnitLabels.php:36
-#: build/booking-form.js:4
+#: build/booking-form.js:5
 #: client/booking-form/TimeFields.js:135
 msgid "%d month"
 msgid_plural "%d months"
@@ -947,7 +949,7 @@ msgstr[1] ""
 
 #. translators: %d: number of days.
 #: src/Product/UnitLabels.php:40
-#: build/booking-form.js:5
+#: build/booking-form.js:6
 #: client/booking-form/TimeFields.js:142
 msgid "%d day"
 msgid_plural "%d days"
@@ -1078,7 +1080,7 @@ msgstr ""
 msgid "This product is not rented by the hour."
 msgstr ""
 
-#: src/Rest/BookingController.php:443
+#: src/Rest/BookingController.php:444
 msgid "Please send valid return times."
 msgstr ""
 
@@ -1231,363 +1233,363 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: build/booking-form.js:2
-#: client/booking-form/Summary.js:30
+#: build/booking-form.js:3
+#: client/booking-form/Summary.js:48
 msgid "Calculating price…"
 msgstr ""
 
-#: build/booking-form.js:2
-#: client/booking-form/Summary.js:60
+#: build/booking-form.js:3
+#: client/booking-form/Summary.js:84
 msgid "Return by"
 msgstr ""
 
-#: build/booking-form.js:2
-#: client/booking-form/Summary.js:65
+#: build/booking-form.js:3
+#: client/booking-form/Summary.js:101
 msgid "Rental price"
 msgstr ""
 
-#: build/booking-form.js:2
-#: client/booking-form/Summary.js:71
+#: build/booking-form.js:3
+#: client/booking-form/Summary.js:107
 msgid "Refundable deposit, paid back after return"
 msgstr ""
 
-#: build/booking-form.js:2
-#: client/booking-form/Summary.js:80
+#: build/booking-form.js:3
+#: client/booking-form/Summary.js:116
 msgid "Estimated total"
 msgstr ""
 
 #. translators: %s: time.
-#: build/booking-form.js:8
+#: build/booking-form.js:9
 #: client/booking-form/TimeFields.js:178
 msgid "%s, not available"
 msgstr ""
 
-#: build/booking-form.js:8
+#: build/booking-form.js:9
 #: client/booking-form/TimeFields.js:235
 msgid "Loading times…"
 msgstr ""
 
-#: build/booking-form.js:8
+#: build/booking-form.js:9
 #: client/booking-form/TimeFields.js:283
 msgid "Choose an hour, then a minute."
 msgstr ""
 
-#: build/booking-form.js:8
+#: build/booking-form.js:9
 #: client/booking-form/TimeFields.js:284
 msgid "Choose your pickup time."
 msgstr ""
 
-#: build/booking-form.js:8
+#: build/booking-form.js:9
 #: client/booking-form/TimeFields.js:288
 msgid "Hour"
 msgstr ""
 
-#: build/booking-form.js:8
+#: build/booking-form.js:9
 #: client/booking-form/TimeFields.js:296
 msgid "Pickup hour"
 msgstr ""
 
-#: build/booking-form.js:8
-#: build/booking-form.js:39
+#: build/booking-form.js:9
+#: build/booking-form.js:40
 #: client/booking-form/BookingForm.js:950
 #: client/booking-form/TimeFields.js:297
 msgid "Pickup time"
 msgstr ""
 
-#: build/booking-form.js:8
+#: build/booking-form.js:9
 #: client/booking-form/TimeFields.js:330
 msgid "Minute"
 msgstr ""
 
-#: build/booking-form.js:8
+#: build/booking-form.js:9
 #: client/booking-form/TimeFields.js:335
 msgid "Pickup minute"
 msgstr ""
 
 #. translators: %s: pickup time, such as "06:30".
-#: build/booking-form.js:9
+#: build/booking-form.js:10
 #: client/booking-form/TimeFields.js:369
 msgid "Pickup at <strong>%s</strong>"
 msgstr ""
 
-#: build/booking-form.js:9
+#: build/booking-form.js:10
 #: client/booking-form/TimeFields.js:383
 msgid "Confirm"
 msgstr ""
 
-#: build/booking-form.js:9
+#: build/booking-form.js:10
 #: client/booking-form/TimeFields.js:403
 msgid "No free time on this day. Please choose another day."
 msgstr ""
 
-#: build/booking-form.js:9
+#: build/booking-form.js:10
 #: client/booking-form/TimeFields.js:549
 msgid "Return on a later day"
 msgstr ""
 
-#: build/booking-form.js:9
+#: build/booking-form.js:10
 #: client/booking-form/TimeFields.js:562
 msgid "Try again"
 msgstr ""
 
-#: build/booking-form.js:9
+#: build/booking-form.js:10
 #: client/booking-form/TimeFields.js:587
 msgid "Best value"
 msgstr ""
 
 #. translators: %s: rental length, such as "2 hours".
-#: build/booking-form.js:10
+#: build/booking-form.js:11
 #: client/booking-form/TimeFields.js:600
 msgid "same price as %s"
 msgstr ""
 
 #. translators: %s: discount percentage.
-#: build/booking-form.js:11
+#: build/booking-form.js:12
 #: client/booking-form/TimeFields.js:609
 msgid "−%s%%"
 msgstr ""
 
 #. translators: 1: extra rental length, such as "1 hour", 2: discount percentage.
-#: build/booking-form.js:12
+#: build/booking-form.js:13
 #: client/booking-form/TimeFields.js:658
 msgid "Rent %1$s longer to get %2$s%% off."
 msgstr ""
 
 #. translators: 1: extra rental length, such as "2 hours", 2: extra price, 3: discount percentage.
-#: build/booking-form.js:13
+#: build/booking-form.js:14
 #: client/booking-form/TimeFields.js:665
 msgid "+%1$s for <strong>%2$s more</strong>, %3$s%% off."
 msgstr ""
 
 #. translators: 1: extra rental length, such as "1 hour", 2: saved amount, 3: discount percentage.
-#: build/booking-form.js:14
+#: build/booking-form.js:15
 #: client/booking-form/TimeFields.js:676
 msgid "+%1$s for <strong>%2$s less</strong>, %3$s%% off."
 msgstr ""
 
 #. translators: 1: extra rental length, such as "1 hour", 2: discount percentage.
-#: build/booking-form.js:15
+#: build/booking-form.js:16
 #: client/booking-form/TimeFields.js:687
 msgid "+%1$s at <strong>no extra cost</strong>, %2$s%% off."
 msgstr ""
 
 #. translators: %s: rental length, such as "5 hours".
-#: build/booking-form.js:16
+#: build/booking-form.js:17
 #: client/booking-form/TimeFields.js:700
 msgid "Choose %s"
 msgstr ""
 
 #. translators: %s: price of one hour.
-#: build/booking-form.js:17
+#: build/booking-form.js:18
 #: client/booking-form/TimeFields.js:714
 msgid "%s / hour"
 msgstr ""
 
 #. translators: 1: billed length, such as "1 month and 1 week", 2: price of one day.
-#: build/booking-form.js:18
+#: build/booking-form.js:19
 #: client/booking-form/TimeFields.js:729
 msgid "billed as %1$s · %2$s / day"
 msgstr ""
 
 #. translators: %s: price of one day.
-#: build/booking-form.js:20
+#: build/booking-form.js:21
 #: client/booking-form/TimeFields.js:736
 msgid "%s / day"
 msgstr ""
 
 #. translators: 1: price of one week, 2: price of one day.
-#: build/booking-form.js:21
+#: build/booking-form.js:22
 #: client/booking-form/TimeFields.js:742
 msgid "%1$s / week · %2$s / day"
 msgstr ""
 
 #. translators: 1: price of one month, 2: price of one day.
-#: build/booking-form.js:22
+#: build/booking-form.js:23
 #: client/booking-form/TimeFields.js:748
 msgid "%1$s / month · %2$s / day"
 msgstr ""
 
-#: build/booking-form.js:22
+#: build/booking-form.js:23
 #: client/booking-form/TimeFields.js:759
 msgid "Choose how long you need it."
 msgstr ""
 
-#: build/booking-form.js:22
-#: build/booking-form.js:39
-#: build/booking-form.js:41
+#: build/booking-form.js:23
+#: build/booking-form.js:40
+#: build/booking-form.js:42
 #: client/booking-form/BookingForm.js:997
 #: client/booking-form/BookingForm.js:1058
 #: client/booking-form/TimeFields.js:772
 msgid "Rental length"
 msgstr ""
 
-#: build/booking-form.js:22
+#: build/booking-form.js:23
 #: client/booking-form/TimeFields.js:853
 msgid "Choose a rental length"
 msgstr ""
 
 #. translators: 1: return time or day, such as "10:45" or "Tue, Dec 29", 2: rental length.
-#: build/booking-form.js:23
+#: build/booking-form.js:24
 #: client/booking-form/TimeFields.js:860
 msgid "%1$s · %2$s"
 msgstr ""
 
-#: build/booking-form.js:23
+#: build/booking-form.js:24
 #: client/booking-form/TimeFields.js:868
 msgid "Loading later return days…"
 msgstr ""
 
-#: build/booking-form.js:23
+#: build/booking-form.js:24
 #: client/booking-form/BookingForm.js:60
 msgid "Something went wrong. Please try again."
 msgstr ""
 
 #. translators: 1: pickup date, 2: return date.
-#: build/booking-form.js:24
+#: build/booking-form.js:25
 #: client/booking-form/BookingForm.js:284
 msgid "Rental from %1$s to %2$s."
 msgstr ""
 
 #. translators: %s: minimum notice, such as "2 hours".
-#: build/booking-form.js:25
+#: build/booking-form.js:26
 #: client/booking-form/BookingForm.js:414
 msgid "Pickups must be booked at least %s ahead, so no pickup time is left on this day."
 msgstr ""
 
 #. translators: 1: minimum notice, such as "2 hours", 2: time.
-#: build/booking-form.js:26
+#: build/booking-form.js:27
 #: client/booking-form/BookingForm.js:423
 msgid "Pickups must be booked at least %1$s ahead. The earliest pickup today is %2$s."
 msgstr ""
 
 #. translators: 1: minimum notice, such as "2 hours", 2: time.
-#: build/booking-form.js:27
+#: build/booking-form.js:28
 #: client/booking-form/BookingForm.js:433
 msgid "Pickups must be booked at least %1$s ahead. The earliest pickup on this day is %2$s."
 msgstr ""
 
 #. translators: %d: number of items.
-#: build/booking-form.js:28
+#: build/booking-form.js:29
 #: client/booking-form/BookingForm.js:627
 msgid "The chosen rental length is not free for %d item. Please choose another length."
 msgid_plural "The chosen rental length is not free for %d items. Please choose another length."
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/booking-form.js:28
+#: build/booking-form.js:29
 #: client/booking-form/BookingForm.js:719
 msgid "Choose your pickup date."
 msgstr ""
 
 #. translators: 1: pickup date, 2: return date.
-#: build/booking-form.js:29
+#: build/booking-form.js:30
 #: client/booking-form/BookingForm.js:737
 msgid "%1$s to %2$s"
 msgstr ""
 
 #. translators: %s: closing time.
-#: build/booking-form.js:30
+#: build/booking-form.js:31
 #: client/booking-form/BookingForm.js:765
 msgid "past closing time (%s)"
 msgstr ""
 
 #. translators: %s: time or day the next booking starts.
-#: build/booking-form.js:31
-#: build/booking-form.js:33
+#: build/booking-form.js:32
+#: build/booking-form.js:34
 #: client/booking-form/BookingForm.js:792
 #: client/booking-form/BookingForm.js:821
 msgid "booked from %s"
 msgstr ""
 
 #. translators: %s: last free time or day.
-#: build/booking-form.js:32
-#: build/booking-form.js:35
+#: build/booking-form.js:33
+#: build/booking-form.js:36
 #: client/booking-form/BookingForm.js:808
 #: client/booking-form/BookingForm.js:826
 msgid "Free until %s, the next booking starts then."
 msgstr ""
 
 #. translators: 1: last return time, 2: time the next booking starts.
-#: build/booking-form.js:34
+#: build/booking-form.js:35
 #: client/booking-form/BookingForm.js:799
 msgid "Free until %1$s, to leave time to prepare it for the next booking at %2$s."
 msgstr ""
 
 #. translators: 1: time, 2: day.
-#: build/booking-form.js:36
+#: build/booking-form.js:37
 #: client/booking-form/BookingForm.js:840
 msgctxt "time and day"
 msgid "%1$s, %2$s"
 msgstr ""
 
 #. translators: %s: longest rental, such as "7 days".
-#: build/booking-form.js:37
+#: build/booking-form.js:38
 #: client/booking-form/BookingForm.js:356
 msgid "too long (max %s)"
 msgstr ""
 
 #. translators: %s: pickup date.
-#: build/booking-form.js:38
+#: build/booking-form.js:39
 #: client/booking-form/BookingForm.js:319
 msgid "Pickup date: %s. Now choose a pickup time."
 msgstr ""
 
 #. translators: %s: pickup date.
-#: build/booking-form.js:39
+#: build/booking-form.js:40
 #: client/booking-form/BookingForm.js:378
 msgid "Pickup date: %s. Now choose how long you need it."
 msgstr ""
 
-#: build/booking-form.js:39
+#: build/booking-form.js:40
 #: client/booking-form/BookingForm.js:931
 msgid "Pickup date"
 msgstr ""
 
 #. translators: 1: return time, 2: return day.
-#: build/booking-form.js:40
+#: build/booking-form.js:41
 #: client/booking-form/BookingForm.js:1028
 msgid "until %1$s, %2$s"
 msgstr ""
 
 #. translators: %s: return time or day.
-#: build/booking-form.js:41
 #: build/booking-form.js:42
+#: build/booking-form.js:43
 #: client/booking-form/BookingForm.js:1034
 #: client/booking-form/BookingForm.js:1083
 msgid "until %s"
 msgstr ""
 
-#: build/booking-form.js:41
+#: build/booking-form.js:42
 #: client/booking-form/BookingForm.js:1044
 msgid "Or return at"
 msgstr ""
 
-#: build/booking-form.js:41
+#: build/booking-form.js:42
 #: client/booking-form/BookingForm.js:1045
 msgid "No rental length fits from this pickup time. Please choose another time."
 msgstr ""
 
-#: build/booking-form.js:41
+#: build/booking-form.js:42
 #: client/booking-form/BookingForm.js:331
 msgid "Click the day you want to return the rental."
 msgstr ""
 
-#: build/booking-form.js:42
+#: build/booking-form.js:43
 #: client/booking-form/BookingForm.js:1091
 msgid "Or return on"
 msgstr ""
 
-#: build/booking-form.js:42
+#: build/booking-form.js:43
 #: client/booking-form/BookingForm.js:1097
 msgid "Loading return days…"
 msgstr ""
 
-#: build/booking-form.js:42
+#: build/booking-form.js:43
 #: client/booking-form/BookingForm.js:1098
 msgid "No rental length fits from this pickup day. Please choose another day."
 msgstr ""
 
-#: build/booking-form.js:42
+#: build/booking-form.js:43
 #: client/booking-form/BookingForm.js:1115
 msgid "Quantity"
 msgstr ""
