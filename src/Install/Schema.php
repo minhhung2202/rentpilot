@@ -18,13 +18,17 @@ defined( 'ABSPATH' ) || exit;
  *
  * The `extras` column (since schema 6) holds the keys of the rental extras booked with the items,
  * as a JSON list, so their stock is checked with the same overlap query.
+ *
+ * The `source` and `source_uid` columns (since schema 7) mark rows that do not come from an order,
+ * such as dates blocked by an imported calendar: the source names where the row comes from and
+ * `source_uid` identifies it there, so a later sync can update or remove it.
  */
 final class Schema {
 
 	/**
 	 * Bump when the table definitions below change; the installer then runs dbDelta again.
 	 */
-	const DB_VERSION = '6';
+	const DB_VERSION = '7';
 
 	/**
 	 * Option holding the installed schema version.
@@ -81,6 +85,8 @@ final class Schema {
 			created_gmt datetime NOT NULL,
 			updated_gmt datetime NOT NULL,
 			extras text DEFAULT NULL,
+			source varchar(20) NOT NULL DEFAULT '',
+			source_uid varchar(191) NOT NULL DEFAULT '',
 			PRIMARY KEY  (id),
 			KEY product_period (product_id,start_gmt,blocked_until_gmt),
 			KEY product_blocked (product_id,blocked_until_gmt),
@@ -90,7 +96,8 @@ final class Schema {
 			KEY status_start (status,start_gmt),
 			KEY start_blocked (start_gmt,blocked_until_gmt),
 			KEY blocked_start (blocked_until_gmt,start_gmt),
-			KEY status_order (status,order_id)
+			KEY status_order (status,order_id),
+			KEY source_product (source,product_id)
 			) {$collate};"
 		);
 

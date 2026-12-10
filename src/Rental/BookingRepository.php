@@ -28,7 +28,7 @@ class BookingRepository {
 	/**
 	 * Column formats, in the order of to_row(). wpdb writes NULL for null values whatever the format.
 	 */
-	const FORMATS = array( '%d', '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
+	const FORMATS = array( '%d', '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
 
 	/**
 	 * Insert a booking and set its ID.
@@ -107,8 +107,65 @@ class BookingRepository {
 	public function find_by_order( int $order_id ): array {
 		global $wpdb;
 
+		// Rows without an order (blocked dates) are never part of one.
+		if ( $order_id <= 0 ) {
+			return array();
+		}
+
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE order_id = %d ORDER BY id', Schema::bookings_table(), $order_id ), ARRAY_A );
 		return array_map( array( $this, 'from_row' ), (array) $rows );
+	}
+
+	/**
+	 * Rows of a source, such as the dates an imported calendar blocks, for one product or all.
+	 *
+	 * @param string $source     Source, such as `ical`.
+	 * @param int    $product_id Product ID, 0 for all.
+	 * @param int    $limit      Most rows.
+	 * @return Booking[]
+	 */
+	public function find_by_source( string $source, int $product_id = 0, int $limit = 5000 ): array {
+		global $wpdb;
+
+		if ( '' === $source ) {
+			return array();
+		}
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE source = %s AND ( %d = 0 OR product_id = %d ) ORDER BY product_id, start_gmt, id LIMIT %d',
+				Schema::bookings_table(),
+				$source,
+				(int) ( $product_id > 0 ),
+				$product_id,
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );
+	}
+
+	/**
+	 * Delete the rows of a source, for one product or all.
+	 *
+	 * @param string $source     Source, such as `ical`.
+	 * @param int    $product_id Product ID, 0 for all.
+	 * @return int Rows deleted.
+	 */
+	public function delete_by_source( string $source, int $product_id = 0 ): int {
+		global $wpdb;
+
+		if ( '' === $source ) {
+			return 0;
+		}
+		return (int) $wpdb->query(
+			$wpdb->prepare(
+				'DELETE FROM %i WHERE source = %s AND ( %d = 0 OR product_id = %d )',
+				Schema::bookings_table(),
+				$source,
+				(int) ( $product_id > 0 ),
+				$product_id
+			)
+		);
 	}
 
 	/**
@@ -625,6 +682,8 @@ class BookingRepository {
 		$booking->created       = $this->parse( (string) $row['created_gmt'] );
 		$booking->updated       = $this->parse( (string) $row['updated_gmt'] );
 		$booking->extras        = self::extras( $row['extras'] ?? null );
+		$booking->source        = (string) ( $row['source'] ?? '' );
+		$booking->source_uid    = (string) ( $row['source_uid'] ?? '' );
 		return $booking;
 	}
 
@@ -652,6 +711,8 @@ class BookingRepository {
 			'created_gmt'       => $this->format( $booking->created ?? $this->now() ),
 			'updated_gmt'       => $this->format( $booking->updated ?? $this->now() ),
 			'extras'            => array() === $booking->extras ? null : (string) wp_json_encode( $booking->extras ),
+			'source'            => $booking->source,
+			'source_uid'        => $booking->source_uid,
 		);
 	}
 

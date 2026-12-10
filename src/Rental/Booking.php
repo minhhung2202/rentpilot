@@ -50,6 +50,12 @@ final class Booking {
 	const STATUS_CANCELLED = 'cancelled';
 
 	/**
+	 * Dates blocked without an order, such as a booking made on another channel and imported
+	 * from its calendar. Set together with a source.
+	 */
+	const STATUS_BLOCKED = 'blocked';
+
+	/**
 	 * Not a stored status: a reserved booking whose rental has ended with no pickup recorded.
 	 * The customer did not come, or the store forgot to record the pickup; only the store knows,
 	 * so the booking stays reserved until someone records the pickup or cancels it.
@@ -111,6 +117,20 @@ final class Booking {
 	 * @var list<string>
 	 */
 	public $extras = array();
+
+	/**
+	 * Where a row without an order comes from, such as `ical`; empty for rentals.
+	 *
+	 * @var string
+	 */
+	public $source = '';
+
+	/**
+	 * ID of the row in its source, so a later sync can find it; empty for rentals.
+	 *
+	 * @var string
+	 */
+	public $source_uid = '';
 
 	/**
 	 * Status, one of the STATUS_* constants.
@@ -272,7 +292,7 @@ final class Booking {
 	 * @return string[]
 	 */
 	public static function blocking_statuses(): array {
-		$statuses = array( self::STATUS_HOLD, self::STATUS_RESERVED, self::STATUS_PICKED_UP, self::STATUS_OVERDUE, self::STATUS_RETURNED, self::STATUS_COMPLETED );
+		$statuses = array( self::STATUS_HOLD, self::STATUS_RESERVED, self::STATUS_PICKED_UP, self::STATUS_OVERDUE, self::STATUS_RETURNED, self::STATUS_COMPLETED, self::STATUS_BLOCKED );
 
 		/**
 		 * Filters the booking statuses that make an item unavailable for other rentals.
