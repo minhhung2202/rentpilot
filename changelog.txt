@@ -10,6 +10,8 @@
 * Added - Extras rented with an item are listed in My Account › Rentals and in the Rentals list under the WooCommerce menu.
 * Added - The quantity in the booking form and Cart block allows no more items than a required extra has free for the chosen rental.
 * Fix - The booking form shows the right return day for an hourly rental that ends at midnight after a later return day.
+* Added - A private iCal calendar address per rental product, with the booked dates and no customer details, that can be renewed from the Rental tab.
+* Added - Blocked dates without an order (status "Blocked", with a source) in the bookings table, shown in the Rentals list, and the `rentpilot_product_panel_calendar` action, `rentpilot_booking_source_label` and `rentpilot_ical_feed_events` filters.
 
 2026-12-08 - version 1.0.0
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
