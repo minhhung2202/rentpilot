@@ -1,10 +1,28 @@
 /**
  * Price summary of the chosen rental.
  */
-import { __ } from '@wordpress/i18n';
+import { __, _x, sprintf } from '@wordpress/i18n';
 
 /**
- * Rental price, deposit, estimated total and any problems.
+ * Shown amount of a price line; a surcharge for the dates rented reads "+£6", like in the cart.
+ *
+ * @param {Object} line Price line from the quote.
+ * @return {string} Amount.
+ */
+function lineAmount( line ) {
+	if ( 'adjustment' !== line.type || line.amount.amount <= 0 ) {
+		return line.amount.formatted;
+	}
+	return sprintf(
+		/* translators: %s: amount added to the price, such as "£6". */
+		_x( '+%s', 'price surcharge', 'rentpilot' ),
+		line.amount.formatted
+	);
+}
+
+/**
+ * Rental price (with how it is made up when it changes with the dates), deposit, estimated
+ * total and any problems.
  *
  * @param {Object}  props          Props.
  * @param {Object}  props.quote    Quote response, or null.
@@ -33,6 +51,12 @@ export default function Summary( { quote, loading, error, pickup, returnBy } ) {
 	}
 
 	const hasDeposit = quote.deposit && quote.deposit.amount > 0;
+	// How the price is made up, shown when a price changes with the dates rented (such as a
+	// weekend surcharge); otherwise the rental price alone says it all.
+	const lines = Array.isArray( quote.lines ) ? quote.lines : [];
+	const breakdown = lines.some( ( line ) => 'adjustment' === line.type )
+		? lines
+		: [];
 
 	return (
 		<div
@@ -61,6 +85,18 @@ export default function Summary( { quote, loading, error, pickup, returnBy } ) {
 							<dd>{ returnBy }</dd>
 						</div>
 					) }
+					{ breakdown.map( ( line, index ) => (
+						<div
+							key={ index }
+							className={
+								'rentpilot-summary__part rentpilot-summary__part--' +
+								line.type
+							}
+						>
+							<dt>{ line.label }</dt>
+							<dd>{ lineAmount( line ) }</dd>
+						</div>
+					) ) }
 					<div className="rentpilot-summary__subtotal">
 						<dt>{ __( 'Rental price', 'rentpilot' ) }</dt>
 						<dd>{ quote.rental.formatted }</dd>

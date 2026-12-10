@@ -645,8 +645,13 @@
 
 	&__pickup,
 	&__return,
-	&__deposit {
+	&__deposit,
+	&__part {
 		font-size: 0.9em;
+	}
+
+	&__part {
+		opacity: 0.8;
 	}
 
 	&__deposit {
