@@ -41,6 +41,7 @@ import {
 	fromMinutes,
 	toMinutes,
 } from './dates';
+import { returnPoint } from './return-point';
 
 /**
  * Day statuses a rental can start on.
@@ -564,10 +565,7 @@ export default function BookingForm( { config, form } ) {
 		// Daily lists without a longest rental end where the list was cut: not a key length.
 		longest: hourly || !! config.maxDays,
 	} );
-	const endStamp = ( minutes ) =>
-		1440 === minutes
-			? `${ addDays( end, 1 ) } 00:00`
-			: `${ end } ${ fromMinutes( minutes ) }`;
+	const endStamp = ( minutes ) => returnPoint( end, minutes ).stamp;
 	const priceEnds = positions.map( ( position ) =>
 		hourly ? endStamp( ends[ position ] ) : returnDays[ position ]
 	);
@@ -681,10 +679,9 @@ export default function BookingForm( { config, form } ) {
 		endTime &&
 		ends.includes( toMinutes( endTime ) )
 	) {
-		const atMidnight = 1440 === toMinutes( endTime );
 		request = {
 			start: `${ start } ${ startTime }`,
-			end: `${ atMidnight ? addDays( end, 1 ) : end } ${ atMidnight ? '00:00' : endTime }`,
+			end: endStamp( toMinutes( endTime ) ),
 		};
 	}
 	const requestKey = request
@@ -927,11 +924,19 @@ export default function BookingForm( { config, form } ) {
 			time,
 			weekdayText( date )
 		);
+	// A return time on the return day, with that day when it is not the pickup day. Times of
+	// 24:00 or later fall on the next day (see returnPoint()).
+	const returnAtText = ( minutes, always = false ) => {
+		const point = returnPoint( end, minutes );
+		return always || point.day !== start
+			? timeAndDay( timeText( point.minutes ), point.day )
+			: timeText( point.minutes );
+	};
 	let pickupText = '';
 	let returnText = '';
 	if ( request && hourly ) {
 		pickupText = timeAndDay( timeText( toMinutes( startTime ) ), start );
-		returnText = timeAndDay( timeText( toMinutes( endTime ) ), end );
+		returnText = returnAtText( toMinutes( endTime ), true );
 	} else if ( request ) {
 		pickupText = weekdayText( start );
 		returnText = returnDay;
@@ -979,9 +984,7 @@ export default function BookingForm( { config, form } ) {
 	// The chosen length and its Confirm button, closing the length step (with an Extras step).
 	let returnWhen = '';
 	if ( lengthChosen && hourly ) {
-		returnWhen = lengthOffset
-			? timeAndDay( timeText( toMinutes( endTime ) ), end )
-			: timeText( toMinutes( endTime ) );
+		returnWhen = returnAtText( toMinutes( endTime ) );
 	} else if ( lengthChosen ) {
 		returnWhen = weekdayText( end );
 	}
@@ -1129,23 +1132,14 @@ export default function BookingForm( { config, form } ) {
 						} }
 						notice={ lengthLost && ! endTime ? message : '' }
 						until={ ( position ) =>
-							lengthOffset
-								? sprintf(
-										/* translators: 1: return time, 2: return day. */
-										__( 'until %1$s, %2$s', 'rentpilot' ),
-										timeText( ends[ position ] ),
-										returnDay
-									)
-								: sprintf(
-										/* translators: %s: return time or day. */
-										__( 'until %s', 'rentpilot' ),
-										timeText( ends[ position ] )
-									)
+							sprintf(
+								/* translators: %s: return time or day. */
+								__( 'until %s', 'rentpilot' ),
+								returnAtText( ends[ position ] )
+							)
 						}
 						optionText={ ( position ) =>
-							lengthOffset
-								? `${ timeText( ends[ position ] ) }, ${ returnDay }`
-								: timeText( ends[ position ] )
+							returnAtText( ends[ position ] )
 						}
 						unit="hour"
 						selectLabel={ __( 'Or return at', 'rentpilot' ) }

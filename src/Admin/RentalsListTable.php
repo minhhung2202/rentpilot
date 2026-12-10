@@ -247,9 +247,21 @@ final class RentalsListTable extends \WP_List_Table {
 	 */
 	protected function column_product( $item ) {
 		$link = get_edit_post_link( (int) $item['product_id'] );
-		return $link
+		$html = $link
 			? sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( (string) $item['product'] ) )
 			: esc_html( (string) $item['product'] );
+
+		$extras = array_filter(
+			array_map( 'strval', array_filter( (array) ( $item['extras'] ?? array() ), 'is_scalar' ) ),
+			static function ( string $name ): bool {
+				return '' !== $name;
+			}
+		);
+		if ( array() !== $extras ) {
+			/* translators: %s: names of the extras rented with the item, such as "Helmet, Spare battery". */
+			$html .= '<br /><small>' . esc_html( sprintf( __( 'With: %s', 'rentpilot' ), implode( ', ', $extras ) ) ) . '</small>';
+		}
+		return $html;
 	}
 
 	/**

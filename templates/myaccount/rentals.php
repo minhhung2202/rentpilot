@@ -5,9 +5,9 @@
  * This template can be overridden by copying it to yourtheme/woocommerce/rentpilot/myaccount/rentals.php.
  *
  * @package RentPilot\Templates
- * @version 1.0.0
+ * @version 1.1.0
  *
- * @var list<array{name: string, url: string, qty: int, pickup: string, return: string, status: string, order_number: string, order_url: string}> $rentals Rentals of this page.
+ * @var list<array{name: string, url: string, qty: int, pickup: string, return: string, extras?: list<string>, status: string, order_number: string, order_url: string}> $rentals Rentals of this page.
  * @var int  $current_page Current page.
  * @var int  $max_pages    Number of pages.
  * @var bool $has_rentals  Whether the customer has any rental.
@@ -53,6 +53,14 @@ do_action( 'rentpilot_before_account_rentals', $has_rentals );
 						<?php endif; ?>
 						<?php if ( $rentpilot_rental['qty'] > 1 ) : ?>
 							<?php echo esc_html( '× ' . $rentpilot_rental['qty'] ); ?>
+						<?php endif; ?>
+						<?php if ( ! empty( $rentpilot_rental['extras'] ) ) : ?>
+							<br /><small class="rentpilot-account-rentals__extras">
+							<?php
+							/* translators: %s: names of the extras rented with the item, such as "Helmet, Spare battery". */
+							echo esc_html( sprintf( __( 'With: %s', 'rentpilot' ), implode( ', ', (array) $rentpilot_rental['extras'] ) ) );
+							?>
+							</small>
 						<?php endif; ?>
 					</td>
 					<td class="woocommerce-orders-table__cell" data-title="<?php esc_attr_e( 'Pickup', 'rentpilot' ); ?>"><?php echo esc_html( $rentpilot_rental['pickup'] ); ?></td>

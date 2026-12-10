@@ -10,8 +10,9 @@
 	"scripts": {
 		"build": "wp-scripts build",
 		"start": "wp-scripts start",
-		"lint:js": "wp-scripts lint-js client",
+		"lint:js": "wp-scripts lint-js client tests/js",
 		"lint:css": "wp-scripts lint-style \"client/**/*.scss\"",
+		"test:js": "node --test \"tests/js/*.test.mjs\"",
 		"format": "wp-scripts format client",
 		"check-engines": "wp-scripts check-engines",
 		"packages-update": "wp-scripts packages-update"

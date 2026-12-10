@@ -9,10 +9,12 @@ namespace RentPilot\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use RentPilot\Frontend\QuoteSummary;
+use RentPilot\Order\OrderBookings;
 use RentPilot\Product\RentalSettings;
 use RentPilot\Rental\AvailabilityService;
 use RentPilot\Rental\Booking;
 use RentPilot\Rental\BookingRules;
+use RentPilot\Rental\Calendar;
 use RentPilot\Rental\Extras;
 use RentPilot\Rental\HoldService;
 use RentPilot\Rental\PeriodFactory;
@@ -21,6 +23,8 @@ use RentPilot\Rental\QuoteService;
 use RentPilot\Rental\RentalPeriod;
 use RentPilot\Rental\StoreSchedule;
 use RentPilot\Tests\Support\InMemoryBookingRepository;
+
+require_once dirname( __DIR__ ) . '/Support/wc-stubs.php';
 
 /**
  * The `rentpilot_rental_extras` and `rentpilot_extra_lines` filters, and extras in quotes,
@@ -522,5 +526,142 @@ final class ExtrasTest extends TestCase {
 		$this->assertNull( $with );
 		$this->assertNotNull( $without );
 		$this->assertSame( array( 'battery' ), $without->extras );
+	}
+
+	/**
+	 * The names of an order item's extras, for the My Account Rentals tab, the admin Rentals list
+	 * and the emails: saved labels, in order, without unnamed or invalid rows.
+	 */
+	public function test_extra_names_of_order_item(): void {
+		$item = new \WC_Order_Item_Product();
+
+		$this->assertSame( array(), OrderBookings::extra_names( $item ) );
+
+		$item->meta[ OrderBookings::META_EXTRAS ] = array(
+			array(
+				'key'   => 'helmet',
+				'label' => 'Helmet',
+			),
+			array(
+				'key'   => 'Bad key',
+				'label' => 'Ignored',
+			),
+			array(
+				'key'   => 'lock',
+				'label' => '',
+			),
+			'junk',
+			array(
+				'key'   => 'gps',
+				'label' => 'GPS <b>',
+			),
+		);
+		$this->assertSame( array( 'Helmet', 'GPS <b>' ), OrderBookings::extra_names( $item ) );
+	}
+
+	/**
+	 * When a rental can not be reserved again, short_extras() names the extras that are taken,
+	 * and nothing when the items themselves are taken (the product is the reason).
+	 */
+	public function test_short_extras_names_taken_extras_only(): void {
+		$period = ( new PeriodFactory( new \DateTimeZone( self::TIMEZONE ) ) )->from_dates( '2026-12-10', '2026-12-11' );
+
+		// All 3 helmets are out, 2 of the 5 items too: the helmet is the reason.
+		$this->booked( '2026-12-10', '2026-12-11', 2, array( 'helmet' ) );
+		$this->booked( '2026-12-11', '2026-12-11', 1, array( 'helmet' ) );
+		$this->assertSame( array( 'helmet' ), $this->holds()->short_extras( self::PRODUCT, $this->settings(), $period, array( 'helmet', 'battery', 'waiver' ), 1, $this->now() ) );
+		$this->assertSame( array(), $this->holds()->short_extras( self::PRODUCT, $this->settings(), $period, array( 'battery' ), 1, $this->now() ) );
+
+		// Only 3 items: none is free, so the product is the reason, not the helmet.
+		$this->assertSame( array(), $this->holds()->short_extras( self::PRODUCT, $this->settings( 3 ), $period, array( 'helmet' ), 1, $this->now() ) );
+	}
+
+	/**
+	 * A required extra with a stock limits the items free in the calendar: nothing can be rented
+	 * without it. Its bookings are read with the others, so no query is added.
+	 */
+	public function test_calendar_counts_required_extra_stock(): void {
+		$this->offer(
+			array(
+				array(
+					'key'      => 'insurance',
+					'label'    => 'Insurance',
+					'required' => true,
+					'stock'    => 1,
+				),
+				array(
+					'key'   => 'helmet',
+					'label' => 'Helmet',
+					'stock' => 1,
+				),
+			)
+		);
+		$this->booked( '2026-12-10', '2026-12-10', 1, array( 'insurance' ) );
+		$this->booked( '2026-12-12', '2026-12-12', 1, array( 'helmet' ) );
+
+		$zone      = new \DateTimeZone( self::TIMEZONE );
+		$intervals = ( new AvailabilityService( $this->repository ) )->intervals( self::PRODUCT, new \DateTimeImmutable( '2026-12-09', $zone ), new \DateTimeImmutable( '2026-12-14', $zone ), $this->now() );
+		$calendar  = new Calendar( $this->rules() );
+		$days      = $calendar->days( $this->settings( 3 ), '2026-12-10', '2026-12-12', $intervals, $this->now() );
+
+		// 2 of 3 items are free on the 10th, but the only insurance is out.
+		$this->assertSame( Calendar::BOOKED, $days['2026-12-10']['status'] );
+		$this->assertSame( 0, $days['2026-12-10']['free'] );
+		// One insurance for 3 items: a free day is fully available with 1 item, not partly booked.
+		$this->assertSame( Calendar::AVAILABLE, $days['2026-12-11']['status'] );
+		$this->assertSame( 1, $days['2026-12-11']['free'] );
+		// An optional extra does not limit the items.
+		$this->assertSame( Calendar::AVAILABLE, $days['2026-12-12']['status'] );
+
+		$this->assertSame( 2, AvailabilityService::free_in( 3, array(), $intervals, ( new \DateTimeImmutable( '2026-12-10', $zone ) )->getTimestamp(), ( new \DateTimeImmutable( '2026-12-11', $zone ) )->getTimestamp() ) );
+		$this->assertSame( 1, AvailabilityService::capacity( 3, array( 'insurance' => 1 ) ) );
+		$this->assertSame( 3, AvailabilityService::capacity( 3, array() ) );
+	}
+
+	/**
+	 * With tax added to shown prices and no decimals in the store, the rate of an extra charged
+	 * per day keeps its decimals, so it times the days is the amount of the line: £2 + 20% tax is
+	 * "£2.40 / day × 3 days" = £7, not "£2 / day × 3 days" = £7.
+	 */
+	public function test_summary_rate_keeps_decimals_the_store_would_round(): void {
+		remove_all_filters( 'rentpilot_extra_lines' );
+		add_filter(
+			'rentpilot_extra_lines',
+			static function () {
+				return array(
+					array(
+						'key'    => 'helmet',
+						'label'  => 'Helmet ({rate} / day × 3 days)',
+						'amount' => 6,
+						'rate'   => 2,
+					),
+				);
+			}
+		);
+		$quote   = ( new PriceCalculator( 0 ) )->quote( $this->settings(), 3 * 1440, 1, $this->period( 3 ), array( 'helmet' ) );
+		$format  = static function ( float $amount, int $decimals = -1 ): string {
+			return '£' . number_format( $amount, $decimals >= 0 ? $decimals : 0, '.', '' );
+		};
+		$taxed   = new QuoteSummary(
+			static function ( float $price ): float {
+				return $price * 1.2;
+			},
+			$format,
+			0
+		);
+		$untaxed = new QuoteSummary(
+			static function ( float $price ): float {
+				return $price;
+			},
+			$format,
+			0
+		);
+
+		$this->assertNotNull( $quote );
+		$line = $taxed->extra_lines( $quote, 1 )[0];
+		$this->assertSame( 'Helmet (£2.40 / day × 3 days)', $line['label'] );
+		$this->assertSame( 7.0, $line['amount']['amount'] );
+		// A rate the store shows exactly keeps the store's decimals.
+		$this->assertSame( 'Helmet (£2 / day × 3 days)', $untaxed->extra_lines( $quote, 1 )[0]['label'] );
 	}
 }

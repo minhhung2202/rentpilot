@@ -164,7 +164,7 @@ final class AvailabilityService {
 	 * @param \DateTimeImmutable      $from       Window start.
 	 * @param \DateTimeImmutable      $to         Window end (exclusive), buffer included.
 	 * @param \DateTimeImmutable|null $now        Current time; defaults to now.
-	 * @return list<array{start: int, end: int, qty: int}>
+	 * @return list<array{start: int, end: int, qty: int, extras: list<string>}>
 	 */
 	public function intervals( int $product_id, \DateTimeImmutable $from, \DateTimeImmutable $to, ?\DateTimeImmutable $now = null ): array {
 		$now = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
@@ -198,18 +198,57 @@ final class AvailabilityService {
 	 *
 	 * @param Booking[]          $bookings Bookings.
 	 * @param \DateTimeImmutable $now      Current time.
-	 * @return list<array{start: int, end: int, qty: int}>
+	 * @return list<array{start: int, end: int, qty: int, extras: list<string>}>
 	 */
 	private static function to_intervals( array $bookings, \DateTimeImmutable $now ): array {
 		$intervals = array();
 		foreach ( $bookings as $booking ) {
 			$intervals[] = array(
-				'start' => $booking->start->getTimestamp(),
-				'end'   => $booking->blocks_until( $now ),
-				'qty'   => $booking->qty,
+				'start'  => $booking->start->getTimestamp(),
+				'end'    => $booking->blocks_until( $now ),
+				'qty'    => $booking->qty,
+				'extras' => $booking->extras,
 			);
 		}
 		return $intervals;
+	}
+
+	/**
+	 * Items free during a window of the calendar: the items not in use, and no more than the
+	 * required extras with a stock that are not in use (each item needs one of each). Works on
+	 * intervals already read (see intervals()), so it adds no query.
+	 *
+	 * @param int                                                            $units     Items the product has.
+	 * @param array<string, int>                                             $required  Stock of the required extras that have one (see Extras::required_stocks()).
+	 * @param list<array{start: int, end: int, qty: int, extras?: string[]}> $intervals Blocking intervals.
+	 * @param int                                                            $from      Window start.
+	 * @param int                                                            $to        Window end (exclusive).
+	 * @return int
+	 */
+	public static function free_in( int $units, array $required, array $intervals, int $from, int $to ): int {
+		$free = $units - self::peak_usage( $intervals, $from, $to );
+		foreach ( $required as $key => $stock ) {
+			$with_extra = array_filter(
+				$intervals,
+				static function ( array $interval ) use ( $key ): bool {
+					return in_array( (string) $key, (array) ( $interval['extras'] ?? array() ), true );
+				}
+			);
+			$free       = min( $free, $stock - self::peak_usage( array_values( $with_extra ), $from, $to ) );
+		}
+		return max( 0, $free );
+	}
+
+	/**
+	 * Most items that can be rented at the same time: the product's items, or fewer when a
+	 * required extra has a smaller stock.
+	 *
+	 * @param int                $units    Items the product has.
+	 * @param array<string, int> $required Stock of the required extras that have one.
+	 * @return int
+	 */
+	public static function capacity( int $units, array $required ): int {
+		return max( 0, array() === $required ? $units : min( $units, min( $required ) ) );
 	}
 
 	/**

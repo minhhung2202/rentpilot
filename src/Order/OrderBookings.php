@@ -333,13 +333,7 @@ final class OrderBookings {
 				}
 			}
 			if ( null === $reserved ) {
-				$order->add_order_note(
-					sprintf(
-						/* translators: %s: product name. */
-						__( '%s is no longer free for the rental period of this order. Please check the booking.', 'rentpilot' ),
-						$item->get_name()
-					)
-				);
+				$order->add_order_note( $this->not_free_note( $order, $item, $product, $now ) );
 				continue;
 			}
 
@@ -486,6 +480,23 @@ final class OrderBookings {
 			);
 		}
 		return $extras;
+	}
+
+	/**
+	 * Names of the extras saved on a rental order item (since 1.1.0), one of each per item.
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return list<string>
+	 */
+	public static function extra_names( \WC_Order_Item_Product $item ): array {
+		return array_values(
+			array_filter(
+				array_column( self::extras( $item ), 'label' ),
+				static function ( string $name ): bool {
+					return '' !== $name;
+				}
+			)
+		);
 	}
 
 	/**
@@ -636,13 +647,75 @@ final class OrderBookings {
 			}
 
 			$order->add_order_note(
-				sprintf(
-					/* translators: %s: product name. */
-					__( '%s is no longer free for the rental period of this order. Please check the booking.', 'rentpilot' ),
-					$item->get_name()
-				)
+				$product instanceof RentalProduct
+					? $this->not_free_note( $order, $item, $product, $now, $booking->id )
+					: self::product_not_free_note( $item )
 			);
 		}
+	}
+
+	/**
+	 * Order note for a rental item that could not be reserved: names the extras that are taken
+	 * when the items themselves are free, else the product.
+	 *
+	 * @param \WC_Order              $order      Order.
+	 * @param \WC_Order_Item_Product $item       Order item.
+	 * @param RentalProduct          $product    Product.
+	 * @param \DateTimeImmutable     $now        Current time.
+	 * @param int|null               $exclude_id The rental's own booking to leave out; null to find it.
+	 * @return string
+	 */
+	private function not_free_note( \WC_Order $order, \WC_Order_Item_Product $item, RentalProduct $product, \DateTimeImmutable $now, ?int $exclude_id = null ): string {
+		$extras = self::extras( $item );
+		if ( array() === $extras ) {
+			return self::product_not_free_note( $item );
+		}
+		$settings = RentalSettings::get( $product );
+		try {
+			$period = PeriodFactory::for_store()->from_input( $settings, (string) $item->get_meta( self::META_START ), (string) $item->get_meta( self::META_END ) );
+		} catch ( \InvalidArgumentException $e ) {
+			return self::product_not_free_note( $item );
+		}
+		if ( null === $exclude_id ) {
+			$own        = $this->own_booking( $order, $item );
+			$exclude_id = null !== $own ? $own->id : absint( $item->get_meta( self::META_HOLD_ID ) );
+		}
+
+		$short  = $this->holds->short_extras( $product->get_id(), $settings, $period, array_column( $extras, 'key' ), max( 1, (int) $item->get_quantity() ), $now, $exclude_id );
+		$labels = array();
+		foreach ( $extras as $extra ) {
+			if ( in_array( $extra['key'], $short, true ) ) {
+				$labels[] = '' !== $extra['label'] ? $extra['label'] : $extra['key'];
+			}
+		}
+		if ( array() === $labels ) {
+			return self::product_not_free_note( $item );
+		}
+		return sprintf(
+			/* translators: 1: names of the extras, such as "Helmet, Lock", 2: product name. */
+			_n(
+				'%1$s (an extra of %2$s) is no longer free for the rental period of this order. Please check the booking.',
+				'%1$s (extras of %2$s) are no longer free for the rental period of this order. Please check the booking.',
+				count( $labels ),
+				'rentpilot'
+			),
+			implode( ', ', $labels ),
+			$item->get_name()
+		);
+	}
+
+	/**
+	 * Order note for a rental item whose items are no longer free.
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return string
+	 */
+	private static function product_not_free_note( \WC_Order_Item_Product $item ): string {
+		return sprintf(
+			/* translators: %s: product name. */
+			__( '%s is no longer free for the rental period of this order. Please check the booking.', 'rentpilot' ),
+			$item->get_name()
+		);
 	}
 
 	/**

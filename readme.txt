@@ -96,6 +96,8 @@ Rental data is kept unless you enable "Remove data on deletion" under WooCommerc
 * Added - `rentpilot_rental_extras` and `rentpilot_extra_lines` filters for optional or required extras rented with an item, priced in the booking form, cart, checkout, order and emails, with stock checked for the rental dates.
 * Added - The `rentpilot_deposit` filter gets the extras price per item.
 * Added - Extras are a step of the booking form, opened once the rental length is confirmed, with the price of each extra for the chosen rental.
+* Added - Extras rented with an item are listed in My Account › Rentals and in the Rentals list under the WooCommerce menu.
+* Fix - The booking form shows the right return day for an hourly rental that ends at midnight after a later return day.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
