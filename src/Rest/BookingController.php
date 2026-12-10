@@ -555,11 +555,12 @@ final class BookingController {
 	/**
 	 * An amount as plain text in the store currency, such as "£12" or "-£1".
 	 *
-	 * @param float $amount Amount.
+	 * @param float $amount   Amount.
+	 * @param int   $decimals Decimals to show; below 0 for the store's.
 	 * @return string
 	 */
-	public function format_amount( float $amount ): string {
-		return html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
+	public function format_amount( float $amount, int $decimals = -1 ): string {
+		return html_entity_decode( wp_strip_all_tags( wc_price( $amount, $decimals >= 0 ? array( 'decimals' => $decimals ) : array() ) ), ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**

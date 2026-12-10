@@ -771,13 +771,18 @@
 		white-space: nowrap;
 	}
 
-	/* A soft label, not a button: a light tint of the text colour, no border. */
+	/*
+	 * A soft label, not a button: a light tint, no border. The text uses
+	 * the theme's contrast colour (not the body text, which can be a mid
+	 * grey) to stay above 4.5:1 on the tint.
+	 */
 	&__tag {
 		display: inline-block;
 		padding: 0.05em 0.55em;
 		border-radius: 999px;
 		background: var(--rentpilot-line);
 		background: color-mix(in srgb, currentcolor 9%, transparent);
+		color: var(--rentpilot-selected-bg);
 		font-size: 0.75em;
 		font-weight: 500;
 		line-height: 1.5;

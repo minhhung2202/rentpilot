@@ -60,6 +60,7 @@ final class StoreApi {
 			add_action( 'woocommerce_blocks_loaded', array( $this, 'extend_schema' ) );
 		}
 		add_filter( 'woocommerce_store_api_product_quantity_maximum', array( $this, 'quantity_maximum' ), 10, 3 );
+		add_filter( 'woocommerce_store_api_cart_item_quantity_validation', array( $this, 'validate_quantity' ), 10, 4 );
 	}
 
 	/**
@@ -139,10 +140,11 @@ final class StoreApi {
 	}
 
 	/**
-	 * Cart block quantity selector: at most the items (and the line's extras with a stock) free
-	 * for the line's period. Never below the line's current quantity, so WooCommerce does not
-	 * lower it quietly: when those items are no longer free, the hold check removes the line with
-	 * a message instead.
+	 * Cart block quantity selector: at most the items free for the line's period. Never below the
+	 * line's current quantity, so WooCommerce does not lower it quietly: when those items are no
+	 * longer free, the hold check removes the line with a message instead. The line's extras are
+	 * not counted here, as WooCommerce would refuse a higher quantity with a generic message:
+	 * validate_quantity() refuses it naming the extra.
 	 *
 	 * @param mixed       $value   Maximum so far.
 	 * @param \WC_Product $product Product.
@@ -157,16 +159,48 @@ final class StoreApi {
 			return $value;
 		}
 
-		$key = $line->product()->get_id() . '|' . $line->start() . '|' . $line->end() . '|' . $line->hold_id() . '|' . implode( ',', $line->extras() );
+		$key = $line->product()->get_id() . '|' . $line->start() . '|' . $line->end() . '|' . $line->hold_id();
 		if ( ! isset( $this->free[ $key ] ) ) {
 			$now                = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
-			$this->free[ $key ] = min(
-				array_merge(
-					array( $this->quotes->free_units( $line->product()->get_id(), $line->settings(), $period, $now, $line->hold_id() ) ),
-					array_values( $this->quotes->free_extras( $line->product()->get_id(), $line->settings(), $period, $now, $line->hold_id(), $line->extras() ) )
-				)
-			);
+			$this->free[ $key ] = $this->quotes->free_units( $line->product()->get_id(), $line->settings(), $period, $now, $line->hold_id() );
 		}
 		return max( 1, $line->qty(), min( (int) $value, $this->free[ $key ] ) );
+	}
+
+	/**
+	 * Cart block quantity change: refuse a quantity the line's extras with a stock can not follow
+	 * for its period, with a message that names the extra, such as "GPS: only 1 is left for the
+	 * chosen period." The Store API sends it back and the Cart block shows it as an error notice.
+	 *
+	 * @param mixed     $valid     True, or an error from another filter.
+	 * @param int|float $quantity  New quantity.
+	 * @param mixed     $product   Product.
+	 * @param mixed     $cart_item Cart item.
+	 * @return mixed True or \WP_Error.
+	 */
+	public function validate_quantity( $valid, $quantity, $product, $cart_item ) {
+		unset( $product );
+		$line   = is_array( $cart_item ) ? RentalLine::from_cart_item( $cart_item ) : null;
+		$period = null === $line ? null : $line->period();
+		$qty    = (int) $quantity;
+		if ( is_wp_error( $valid ) || null === $line || null === $period || $qty <= $line->qty() || array() === $line->extras() ) {
+			return $valid;
+		}
+
+		$now    = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		$free   = $this->quotes->free_extras( $line->product()->get_id(), $line->settings(), $period, $now, $line->hold_id(), $line->extras() );
+		$errors = QuoteService::extras_errors( $line->settings(), $line->extras(), $free, $qty );
+		if ( array() === $errors ) {
+			return $valid;
+		}
+		return new \WP_Error(
+			'rentpilot_extra_unavailable',
+			sprintf(
+				/* translators: 1: product name, 2: reason. */
+				__( '%1$s: %2$s', 'rentpilot' ),
+				$line->product()->get_name(),
+				implode( ' ', $errors )
+			)
+		);
 	}
 }

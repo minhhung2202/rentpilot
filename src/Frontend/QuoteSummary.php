@@ -20,6 +20,11 @@ defined( 'ABSPATH' ) || exit;
 final class QuoteSummary {
 
 	/**
+	 * Units a rate is converted for, to read its shown price with 4 decimals (see exact_text()).
+	 */
+	const PRECISION = 10000;
+
+	/**
 	 * Shown amount of a price (for example with or without tax).
 	 *
 	 * @var callable(float): float
@@ -27,9 +32,9 @@ final class QuoteSummary {
 	private $display;
 
 	/**
-	 * Formatted text of an amount.
+	 * Formatted text of an amount, with the store's decimals or, when given, that many.
 	 *
-	 * @var callable(float): string
+	 * @var callable(float, int=): string
 	 */
 	private $format;
 
@@ -43,9 +48,10 @@ final class QuoteSummary {
 	/**
 	 * Create the summary builder.
 	 *
-	 * @param callable(float): float  $display  Shown amount of a price.
-	 * @param callable(float): string $format   Formatted text of an amount.
-	 * @param int                     $decimals Decimals shown amounts are rounded to.
+	 * @param callable(float): float        $display  Shown amount of a price.
+	 * @param callable(float, int=): string $format   Formatted text of an amount; a second argument, when
+	 *                                              given, is the number of decimals to show.
+	 * @param int                           $decimals Decimals shown amounts are rounded to.
 	 */
 	public function __construct( callable $display, callable $format, int $decimals = 2 ) {
 		$this->display  = $display;
@@ -167,7 +173,7 @@ final class QuoteSummary {
 	public function extra_lines( Quote $quote, int $quantity ): array {
 		$lines = array();
 		foreach ( $quote->extras() as $extra ) {
-			$label       = isset( $extra['rate'] ) ? str_replace( '{rate}', $this->text( (float) $extra['rate'] ), $extra['label'] ) : $extra['label'];
+			$label       = isset( $extra['rate'] ) ? str_replace( '{rate}', $this->exact_text( (float) $extra['rate'] ), $extra['label'] ) : $extra['label'];
 			$line        = $this->line( self::times( $label, $quantity ), $extra['amount'], $quantity, 'extra' );
 			$line['key'] = (string) $extra['key'];
 			$lines[]     = $line;
@@ -281,6 +287,26 @@ final class QuoteSummary {
 	 */
 	private function text( float $rate ): string {
 		return ( $this->format )( $this->shown( $rate ) );
+	}
+
+	/**
+	 * Formatted shown amount of a rate with every decimal it has (at least 2, at most 4) when the
+	 * store's decimals would round it, such as £2.40 (£2 with 20% tax) in a store without
+	 * decimals, so the rate times the days matches the amount of the line.
+	 *
+	 * @param float $rate Rate.
+	 * @return string
+	 */
+	private function exact_text( float $rate ): string {
+		// Shown prices come rounded to the store's decimals (WooCommerce rounds the price with
+		// tax), so the rate is converted for 10000 units and divided back.
+		$shown = round( $this->shown( $rate * self::PRECISION ) / self::PRECISION, 4 );
+		for ( $decimals = $this->decimals; $decimals < 4; $decimals++ ) {
+			if ( abs( round( $shown, $decimals ) - $shown ) < 1e-9 ) {
+				break;
+			}
+		}
+		return $decimals <= $this->decimals ? ( $this->format )( $shown ) : ( $this->format )( $shown, max( 2, $decimals ) );
 	}
 
 	/**

@@ -36,7 +36,7 @@ final class RentalRows {
 			'pickup' => PeriodText::format( (string) $item->get_meta( OrderBookings::META_START ), $uses_time ),
 			'return' => PeriodText::format( (string) $item->get_meta( OrderBookings::META_END ), $uses_time ),
 			// Names of the extras rented with it (since 1.1.0), one of each per item.
-			'extras' => array_values( array_filter( array_column( OrderBookings::extras( $item ), 'label' ) ) ),
+			'extras' => OrderBookings::extra_names( $item ),
 		);
 	}
 

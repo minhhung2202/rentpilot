@@ -136,6 +136,23 @@ final class Extras {
 	}
 
 	/**
+	 * Stock of the required extras that have one, keyed by extra key. Nothing can be rented
+	 * without them, so they limit how many items are free (see AvailabilityService::free_in()).
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return array<string, int>
+	 */
+	public static function required_stocks( array $settings ): array {
+		$stocks = array();
+		foreach ( self::definitions( $settings ) as $key => $extra ) {
+			if ( $extra['required'] && null !== $extra['stock'] ) {
+				$stocks[ (string) $key ] = (int) $extra['stock'];
+			}
+		}
+		return $stocks;
+	}
+
+	/**
 	 * Message for an extra that is not free for the chosen period and quantity.
 	 *
 	 * @param string $label Extra name.

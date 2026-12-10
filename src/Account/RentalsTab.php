@@ -252,7 +252,7 @@ final class RentalsTab {
 	 * Rows for the template.
 	 *
 	 * @param Booking[] $bookings Bookings.
-	 * @return list<array{name: string, url: string, qty: int, pickup: string, return: string, status: string, order_number: string, order_url: string}>
+	 * @return list<array{name: string, url: string, qty: int, pickup: string, return: string, extras: list<string>, status: string, order_number: string, order_url: string}>
 	 */
 	private function rows( array $bookings ): array {
 		$rows   = array();
@@ -275,6 +275,7 @@ final class RentalsTab {
 				'qty'          => $booking->qty,
 				'pickup'       => $row['pickup'],
 				'return'       => $row['return'],
+				'extras'       => $row['extras'],
 				'status'       => self::status_label( $booking, $order ),
 				'order_number' => (string) $order->get_order_number(),
 				'order_url'    => $order->get_view_order_url(),

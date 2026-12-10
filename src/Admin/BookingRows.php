@@ -82,6 +82,7 @@ final class BookingRows {
 				'qty'          => $booking->qty,
 				'product_id'   => $booking->product_id,
 				'product'      => $this->product_name( $product, $item ),
+				'extras'       => $item instanceof \WC_Order_Item_Product ? OrderBookings::extra_names( $item ) : array(),
 				'order_id'     => $booking->order_id,
 				'order_number' => null === $order ? '' : (string) $order->get_order_number(),
 				'order_url'    => null === $order ? '' : $order->get_edit_order_url(),

@@ -346,6 +346,36 @@ class HoldService {
 	}
 
 	/**
+	 * The extras that keep a rental from being reserved when its items are free: keys of the
+	 * chosen extras whose stock is not free enough for the period and quantity. Empty when the
+	 * items themselves are not free (the product is the reason) or every extra is free. Used to
+	 * name the right thing in a note after reserve() or restore() failed.
+	 *
+	 * @param int                  $product_id Product ID.
+	 * @param array<string, mixed> $settings   Rental settings.
+	 * @param RentalPeriod         $period     Period.
+	 * @param string[]             $extras     Extra keys of the rental.
+	 * @param int                  $qty        Quantity (one extra per item).
+	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param int                  $exclude_id Booking to leave out (the rental's own), 0 for none.
+	 * @return list<string>
+	 */
+	public function short_extras( int $product_id, array $settings, RentalPeriod $period, array $extras, int $qty, \DateTimeImmutable $now, int $exclude_id = 0 ): array {
+		$extras = Extras::keys( $extras );
+		if ( array() === $extras || $this->quotes->free_units( $product_id, $settings, $period, $now, $exclude_id ) < $qty ) {
+			return array();
+		}
+		$free  = $this->quotes->free_extras( $product_id, $settings, $period, $now, $exclude_id, $extras );
+		$short = array();
+		foreach ( $extras as $key ) {
+			if ( isset( $free[ $key ] ) && $free[ $key ] < $qty ) {
+				$short[] = $key;
+			}
+		}
+		return $short;
+	}
+
+	/**
 	 * Delete expired cart holds. Runs from WP-Cron.
 	 *
 	 * @param \DateTimeImmutable|null $now Current time; defaults to now.

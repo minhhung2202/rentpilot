@@ -52,6 +52,29 @@ function unavailableNote( state, qty ) {
 }
 
 /**
+ * Why an extra cannot be added, under its name.
+ *
+ * @param {Object} props      Props.
+ * @param {string} props.id   Element ID, for aria-describedby.
+ * @param {string} props.note Reason (see unavailableNote()).
+ * @return {Element} Note.
+ */
+function UnavailableNote( { id, note } ) {
+	return (
+		<span id={ id } className="rentpilot-extra__sub rentpilot-extra__note">
+			{ createInterpolateElement(
+				sprintf(
+					/* translators: %s: why the extra cannot be added, such as "Not available for the chosen period." */
+					__( '<strong>Unavailable:</strong> %s', 'rentpilot' ),
+					note
+				),
+				{ strong: <strong /> }
+			) }
+		</span>
+	);
+}
+
+/**
  * Price column of an extra: the amount for this rental (all items) on top, how it is charged
  * below, such as "£2 / day × 2".
  *
@@ -138,10 +161,14 @@ export default function Extras( {
 					);
 
 					if ( extra.required ) {
+						const requiredNote = unavailableNote( state, qty );
 						return (
 							<div
 								key={ extra.key }
-								className="rentpilot-extra is-required"
+								className={
+									'rentpilot-extra is-required' +
+									( requiredNote ? ' is-unavailable' : '' )
+								}
 							>
 								<span
 									className="rentpilot-extra__box rentpilot-extra__tick"
@@ -154,9 +181,18 @@ export default function Extras( {
 											{ __( 'Required', 'rentpilot' ) }
 										</span>
 									</span>
-									<span className="rentpilot-extra__sub">
-										{ __( 'Always included', 'rentpilot' ) }
-									</span>
+									{ requiredNote ? (
+										<UnavailableNote
+											note={ requiredNote }
+										/>
+									) : (
+										<span className="rentpilot-extra__sub">
+											{ __(
+												'Always included',
+												'rentpilot'
+											) }
+										</span>
+									) }
 								</span>
 								{ price }
 							</div>
@@ -169,22 +205,10 @@ export default function Extras( {
 					let sub = null;
 					if ( note ) {
 						sub = (
-							<span
+							<UnavailableNote
 								id={ `${ id }-note` }
-								className="rentpilot-extra__sub rentpilot-extra__note"
-							>
-								{ createInterpolateElement(
-									sprintf(
-										/* translators: %s: why the extra cannot be added, such as "Not available for the chosen period." */
-										__(
-											'<strong>Unavailable:</strong> %s',
-											'rentpilot'
-										),
-										note
-									),
-									{ strong: <strong /> }
-								) }
-							</span>
+								note={ note }
+							/>
 						);
 					} else if ( state && state.detail ) {
 						sub = (

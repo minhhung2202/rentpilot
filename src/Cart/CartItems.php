@@ -558,11 +558,12 @@ final class CartItems {
 	/**
 	 * An amount as plain text in the store currency format, for item data rows.
 	 *
-	 * @param float $amount Amount.
+	 * @param float $amount   Amount.
+	 * @param int   $decimals Decimals to show; below 0 for the store's.
 	 * @return string
 	 */
-	public static function plain_price( float $amount ): string {
-		return html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
+	public static function plain_price( float $amount, int $decimals = -1 ): string {
+		return html_entity_decode( wp_strip_all_tags( wc_price( $amount, $decimals >= 0 ? array( 'decimals' => $decimals ) : array() ) ), ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**
