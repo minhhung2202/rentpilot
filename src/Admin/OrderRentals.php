@@ -160,6 +160,9 @@ final class OrderRentals {
 		$op       = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
 		$order    = wc_get_order( $order_id );
 		$rental   = $order instanceof \WC_Order ? RentalItem::find( $order, $item_id ) : null;
+		// `datetime-local` values, checked strictly in posted_time().
+		$time        = isset( $_POST['time'] ) ? sanitize_text_field( wp_unslash( $_POST['time'] ) ) : '';
+		$return_time = isset( $_POST['return_time'] ) ? sanitize_text_field( wp_unslash( $_POST['return_time'] ) ) : '';
 		if ( null === $rental ) {
 			wp_send_json_error( array( 'message' => __( 'This rental item was not found.', 'rentpilot' ) ), 404 );
 		}
@@ -167,20 +170,20 @@ final class OrderRentals {
 		try {
 			switch ( $op ) {
 				case 'pick_up':
-					$this->actions->pick_up( $rental, self::posted_time( 'time' ) );
+					$this->actions->pick_up( $rental, self::posted_time( $time ) );
 					break;
 				case 'pick_up_return':
 					$this->actions->pick_up_and_return(
 						$rental,
-						self::required_time( 'time', __( 'Enter the time the items were picked up.', 'rentpilot' ) ),
-						self::required_time( 'return_time', __( 'Enter the time the items were returned.', 'rentpilot' ) )
+						self::required_time( $time, __( 'Enter the time the items were picked up.', 'rentpilot' ) ),
+						self::required_time( $return_time, __( 'Enter the time the items were returned.', 'rentpilot' ) )
 					);
 					break;
 				case 'undo_pick_up':
 					$this->actions->undo_pick_up( $rental );
 					break;
 				case 'return':
-					$this->actions->return_items( $rental, self::posted_time( 'time' ) ?? RentalActions::now() );
+					$this->actions->return_items( $rental, self::posted_time( $time ) ?? RentalActions::now() );
 					break;
 				case 'undo_return':
 					$this->actions->undo_return( $rental );
@@ -217,13 +220,13 @@ final class OrderRentals {
 	/**
 	 * A posted `datetime-local` value that must be filled in.
 	 *
-	 * @param string $key     Field.
+	 * @param string $value   Sanitized posted value.
 	 * @param string $message Error when it is empty.
 	 * @return \DateTimeImmutable UTC.
 	 * @throws LifecycleException When the value is empty or cannot be read.
 	 */
-	private static function required_time( string $key, string $message ): \DateTimeImmutable {
-		$time = self::posted_time( $key );
+	private static function required_time( string $value, string $message ): \DateTimeImmutable {
+		$time = self::posted_time( $value );
 		if ( null === $time ) {
 			throw new LifecycleException( $message );
 		}
@@ -233,13 +236,11 @@ final class OrderRentals {
 	/**
 	 * A posted `datetime-local` value in the store's timezone; null when empty.
 	 *
-	 * @param string $key Field.
+	 * @param string $value Sanitized posted value.
 	 * @return \DateTimeImmutable|null UTC.
 	 * @throws LifecycleException When the value cannot be read.
 	 */
-	private static function posted_time( string $key ): ?\DateTimeImmutable {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in handle().
-		$value = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
+	private static function posted_time( string $value ): ?\DateTimeImmutable {
 		if ( '' === $value ) {
 			return null;
 		}
