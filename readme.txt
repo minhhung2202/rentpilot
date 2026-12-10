@@ -95,6 +95,7 @@ Rental data is kept unless you enable "Remove data on deletion" under WooCommerc
 * Fix - Text in rental settings keeps its commas when the store uses a comma as decimal separator.
 * Added - `rentpilot_rental_extras` and `rentpilot_extra_lines` filters for optional or required extras rented with an item, priced in the booking form, cart, checkout, order and emails, with stock checked for the rental dates.
 * Added - The `rentpilot_deposit` filter gets the extras price per item.
+* Added - Extras are a step of the booking form, opened once the rental length is confirmed, with the price of each extra for the chosen rental.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
