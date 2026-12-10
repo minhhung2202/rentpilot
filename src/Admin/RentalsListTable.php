@@ -305,7 +305,8 @@ final class RentalsListTable extends \WP_List_Table {
 	 */
 	protected function column_default( $item, $column_name ) {
 		/**
-		 * Filters the content of an added Rentals list column. Return escaped HTML.
+		 * Filters the content of an added Rentals list column. Return HTML; it is passed through
+		 * wp_kses_post().
 		 *
 		 * @since 1.0.0
 		 *
@@ -313,7 +314,7 @@ final class RentalsListTable extends \WP_List_Table {
 		 * @param string               $column_name Column.
 		 * @param array<string, mixed> $item        Row.
 		 */
-		return (string) apply_filters( 'rentpilot_rentals_list_column', '', $column_name, $item );
+		return wp_kses_post( (string) apply_filters( 'rentpilot_rentals_list_column', '', $column_name, $item ) );
 	}
 
 	/**

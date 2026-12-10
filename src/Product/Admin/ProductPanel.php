@@ -93,11 +93,11 @@ final class ProductPanel {
 	 * @param \WC_Product $product Product being saved.
 	 */
 	public function save( $product ): void {
-		if ( ! $product instanceof RentalProduct || ! isset( $_POST[ self::FIELD ] ) ) {
+		if ( ! $product instanceof RentalProduct ) {
 			return;
 		}
 		$nonce = isset( $_POST['woocommerce_meta_nonce'] ) ? sanitize_key( wp_unslash( $_POST['woocommerce_meta_nonce'] ) ) : '';
-		if ( ! wp_verify_nonce( $nonce, 'woocommerce_save_data' ) || ! current_user_can( 'edit_post', $product->get_id() ) ) {
+		if ( ! wp_verify_nonce( $nonce, 'woocommerce_save_data' ) || ! current_user_can( 'edit_post', $product->get_id() ) || ! isset( $_POST[ self::FIELD ] ) ) {
 			return;
 		}
 

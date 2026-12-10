@@ -193,18 +193,8 @@ class BookingRepository {
 	public function search( array $query ): array {
 		global $wpdb;
 
-		$where = array( 'status <> %s' );
-		$args  = array( Booking::STATUS_HOLD );
-
 		$statuses = array_values( array_filter( array_map( 'strval', (array) ( $query['statuses'] ?? array() ) ) ) );
-		if ( array() !== $statuses ) {
-			$where[] = 'status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )';
-			$args    = array_merge( $args, $statuses );
-		}
-		if ( ! empty( $query['product_id'] ) ) {
-			$where[] = 'product_id = %d';
-			$args[]  = (int) $query['product_id'];
-		}
+		$ids      = null;
 		if ( isset( $query['order_ids'] ) && is_array( $query['order_ids'] ) ) {
 			$ids = array_values( array_filter( array_map( 'intval', $query['order_ids'] ) ) );
 			if ( array() === $ids ) {
@@ -213,21 +203,26 @@ class BookingRepository {
 					'total' => 0,
 				);
 			}
-			$where[] = 'order_id IN ( ' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ' )';
-			$args    = array_merge( $args, $ids );
 		}
-		$ranges = array(
-			'start_from' => 'start_gmt >= %s',
-			'start_to'   => 'start_gmt < %s',
-			'end_from'   => 'end_gmt > %s',
-			'end_to'     => 'end_gmt <= %s',
+		$product_id = (int) ( $query['product_id'] ?? 0 );
+
+		// Each optional filter is a fixed clause switched on by a 0/1 flag, so the statements below
+		// are literal strings with placeholders only. An unused IN list gets one dummy value.
+		$status_in = array() !== $statuses ? $statuses : array( '' );
+		$order_in  = $ids ?? array( 0 );
+		$times     = array();
+		foreach ( array( 'start_from', 'start_to', 'end_from', 'end_to' ) as $key ) {
+			$set     = isset( $query[ $key ] ) && $query[ $key ] instanceof \DateTimeImmutable;
+			$times[] = (int) $set;
+			$times[] = $set ? $this->format( $query[ $key ] ) : '';
+		}
+		$args = array_merge(
+			array( Schema::bookings_table(), Booking::STATUS_HOLD, (int) ( array() !== $statuses ) ),
+			$status_in,
+			array( (int) ( $product_id > 0 ), $product_id, (int) ( null !== $ids ) ),
+			$order_in,
+			$times
 		);
-		foreach ( $ranges as $key => $clause ) {
-			if ( isset( $query[ $key ] ) && $query[ $key ] instanceof \DateTimeImmutable ) {
-				$where[] = $clause;
-				$args[]  = $this->format( $query[ $key ] );
-			}
-		}
 
 		$columns = array(
 			'start' => 'start_gmt',
@@ -236,23 +231,57 @@ class BookingRepository {
 			'id'    => 'id',
 		);
 		$orderby = $columns[ (string) ( $query['orderby'] ?? 'start' ) ] ?? 'start_gmt';
-		$order   = 'DESC' === strtoupper( (string) ( $query['order'] ?? 'ASC' ) ) ? 'DESC' : 'ASC';
+		$desc    = 'DESC' === strtoupper( (string) ( $query['order'] ?? 'ASC' ) );
 		$limit   = max( 1, min( 100, (int) ( $query['limit'] ?? 20 ) ) );
 		$offset  = max( 0, (int) ( $query['offset'] ?? 0 ) );
-		$sql     = implode( ' AND ', $where );
 
-		// $sql holds only placeholders, matched by $args (the sniff cannot count them in a
-		// built string); $orderby and $order come from the allow-lists above.
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$sql}", array_merge( array( Schema::bookings_table() ), $args ) ) );
-		$rows  = $wpdb->get_results(
+		$total = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT * FROM %i WHERE {$sql} ORDER BY {$orderby} {$order}, id {$order} LIMIT %d OFFSET %d",
-				array_merge( array( Schema::bookings_table() ), $args, array( $limit, $offset ) )
-			),
-			ARRAY_A
+				'SELECT COUNT(*) FROM %i
+				WHERE status <> %s
+				AND ( %d = 0 OR status IN ( ' . implode( ', ', array_fill( 0, count( $status_in ), '%s' ) ) . ' ) )
+				AND ( %d = 0 OR product_id = %d )
+				AND ( %d = 0 OR order_id IN ( ' . implode( ', ', array_fill( 0, count( $order_in ), '%d' ) ) . ' ) )
+				AND ( %d = 0 OR start_gmt >= %s ) AND ( %d = 0 OR start_gmt < %s )
+				AND ( %d = 0 OR end_gmt > %s ) AND ( %d = 0 OR end_gmt <= %s )',
+				$args
+			)
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+		// The sort column is an identifier placeholder (%i) from the allow-list above; each
+		// direction has its own literal statement.
+		$args = array_merge( $args, array( $orderby, $limit, $offset ) );
+		if ( $desc ) {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i
+					WHERE status <> %s
+					AND ( %d = 0 OR status IN ( ' . implode( ', ', array_fill( 0, count( $status_in ), '%s' ) ) . ' ) )
+					AND ( %d = 0 OR product_id = %d )
+					AND ( %d = 0 OR order_id IN ( ' . implode( ', ', array_fill( 0, count( $order_in ), '%d' ) ) . ' ) )
+					AND ( %d = 0 OR start_gmt >= %s ) AND ( %d = 0 OR start_gmt < %s )
+					AND ( %d = 0 OR end_gmt > %s ) AND ( %d = 0 OR end_gmt <= %s )
+					ORDER BY %i DESC, id DESC LIMIT %d OFFSET %d',
+					$args
+				),
+				ARRAY_A
+			);
+		} else {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i
+					WHERE status <> %s
+					AND ( %d = 0 OR status IN ( ' . implode( ', ', array_fill( 0, count( $status_in ), '%s' ) ) . ' ) )
+					AND ( %d = 0 OR product_id = %d )
+					AND ( %d = 0 OR order_id IN ( ' . implode( ', ', array_fill( 0, count( $order_in ), '%d' ) ) . ' ) )
+					AND ( %d = 0 OR start_gmt >= %s ) AND ( %d = 0 OR start_gmt < %s )
+					AND ( %d = 0 OR end_gmt > %s ) AND ( %d = 0 OR end_gmt <= %s )
+					ORDER BY %i ASC, id ASC LIMIT %d OFFSET %d',
+					$args
+				),
+				ARRAY_A
+			);
+		}
 
 		return array(
 			'items' => array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) ),
@@ -278,42 +307,54 @@ class BookingRepository {
 		if ( array() === $statuses ) {
 			return array();
 		}
-		$out     = array_values( array_intersect( Booking::out_statuses(), $statuses ) );
-		$table   = Schema::bookings_table();
-		$product = $product_id > 0 ? 'product_id = %d AND ' : '';
-		$first   = $product_id > 0 ? array( $table, $product_id ) : array( $table );
-		$in      = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
-		$in_out  = implode( ', ', array_fill( 0, count( $out ), '%s' ) );
+		$out   = array_values( array_intersect( Booking::out_statuses(), $statuses ) );
+		$table = Schema::bookings_table();
+		$limit = max( 1, $limit );
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The interpolated parts hold only placeholders.
 		if ( $product_id > 0 && array() !== $out ) {
-			// One product: two disjoint branches (instead of OR) let each part use the product index.
-			$sql = $wpdb->prepare(
-				"SELECT * FROM %i WHERE {$product}start_gmt < %s AND blocked_until_gmt > %s AND status IN ( {$in} )",
-				array_merge( $first, array( $this->format( $to ), $this->format( $from ) ), $statuses )
-			) . ' UNION ALL ' . $wpdb->prepare(
-				// Items still out after their time block until they are back.
-				"SELECT * FROM %i WHERE {$product}start_gmt < %s AND blocked_until_gmt <= %s AND blocked_until_gmt <= %s AND status IN ( {$in_out} )",
-				array_merge( $first, array( $this->format( $to ), $this->format( $from ), $this->format( $now ) ), $out )
+			// One product: two disjoint branches (instead of OR) let each part use the product
+			// index. The second branch: items still out after their time block until they are back.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE product_id = %d AND start_gmt < %s AND blocked_until_gmt > %s
+					AND status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )
+					UNION ALL
+					SELECT * FROM %i WHERE product_id = %d AND start_gmt < %s AND blocked_until_gmt <= %s AND blocked_until_gmt <= %s
+					AND status IN ( ' . implode( ', ', array_fill( 0, count( $out ), '%s' ) ) . ' )
+					ORDER BY product_id, start_gmt, id LIMIT %d',
+					array_merge(
+						array( $table, $product_id, $this->format( $to ), $this->format( $from ) ),
+						$statuses,
+						array( $table, $product_id, $this->format( $to ), $this->format( $from ), $this->format( $now ) ),
+						$out,
+						array( $limit )
+					)
+				),
+				ARRAY_A
 			);
 		} else {
 			// All products: one statement, which the blocked_start index serves better than a UNION.
-			$late      = array() === $out ? '' : " OR ( status IN ( {$in_out} ) AND blocked_until_gmt <= %s )";
-			$late_args = array() === $out ? array() : array_merge( $out, array( $this->format( $now ) ) );
-			$sql       = $wpdb->prepare(
-				"SELECT * FROM %i WHERE {$product}start_gmt < %s AND ( blocked_until_gmt > %s{$late} ) AND status IN ( {$in} )",
-				array_merge( $first, array( $this->format( $to ), $this->format( $from ) ), $late_args, $statuses )
+			// The product filter and the "still out" branch are switched on by 0/1 flags; an unused
+			// IN list gets one dummy value.
+			$out_in = array() !== $out ? $out : array( '' );
+			$rows   = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE ( %d = 0 OR product_id = %d ) AND start_gmt < %s
+					AND ( blocked_until_gmt > %s OR ( %d = 1 AND status IN ( ' . implode( ', ', array_fill( 0, count( $out_in ), '%s' ) ) . ' ) AND blocked_until_gmt <= %s ) )
+					AND status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )
+					ORDER BY product_id, start_gmt, id LIMIT %d',
+					array_merge(
+						array( $table, (int) ( $product_id > 0 ), $product_id, $this->format( $to ), $this->format( $from ), (int) ( array() !== $out ) ),
+						$out_in,
+						array( $this->format( $now ) ),
+						$statuses,
+						array( $limit )
+					)
+				),
+				ARRAY_A
 			);
 		}
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
-		// Both parts are prepared above.
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$rows = $wpdb->get_results(
-			$sql . $wpdb->prepare( ' ORDER BY product_id, start_gmt, id LIMIT %d', max( 1, $limit ) ),
-			ARRAY_A
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );
 	}
 

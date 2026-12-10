@@ -33,7 +33,6 @@ if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $re
 // Rows per page chosen on the Rentals screen.
 delete_metadata( 'user', 0, 'rentpilot_rentals_per_page', '', true );
 
-wp_clear_scheduled_hook( 'rentpilot_check_overdue' );
 wp_clear_scheduled_hook( 'rentpilot_cleanup_holds' );
 
 delete_option( 'rentpilot_version' );
@@ -43,14 +42,18 @@ delete_option( 'rentpilot_closed_weekdays' );
 delete_option( 'rentpilot_closed_dates' );
 delete_option( 'rentpilot_opens' );
 delete_option( 'rentpilot_closes' );
-// Settings of every RentPilot email (WooCommerce stores them as woocommerce_{email id}_settings),
-// found by name so an email added later is never missed.
-$rentpilot_email_options = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'woocommerce_rentpilot_' ) . '%' . $wpdb->esc_like( '_settings' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.
-foreach ( $rentpilot_email_options as $rentpilot_email_option ) {
-	delete_option( $rentpilot_email_option );
-}
 // RentPilot Pro reads this opt-in when it is deleted: keep it while Pro is still installed, and
-// Pro removes it then.
-if ( ! file_exists( WP_PLUGIN_DIR . '/rentpilot-pro/rentpilot-pro.php' ) ) {
+// Pro removes it then. Pro is found by its main file name or text domain, wherever it is installed.
+if ( ! function_exists( 'get_plugins' ) ) {
+	require_once ABSPATH . 'wp-admin/includes/plugin.php';
+}
+$rentpilot_pro_installed = false;
+foreach ( get_plugins() as $rentpilot_plugin_file => $rentpilot_plugin_data ) {
+	if ( 'rentpilot-pro.php' === basename( $rentpilot_plugin_file ) || 'rentpilot-pro' === ( $rentpilot_plugin_data['TextDomain'] ?? '' ) ) {
+		$rentpilot_pro_installed = true;
+		break;
+	}
+}
+if ( ! $rentpilot_pro_installed ) {
 	delete_option( 'rentpilot_remove_data_on_uninstall' );
 }

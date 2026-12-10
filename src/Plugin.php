@@ -50,8 +50,6 @@ final class Plugin {
 	 * Register hooks.
 	 */
 	private function boot(): void {
-		add_action( 'init', array( $this, 'load_textdomain' ) );
-
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			add_action( 'admin_notices', array( $this, 'notice_missing_woocommerce' ) );
 			return;
@@ -185,13 +183,6 @@ final class Plugin {
 		if ( false === wp_next_scheduled( self::CLEANUP_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::CLEANUP_HOOK );
 		}
-	}
-
-	/**
-	 * Load translations.
-	 */
-	public function load_textdomain(): void {
-		load_plugin_textdomain( 'rentpilot', false, dirname( plugin_basename( RENTPILOT_FILE ) ) . '/languages' );
 	}
 
 	/**

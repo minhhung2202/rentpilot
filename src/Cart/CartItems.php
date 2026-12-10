@@ -668,13 +668,16 @@ final class CartItems {
 	 * The rental period posted with an add-to-cart request by the booking form, or null.
 	 *
 	 * Only POST requests count, so a plain link cannot put a rental in a cart and hold its items.
-	 * WooCommerce's add-to-cart form has no nonce (adding to a cart changes no stored data and is
-	 * open to guests), so these fields are read the same way WooCommerce reads `add-to-cart`.
+	 * Like WooCommerce's own add-to-cart form, the booking form has no nonce, so it works for guests
+	 * and on cached product pages; these fields are read the same way WooCommerce reads
+	 * `add-to-cart`. The request only creates a short cart hold for the shopper's own cart: it is
+	 * limited by availability, expires after WooCommerce's "Hold stock (minutes)" and is deleted by
+	 * the hourly cleanup.
 	 *
 	 * @return array{start: string, end: string}|null
 	 */
 	private static function period_input(): ?array {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- See above: the add-to-cart form has no nonce.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- See above: like WooCommerce's add-to-cart form, it has no nonce.
 		$start = isset( $_POST['rentpilot_start'] ) ? sanitize_text_field( wp_unslash( $_POST['rentpilot_start'] ) ) : '';
 		$end   = isset( $_POST['rentpilot_end'] ) ? sanitize_text_field( wp_unslash( $_POST['rentpilot_end'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing

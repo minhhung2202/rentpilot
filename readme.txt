@@ -47,6 +47,10 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 
 RentPilot Pro is a separate add-on for stores that need more: long rental discounts, security deposits, late and damage fees with deposit refunds, a rentals calendar and dashboard widget, reminder and overdue emails, and orders completed automatically. RentPilot works on its own without it.
 
+**Source code**
+
+The booking form scripts in the `build/` folder are compiled from the JavaScript sources in the `client/` folder of the public repository: https://github.com/minhhung2202/rentpilot. To build them, run `npm ci` and then `npm run build` in the repository root (Node.js 20 or later).
+
 == Installation ==
 
 1. Make sure WooCommerce is installed and active.
