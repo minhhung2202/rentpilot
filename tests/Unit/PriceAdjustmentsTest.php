@@ -242,7 +242,7 @@ final class PriceAdjustmentsTest extends TestCase {
 		$lines   = $summary->lines( $quote, 'day', 2 );
 		$this->assertSame(
 			array(
-				'Days: 5 × £30 = £300 (unit)',
+				'Days: 5 × £30 × 2 items = £300 (unit)',
 				'Long rental discount (10%) = -£30 (discount)',
 				'Weekend +20% (2 days) = £22 (adjustment)',
 				'Low season £20 / day (2 days) = -£36 (adjustment)',

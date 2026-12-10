@@ -107,7 +107,7 @@ final class QuoteSummary {
 		if ( null !== $breakdown['package'] ) {
 			$lines[] = $this->line(
 				/* translators: %s: package length, such as "3 hours". */
-				sprintf( __( 'Starting package (first %s)', 'rentpilot' ), UnitLabels::count( 'hour', $breakdown['package']['hours'] ) ),
+				self::times( sprintf( __( 'Starting package (first %s)', 'rentpilot' ), UnitLabels::count( 'hour', $breakdown['package']['hours'] ) ), $quantity ),
 				$breakdown['package']['price'],
 				$quantity
 			);
@@ -115,7 +115,7 @@ final class QuoteSummary {
 
 		foreach ( $breakdown['units'] as $part ) {
 			$extra   = null !== $breakdown['package'] && $base_unit === $part['unit'];
-			$lines[] = $this->line( $this->unit_label( $part, $extra ), $part['count'] * $part['rate'], $quantity );
+			$lines[] = $this->line( self::times( $this->unit_label( $part, $extra ), $quantity ), $part['count'] * $part['rate'], $quantity );
 		}
 
 		$adjusted = array();
@@ -152,6 +152,22 @@ final class QuoteSummary {
 		}
 
 		return array_merge( $lines, $adjusted );
+	}
+
+	/**
+	 * A per-item label with the number of items added when there is more than one, such as
+	 * "Days: 5 × £30 × 2 items", so the label adds up to the line's amount.
+	 *
+	 * @param string $label    Label for one item.
+	 * @param int    $quantity Items rented.
+	 * @return string
+	 */
+	private static function times( string $label, int $quantity ): string {
+		if ( $quantity <= 1 ) {
+			return $label;
+		}
+		/* translators: 1: price line for one item, such as "Days: 5 × £30", 2: number of items. */
+		return sprintf( _n( '%1$s × %2$d item', '%1$s × %2$d items', $quantity, 'rentpilot' ), $label, $quantity );
 	}
 
 	/**
