@@ -7,6 +7,7 @@
 
 namespace RentPilot\Product\Admin;
 
+use RentPilot\Ical\CalendarFeed;
 use RentPilot\Product\RentalSettings;
 
 defined( 'ABSPATH' ) || exit;
@@ -73,6 +74,8 @@ final class RentalPanelView {
 		 * @param \WC_Product          $product  Product being edited.
 		 */
 		do_action( 'rentpilot_product_panel_after_rules', $this, $settings, $product );
+
+		$this->calendar_section( $product, $settings );
 
 		/**
 		 * Fires at the end of the Rental product data panel, to add fields.
@@ -185,6 +188,50 @@ final class RentalPanelView {
 			array(),
 			'rentpilot-hourly-only'
 		);
+
+		$this->close_group();
+	}
+
+	/**
+	 * Calendar sync: the address of the product's iCal feed.
+	 *
+	 * @param \WC_Product          $product  Product being edited.
+	 * @param array<string, mixed> $settings Settings shown in the panel.
+	 */
+	private function calendar_section( \WC_Product $product, array $settings ): void {
+		$this->open_group( __( 'Calendar sync', 'rentpilot' ) );
+
+		woocommerce_wp_text_input(
+			array(
+				'id'                => 'rentpilot_ical_url',
+				'name'              => '',
+				'label'             => __( 'Calendar address (iCal)', 'rentpilot' ),
+				'value'             => CalendarFeed::url( $product ),
+				'class'             => 'short code',
+				'description'       => __( 'Add this address to Google Calendar ("From URL"), Outlook, Apple Calendar or another booking site to see when this item is booked. It shows dates only, no customer details. Keep it private: anyone with the address can see the dates. Calendar apps refresh it on their own schedule, often every few hours.', 'rentpilot' ),
+				'custom_attributes' => array( 'readonly' => 'readonly' ),
+			)
+		);
+		woocommerce_wp_checkbox(
+			array(
+				'id'          => CalendarFeed::NEW_TOKEN_FIELD,
+				'label'       => __( 'New address', 'rentpilot' ),
+				'value'       => 'no',
+				'cbvalue'     => 'yes',
+				'description' => __( 'Make a new address when you save. The current one stops working.', 'rentpilot' ),
+			)
+		);
+
+		/**
+		 * Fires in the Calendar sync group of the Rental product data panel, to add fields.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param RentalPanelView      $view     Panel view.
+		 * @param array<string, mixed> $settings Settings shown in the panel.
+		 * @param \WC_Product          $product  Product being edited.
+		 */
+		do_action( 'rentpilot_product_panel_calendar', $this, $settings, $product );
 
 		$this->close_group();
 	}

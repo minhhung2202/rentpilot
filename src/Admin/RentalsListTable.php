@@ -227,6 +227,9 @@ final class RentalsListTable extends \WP_List_Table {
 	 * @return string
 	 */
 	protected function column_order( $item ) {
+		if ( '' !== (string) ( $item['source'] ?? '' ) ) {
+			return '<strong>' . esc_html( (string) $item['source_label'] ) . '</strong>';
+		}
 		if ( '' === (string) $item['order_url'] ) {
 			return esc_html__( '(deleted order)', 'rentpilot' );
 		}

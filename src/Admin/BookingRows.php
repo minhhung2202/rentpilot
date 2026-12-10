@@ -72,6 +72,10 @@ final class BookingRows {
 				&& $this->availability->is_overbooked_in( $booking, RentalSettings::get( $product ), $intervals[ $booking->product_id ] );
 
 			$uses_time = $item instanceof \WC_Order_Item_Product ? 'yes' === $item->get_meta( OrderBookings::META_USES_TIME ) : true;
+			if ( '' !== $booking->source ) {
+				// Blocked dates without an order: whole days when they start and end at the store's midnight.
+				$uses_time = ! self::is_whole_days( $booking );
+			}
 			// A rental booked by the day ends at the next local midnight; show its last day, as the order does.
 			$end = $uses_time ? $booking->end : $booking->end->setTimezone( wp_timezone() )->modify( '-1 day' );
 
@@ -94,6 +98,8 @@ final class BookingRows {
 				'picked_up'    => null === $booking->picked_up ? null : self::iso( $booking->picked_up ),
 				'returned'     => null === $booking->returned ? null : self::iso( $booking->returned ),
 				'conflict'     => $conflict,
+				'source'       => $booking->source,
+				'source_label' => '' === $booking->source ? '' : self::source_label( $booking ),
 			);
 
 			/**
@@ -108,6 +114,36 @@ final class BookingRows {
 			$rows[] = (array) apply_filters( 'rentpilot_admin_booking_row', $row, $booking, $order );
 		}
 		return $rows;
+	}
+
+	/**
+	 * Whether a booking starts and ends at the store's midnight.
+	 *
+	 * @param Booking $booking Booking.
+	 * @return bool
+	 */
+	public static function is_whole_days( Booking $booking ): bool {
+		$zone = wp_timezone();
+		return '00:00:00' === $booking->start->setTimezone( $zone )->format( 'H:i:s' ) && '00:00:00' === $booking->end->setTimezone( $zone )->format( 'H:i:s' );
+	}
+
+	/**
+	 * Name of where a row without an order comes from, shown instead of the order.
+	 *
+	 * @param Booking $booking Booking with a source.
+	 * @return string
+	 */
+	public static function source_label( Booking $booking ): string {
+		/**
+		 * Filters the name shown for dates blocked without an order (for example by an imported
+		 * calendar) in the Rentals list and calendar.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string  $label   Name.
+		 * @param Booking $booking Booking, with its source and source_uid.
+		 */
+		return (string) apply_filters( 'rentpilot_booking_source_label', __( 'External calendar', 'rentpilot' ), $booking );
 	}
 
 	/**

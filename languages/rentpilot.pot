@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-10T08:11:31+00:00\n"
+"POT-Creation-Date: 2026-12-10T09:23:23+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.6.0\n"
 "X-Domain: rentpilot\n"
@@ -78,7 +78,7 @@ msgstr ""
 
 #: src/Account/RentalsTab.php:224
 #: src/Admin/OrderRentalsView.php:54
-#: src/Admin/OrderRentalsView.php:153
+#: src/Admin/OrderRentalsView.php:155
 msgid "Returned"
 msgstr ""
 
@@ -87,16 +87,20 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
-#: src/Admin/BookingRows.php:191
+#: src/Admin/BookingRows.php:146
+msgid "External calendar"
+msgstr ""
+
+#: src/Admin/BookingRows.php:227
 msgid "(deleted product)"
 msgstr ""
 
-#: src/Admin/BookingRows.php:206
+#: src/Admin/BookingRows.php:242
 msgid "Guest"
 msgstr ""
 
 #. translators: 1: date, 2: time.
-#: src/Admin/BookingRows.php:226
+#: src/Admin/BookingRows.php:262
 #: src/Frontend/PeriodText.php:83
 #: src/Frontend/PeriodText.php:106
 #: src/Frontend/PeriodText.php:131
@@ -165,67 +169,71 @@ msgid "Missed pickup"
 msgstr ""
 
 #: src/Admin/OrderRentalsView.php:52
-#: src/Admin/OrderRentalsView.php:150
+#: src/Admin/OrderRentalsView.php:152
 msgid "Picked up"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:73
+#: src/Admin/OrderRentalsView.php:57
+msgid "Blocked"
+msgstr ""
+
+#: src/Admin/OrderRentalsView.php:74
 msgid "No items are reserved for this line."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:197
-#: src/Admin/OrderRentalsView.php:284
+#: src/Admin/OrderRentalsView.php:199
+#: src/Admin/OrderRentalsView.php:286
 msgid "Picked up at"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:199
+#: src/Admin/OrderRentalsView.php:201
 msgid "Mark picked up"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:200
-#: src/Admin/OrderRentalsView.php:290
+#: src/Admin/OrderRentalsView.php:202
+#: src/Admin/OrderRentalsView.php:292
 msgid "Cancel rental"
 msgstr ""
 
 #. translators: %s: rental start date and time.
-#: src/Admin/OrderRentalsView.php:203
+#: src/Admin/OrderRentalsView.php:205
 msgid "Pickup opens at %s."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:222
-#: src/Admin/OrderRentalsView.php:286
+#: src/Admin/OrderRentalsView.php:224
+#: src/Admin/OrderRentalsView.php:288
 msgid "Returned at"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:223
+#: src/Admin/OrderRentalsView.php:225
 msgid "Mark returned"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:225
+#: src/Admin/OrderRentalsView.php:227
 msgid "Undo pickup"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:246
+#: src/Admin/OrderRentalsView.php:248
 msgid "Complete rental"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:247
+#: src/Admin/OrderRentalsView.php:249
 msgid "Undo return"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:281
+#: src/Admin/OrderRentalsView.php:283
 msgid "This rental has ended and no pickup was recorded. If the customer took the items, enter the times they really happened. If the customer did not come, cancel the rental, or refund the order to give the money back."
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:288
+#: src/Admin/OrderRentalsView.php:290
 msgid "Record pickup and return"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:289
+#: src/Admin/OrderRentalsView.php:291
 msgid "Mark picked up only"
 msgstr ""
 
-#: src/Admin/OrderRentalsView.php:341
+#: src/Admin/OrderRentalsView.php:343
 msgid "Leave empty for now."
 msgstr ""
 
@@ -323,26 +331,26 @@ msgstr ""
 msgid "No rentals found."
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:231
+#: src/Admin/RentalsListTable.php:234
 msgid "(deleted order)"
 msgstr ""
 
 #. translators: 1: order number, 2: customer name.
-#: src/Admin/RentalsListTable.php:234
+#: src/Admin/RentalsListTable.php:237
 msgid "#%1$s %2$s"
 msgstr ""
 
 #. translators: %s: names of the extras rented with the item, such as "Helmet, Spare battery".
-#: src/Admin/RentalsListTable.php:262
+#: src/Admin/RentalsListTable.php:265
 #: templates/myaccount/rentals.php:61
 msgid "With: %s"
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:306
+#: src/Admin/RentalsListTable.php:309
 msgid "Not enough items: an earlier rental is overdue."
 msgstr ""
 
-#: src/Admin/RentalsListTable.php:346
+#: src/Admin/RentalsListTable.php:349
 msgid "View order"
 msgstr ""
 
@@ -430,7 +438,7 @@ msgstr ""
 #. translators: 1: product name, 2: reason.
 #: src/Cart/CartItems.php:236
 #: src/Cart/CartItems.php:285
-#: src/Cart/StoreApi.php:200
+#: src/Cart/StoreApi.php:201
 msgid "%1$s: %2$s"
 msgstr ""
 
@@ -461,7 +469,7 @@ msgid "+%s"
 msgstr ""
 
 #: src/Cart/CartItems.php:617
-#: src/Rental/QuoteService.php:195
+#: src/Rental/QuoteService.php:237
 msgid "This item is not available for the chosen period."
 msgstr ""
 
@@ -631,6 +639,25 @@ msgstr ""
 msgid "Rentals of at least %s."
 msgstr ""
 
+#: src/Ical/CalendarFeed.php:109
+msgid "Calendar not found."
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Ical/CalendarFeed.php:201
+msgid "%s: unavailable"
+msgstr ""
+
+#. translators: 1: product name, 2: number of items.
+#: src/Ical/CalendarFeed.php:204
+msgid "%1$s: booked × %2$d"
+msgstr ""
+
+#. translators: %s: product name.
+#: src/Ical/CalendarFeed.php:207
+msgid "%s: booked"
+msgstr ""
+
 #: src/Order/OrderBookings.php:255
 msgid "The rental items of this order were released and can be booked by others."
 msgstr ""
@@ -736,7 +763,7 @@ msgstr ""
 msgid "This rental is being changed by another request. Try again in a moment."
 msgstr ""
 
-#: src/Plugin.php:195
+#: src/Plugin.php:196
 msgid "RentPilot requires WooCommerce to be installed and active."
 msgstr ""
 
@@ -748,157 +775,177 @@ msgstr ""
 msgid "The rental settings were not saved. Fix the highlighted fields in the Rental tab and update the product again."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:98
+#: src/Product/Admin/RentalPanelView.php:101
 msgid "Pricing"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:102
+#: src/Product/Admin/RentalPanelView.php:105
 msgid "Rented by"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:105
+#: src/Product/Admin/RentalPanelView.php:108
 msgid "The usual rental unit. Its price is shown in the shop as the \"from\" price."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:108
+#: src/Product/Admin/RentalPanelView.php:111
 msgid "Optional"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:115
+#: src/Product/Admin/RentalPanelView.php:118
 msgid "Price per hour"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:115
+#: src/Product/Admin/RentalPanelView.php:118
 msgid "Charged for the exact time: 2 hours 30 minutes costs 2.5 times this price."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:116
+#: src/Product/Admin/RentalPanelView.php:119
 msgid "Price per day"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:116
+#: src/Product/Admin/RentalPanelView.php:119
 msgid "Price for each full day. Optional unless you rent by the day: leave empty to charge by the hour."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:117
+#: src/Product/Admin/RentalPanelView.php:120
 msgid "Price per week"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:117
+#: src/Product/Admin/RentalPanelView.php:120
 msgid "Price for each full week. Optional unless you rent by the week."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:118
+#: src/Product/Admin/RentalPanelView.php:121
 msgid "Price per month"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:118
+#: src/Product/Admin/RentalPanelView.php:121
 msgid "Price for each full month (30 days). Optional unless you rent by the month."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:128
+#: src/Product/Admin/RentalPanelView.php:131
 msgid "Starting package (hours)"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:128
+#: src/Product/Admin/RentalPanelView.php:131
 msgid "A fixed price covers the first hours; time after them is charged at the hourly price, to the minute. 0 turns this off."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:129
+#: src/Product/Admin/RentalPanelView.php:132
 msgid "Starting package price"
 msgstr ""
 
 #. translators: %1$s: currency symbol.
-#: src/Product/Admin/RentalPanelView.php:135
+#: src/Product/Admin/RentalPanelView.php:138
 msgid "Example: a 3-hour package for %1$s12 and %1$s5 per hour means 2 hours cost %1$s12, 3 hours %1$s12 and 5 hours %1$s22."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:155
+#: src/Product/Admin/RentalPanelView.php:158
 msgid "Longer than the maximum rental: this price only works as a cap, so no rental costs more than it."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:156
+#: src/Product/Admin/RentalPanelView.php:159
 msgid "Not used: longer than the maximum rental."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:167
+#: src/Product/Admin/RentalPanelView.php:170
 msgid "Booking rules"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:169
+#: src/Product/Admin/RentalPanelView.php:172
 msgid "Units available"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:169
+#: src/Product/Admin/RentalPanelView.php:172
 msgid "How many of this item can be rented out at the same time."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:170
+#: src/Product/Admin/RentalPanelView.php:173
 msgid "Minimum rental"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:171
+#: src/Product/Admin/RentalPanelView.php:174
 msgid "Maximum rental"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:171
+#: src/Product/Admin/RentalPanelView.php:174
 msgid "0 means no maximum."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:172
+#: src/Product/Admin/RentalPanelView.php:175
 msgid "Time between rentals"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:172
+#: src/Product/Admin/RentalPanelView.php:175
 msgid "The item stays unavailable this long after each return, for cleaning or checks."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:173
+#: src/Product/Admin/RentalPanelView.php:176
 msgid "Minimum notice"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:173
+#: src/Product/Admin/RentalPanelView.php:176
 msgid "How far ahead a rental must be booked."
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:176
+#: src/Product/Admin/RentalPanelView.php:179
 msgid "Pickup times every"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:179
+#: src/Product/Admin/RentalPanelView.php:182
 msgid "15 minutes"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:180
+#: src/Product/Admin/RentalPanelView.php:183
 msgid "30 minutes"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:181
+#: src/Product/Admin/RentalPanelView.php:184
 msgid "1 hour"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:183
+#: src/Product/Admin/RentalPanelView.php:186
 msgid "Pickup and return times customers can choose, such as 9:00, 9:30, 10:00. Shorter steps let customers start sooner."
 msgstr ""
 
+#: src/Product/Admin/RentalPanelView.php:202
+msgid "Calendar sync"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:208
+msgid "Calendar address (iCal)"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:211
+msgid "Add this address to Google Calendar (\"From URL\"), Outlook, Apple Calendar or another booking site to see when this item is booked. It shows dates only, no customer details. Keep it private: anyone with the address can see the dates. Calendar apps refresh it on their own schedule, often every few hours."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:218
+msgid "New address"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:221
+msgid "Make a new address when you save. The current one stops working."
+msgstr ""
+
 #. translators: %s: field label, such as "Minimum rental".
-#: src/Product/Admin/RentalPanelView.php:327
+#: src/Product/Admin/RentalPanelView.php:374
 msgid "%s unit"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:428
+#: src/Product/Admin/RentalPanelView.php:475
 msgid "Hours"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:429
+#: src/Product/Admin/RentalPanelView.php:476
 msgid "Days"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:430
+#: src/Product/Admin/RentalPanelView.php:477
 msgid "Weeks"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:431
+#: src/Product/Admin/RentalPanelView.php:478
 msgid "Months"
 msgstr ""
 
@@ -1088,16 +1135,16 @@ msgstr ""
 msgid "Please choose a valid rental period."
 msgstr ""
 
-#: src/Rental/QuoteService.php:78
+#: src/Rental/QuoteService.php:79
 msgid "Please choose a quantity of at least 1."
 msgstr ""
 
-#: src/Rental/QuoteService.php:91
+#: src/Rental/QuoteService.php:93
 msgid "This item has no rental price yet."
 msgstr ""
 
 #. translators: %d: number of items still free for the chosen period.
-#: src/Rental/QuoteService.php:197
+#: src/Rental/QuoteService.php:239
 msgid "Only %d item is available for the chosen period."
 msgid_plural "Only %d items are available for the chosen period."
 msgstr[0] ""
@@ -1116,7 +1163,7 @@ msgstr ""
 msgid "This product is not rented by the hour."
 msgstr ""
 
-#: src/Rest/BookingController.php:486
+#: src/Rest/BookingController.php:488
 msgid "Please send valid return times."
 msgstr ""
 
@@ -1297,7 +1344,7 @@ msgstr ""
 
 #: build/booking-form.js:5
 #: build/booking-form.js:48
-#: client/booking-form/BookingForm.js:1256
+#: client/booking-form/BookingForm.js:1277
 #: client/booking-form/Extras.js:144
 msgid "Extras"
 msgstr ""
@@ -1388,7 +1435,7 @@ msgstr ""
 
 #: build/booking-form.js:13
 #: build/booking-form.js:46
-#: client/booking-form/BookingForm.js:1064
+#: client/booking-form/BookingForm.js:1085
 #: client/booking-form/TimeFields.js:335
 msgid "Pickup time"
 msgstr ""
@@ -1509,8 +1556,8 @@ msgstr ""
 #: build/booking-form.js:27
 #: build/booking-form.js:46
 #: build/booking-form.js:47
-#: client/booking-form/BookingForm.js:1111
-#: client/booking-form/BookingForm.js:1160
+#: client/booking-form/BookingForm.js:1132
+#: client/booking-form/BookingForm.js:1181
 #: client/booking-form/TimeFields.js:784
 msgid "Rental length"
 msgstr ""
@@ -1538,163 +1585,163 @@ msgstr ""
 
 #. translators: 1: pickup date, 2: return date.
 #: build/booking-form.js:29
-#: client/booking-form/BookingForm.js:319
+#: client/booking-form/BookingForm.js:321
 msgid "Rental from %1$s to %2$s."
 msgstr ""
 
 #. translators: %s: minimum notice, such as "2 hours".
 #: build/booking-form.js:30
-#: client/booking-form/BookingForm.js:449
+#: client/booking-form/BookingForm.js:451
 msgid "Pickups must be booked at least %s ahead, so no pickup time is left on this day."
 msgstr ""
 
 #. translators: 1: minimum notice, such as "2 hours", 2: time.
 #: build/booking-form.js:31
-#: client/booking-form/BookingForm.js:458
+#: client/booking-form/BookingForm.js:460
 msgid "Pickups must be booked at least %1$s ahead. The earliest pickup today is %2$s."
 msgstr ""
 
 #. translators: 1: minimum notice, such as "2 hours", 2: time.
 #: build/booking-form.js:32
-#: client/booking-form/BookingForm.js:468
+#: client/booking-form/BookingForm.js:470
 msgid "Pickups must be booked at least %1$s ahead. The earliest pickup on this day is %2$s."
 msgstr ""
 
 #. translators: %d: number of items.
 #: build/booking-form.js:33
-#: client/booking-form/BookingForm.js:659
+#: client/booking-form/BookingForm.js:661
 msgid "The chosen rental length is not free for %d item. Please choose another length."
 msgid_plural "The chosen rental length is not free for %d items. Please choose another length."
 msgstr[0] ""
 msgstr[1] ""
 
 #: build/booking-form.js:33
-#: client/booking-form/BookingForm.js:763
+#: client/booking-form/BookingForm.js:771
 msgid "Choose your pickup date."
 msgstr ""
 
 #. translators: 1: extras listed so far, 2: next extra, such as "Helmet".
 #: build/booking-form.js:34
-#: client/booking-form/BookingForm.js:805
+#: client/booking-form/BookingForm.js:813
 msgctxt "list of extras"
 msgid "%1$s, %2$s"
 msgstr ""
 
 #: build/booking-form.js:34
-#: client/booking-form/BookingForm.js:810
+#: client/booking-form/BookingForm.js:818
 msgid "None"
 msgstr ""
 
 #. translators: 1: pickup date, 2: return date.
 #: build/booking-form.js:35
-#: client/booking-form/BookingForm.js:820
+#: client/booking-form/BookingForm.js:828
 msgid "%1$s to %2$s"
 msgstr ""
 
 #. translators: %s: closing time.
 #: build/booking-form.js:36
-#: client/booking-form/BookingForm.js:848
+#: client/booking-form/BookingForm.js:856
 msgid "past closing time (%s)"
 msgstr ""
 
 #. translators: %s: time or day the next booking starts.
 #: build/booking-form.js:37
 #: build/booking-form.js:39
-#: client/booking-form/BookingForm.js:875
-#: client/booking-form/BookingForm.js:904
+#: client/booking-form/BookingForm.js:883
+#: client/booking-form/BookingForm.js:912
 msgid "booked from %s"
 msgstr ""
 
 #. translators: %s: last free time or day.
 #: build/booking-form.js:38
 #: build/booking-form.js:41
-#: client/booking-form/BookingForm.js:891
-#: client/booking-form/BookingForm.js:909
+#: client/booking-form/BookingForm.js:899
+#: client/booking-form/BookingForm.js:917
 msgid "Free until %s, the next booking starts then."
 msgstr ""
 
 #. translators: 1: last return time, 2: time the next booking starts.
 #: build/booking-form.js:40
-#: client/booking-form/BookingForm.js:882
+#: client/booking-form/BookingForm.js:890
 msgid "Free until %1$s, to leave time to prepare it for the next booking at %2$s."
 msgstr ""
 
 #. translators: 1: time, 2: day.
 #: build/booking-form.js:42
-#: client/booking-form/BookingForm.js:923
+#: client/booking-form/BookingForm.js:931
 msgctxt "time and day"
 msgid "%1$s, %2$s"
 msgstr ""
 
 #. translators: 1: return day or time, 2: rental length, such as "3 days".
 #: build/booking-form.js:43
-#: client/booking-form/BookingForm.js:996
+#: client/booking-form/BookingForm.js:1017
 msgid "Return by <strong>%1$s</strong> · %2$s"
 msgstr ""
 
 #. translators: %s: longest rental, such as "7 days".
 #: build/booking-form.js:44
-#: client/booking-form/BookingForm.js:391
+#: client/booking-form/BookingForm.js:393
 msgid "too long (max %s)"
 msgstr ""
 
 #. translators: %s: pickup date.
 #: build/booking-form.js:45
-#: client/booking-form/BookingForm.js:354
+#: client/booking-form/BookingForm.js:356
 msgid "Pickup date: %s. Now choose a pickup time."
 msgstr ""
 
 #. translators: %s: pickup date.
 #: build/booking-form.js:46
-#: client/booking-form/BookingForm.js:413
+#: client/booking-form/BookingForm.js:415
 msgid "Pickup date: %s. Now choose how long you need it."
 msgstr ""
 
 #: build/booking-form.js:46
-#: client/booking-form/BookingForm.js:1045
+#: client/booking-form/BookingForm.js:1066
 msgid "Pickup date"
 msgstr ""
 
 #. translators: %s: return time or day.
 #: build/booking-form.js:47
 #: build/booking-form.js:48
-#: client/booking-form/BookingForm.js:1137
-#: client/booking-form/BookingForm.js:1186
+#: client/booking-form/BookingForm.js:1158
+#: client/booking-form/BookingForm.js:1207
 msgid "until %s"
 msgstr ""
 
 #: build/booking-form.js:47
-#: client/booking-form/BookingForm.js:1145
+#: client/booking-form/BookingForm.js:1166
 msgid "Or return at"
 msgstr ""
 
 #: build/booking-form.js:47
-#: client/booking-form/BookingForm.js:1146
+#: client/booking-form/BookingForm.js:1167
 msgid "No rental length fits from this pickup time. Please choose another time."
 msgstr ""
 
 #: build/booking-form.js:47
-#: client/booking-form/BookingForm.js:366
+#: client/booking-form/BookingForm.js:368
 msgid "Click the day you want to return the rental."
 msgstr ""
 
 #: build/booking-form.js:48
-#: client/booking-form/BookingForm.js:1194
+#: client/booking-form/BookingForm.js:1215
 msgid "Or return on"
 msgstr ""
 
 #: build/booking-form.js:48
-#: client/booking-form/BookingForm.js:1200
+#: client/booking-form/BookingForm.js:1221
 msgid "Loading return days…"
 msgstr ""
 
 #: build/booking-form.js:48
-#: client/booking-form/BookingForm.js:1201
+#: client/booking-form/BookingForm.js:1222
 msgid "No rental length fits from this pickup day. Please choose another day."
 msgstr ""
 
 #: build/booking-form.js:48
-#: client/booking-form/BookingForm.js:1219
+#: client/booking-form/BookingForm.js:1240
 msgid "Quantity"
 msgstr ""
 
