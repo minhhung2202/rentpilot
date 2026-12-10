@@ -95,6 +95,27 @@ final class QuoteService {
 	}
 
 	/**
+	 * What each extra the product offers would cost with a priced rental, chosen or not, for
+	 * one item (see PriceCalculator::offered_extra_lines()). Empty when the rental has no price.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @param QuoteResult          $result   Checked and priced rental.
+	 * @param int                  $qty      Quantity.
+	 * @return list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>
+	 */
+	public function offered_extra_lines( array $settings, QuoteResult $result, int $qty ): array {
+		$quote  = $result->quote();
+		$period = $result->period();
+		if ( null === $quote || null === $period ) {
+			return array();
+		}
+		$qty = max( 1, $qty );
+		return $this->prices->offered_extra_lines( $settings, $period->minutes(), $qty, $period, $quote->rental() / $qty );
+	}
+
+	/**
 	 * How many of each extra with a stock are free for a period.
 	 *
 	 * @param int                  $product_id Product ID.

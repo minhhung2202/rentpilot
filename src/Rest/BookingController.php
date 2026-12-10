@@ -325,23 +325,23 @@ final class BookingController {
 			);
 		}
 
-		$data   = array(
+		$qty     = max( 1, (int) $request['qty'] );
+		$summary = new QuoteSummary(
+			function ( float $price ) use ( $product ): float {
+				return $this->display_price( $product, $price );
+			},
+			array( $this, 'format_amount' ),
+			wc_get_price_decimals()
+		);
+		$data    = array(
 			'bookable' => $result->is_bookable(),
 			'errors'   => $errors,
-			'extras'   => $this->extras_state( $product, $result, max( 1, (int) $request['qty'] ) ),
+			'extras'   => $this->extras_state( $product, $result, $qty, $summary->extra_amounts( $this->quotes->offered_extra_lines( $settings, $result, $qty ), $qty ) ),
 		);
-		$quote  = $result->quote();
-		$period = $result->period();
+		$quote   = $result->quote();
+		$period  = $result->period();
 		if ( null !== $quote && null !== $period ) {
 			$base_unit = (string) $settings['pricing']['base_unit'];
-			$qty       = max( 1, (int) $request['qty'] );
-			$summary   = new QuoteSummary(
-				function ( float $price ) use ( $product ): float {
-					return $this->display_price( $product, $price );
-				},
-				array( $this, 'format_amount' ),
-				wc_get_price_decimals()
-			);
 			$billed    = QuoteSummary::billed_units( $quote );
 			$rental    = $this->money( $product, $quote->rental(), true );
 			$data     += array(
@@ -371,16 +371,18 @@ final class BookingController {
 	}
 
 	/**
-	 * Extras of the product and the chosen ones, as sent with a quote: whether each one is chosen
-	 * and whether enough of it is free for the period and quantity (null when the period was not
-	 * checked).
+	 * Extras of the product and the chosen ones, as sent with a quote: whether each one is chosen,
+	 * whether enough of it is free for the period and quantity (null when the period was not
+	 * checked) and what it costs with this rental for all items (null when it has no price),
+	 * chosen or not (since 1.1.0).
 	 *
-	 * @param RentalProduct                 $product Product.
-	 * @param \RentPilot\Rental\QuoteResult $result  Checked request.
-	 * @param int                           $qty     Quantity.
-	 * @return list<array{key: string, selected: bool, available: bool|null, free: int|null}>
+	 * @param RentalProduct                                          $product Product.
+	 * @param \RentPilot\Rental\QuoteResult                          $result  Checked request.
+	 * @param int                                                    $qty     Quantity.
+	 * @param array<string, array{amount: float, formatted: string}> $amounts Shown amount of each extra, keyed by key.
+	 * @return list<array{key: string, selected: bool, available: bool|null, free: int|null, amount: array{amount: float, formatted: string}|null}>
 	 */
-	private function extras_state( RentalProduct $product, \RentPilot\Rental\QuoteResult $result, int $qty ): array {
+	private function extras_state( RentalProduct $product, \RentPilot\Rental\QuoteResult $result, int $qty, array $amounts = array() ): array {
 		$checked = null !== $result->period() && ! isset( $result->errors()['invalid_period'] );
 		$free    = $result->free_extras();
 		$state   = array();
@@ -391,6 +393,7 @@ final class BookingController {
 				'selected'  => in_array( $key, $result->extras(), true ),
 				'available' => ! $stocked ? true : ( $checked && isset( $free[ $key ] ) ? $free[ $key ] >= $qty : null ),
 				'free'      => $stocked && isset( $free[ $key ] ) ? $free[ $key ] : null,
+				'amount'    => $amounts[ $key ] ?? null,
 			);
 		}
 		return $state;

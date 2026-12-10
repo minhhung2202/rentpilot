@@ -442,6 +442,56 @@ final class ExtrasTest extends TestCase {
 	}
 
 	/**
+	 * The booking form shows a price next to every extra, chosen or not: every offered extra is
+	 * priced for the rental, while the quote and its totals keep the chosen extras only.
+	 */
+	public function test_offered_extras_are_priced_without_changing_the_quote(): void {
+		$result = $this->quotes()->quote( self::PRODUCT, $this->settings(), $this->rules(), '2026-12-10', '2026-12-12', 2, $this->now(), 0, array( 'helmet' ) );
+		$quote  = $result->quote();
+
+		$this->assertNotNull( $quote );
+		$offered = $this->quotes()->offered_extra_lines( $this->settings(), $result, 2 );
+		$this->assertSame( array( 'helmet', 'battery', 'waiver' ), array_column( $offered, 'key' ) );
+		$this->assertSame( array( 2.0, 5.0, 1.5 ), array_column( $offered, 'amount' ) );
+		$this->assertSame( array( 'helmet', 'waiver' ), array_column( $quote->extras(), 'key' ) );
+		$this->assertSame( 7.0, $quote->extras_total() );
+		$this->assertSame( 187.0, $quote->price() );
+
+		$summary = new QuoteSummary(
+			static function ( float $price ): float {
+				return $price * 1.1;
+			},
+			static function ( float $amount ): string {
+				return '£' . number_format( $amount, 2, '.', '' );
+			},
+			2
+		);
+		$amounts = $summary->extra_amounts( $offered, 2 );
+		$this->assertSame( array( 'helmet', 'battery', 'waiver' ), array_keys( $amounts ) );
+		$this->assertSame(
+			array(
+				'amount'    => 11.0,
+				'formatted' => '£11.00',
+			),
+			$amounts['battery']
+		);
+		// A chosen extra shows the same amount as its price line, which carries its key.
+		$lines = $summary->extra_lines( $quote, 2 );
+		$this->assertSame( array( 'helmet', 'waiver' ), array_column( $lines, 'key' ) );
+		$this->assertSame( $lines[0]['amount'], $amounts['helmet'] );
+		$this->assertSame( $lines[1]['amount'], $amounts['waiver'] );
+	}
+
+	/**
+	 * Without a price (an invalid period) no extra is priced.
+	 */
+	public function test_offered_extras_need_a_priced_rental(): void {
+		$result = $this->quotes()->quote( self::PRODUCT, $this->settings(), $this->rules(), 'nope', '2026-12-12', 1, $this->now() );
+
+		$this->assertSame( array(), $this->quotes()->offered_extra_lines( $this->settings(), $result, 1 ) );
+	}
+
+	/**
 	 * A hold keeps its extras, required ones included, and a second cart cannot take helmets
 	 * that are held.
 	 */

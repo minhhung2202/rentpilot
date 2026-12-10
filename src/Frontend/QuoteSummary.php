@@ -94,12 +94,13 @@ final class QuoteSummary {
 	 * Price lines of a quote. The lines other than extras add up to the shown rental price. Each
 	 * line has a `type`: `unit` (the package and each unit), `discount` (the long rental
 	 * discount), `adjustment` (an adjustment for the dates rented), `rest` (any other change) or
-	 * `extra` (an extra chosen with the rental, such as a helmet; these come last).
+	 * `extra` (an extra chosen with the rental, such as a helmet; these come last and carry the
+	 * `key` of the extra).
 	 *
 	 * @param Quote  $quote     Quote.
 	 * @param string $base_unit Base unit.
 	 * @param int    $quantity  Items rented.
-	 * @return list<array{label: string, amount: array{amount: float, formatted: string}, type: string}>
+	 * @return list<array{label: string, amount: array{amount: float, formatted: string}, type: string, key?: string}>
 	 */
 	public function lines( Quote $quote, string $base_unit, int $quantity ): array {
 		$breakdown = $quote->breakdown();
@@ -156,19 +157,39 @@ final class QuoteSummary {
 	}
 
 	/**
-	 * Lines of the extras of a quote, such as "Helmet (£2 / day × 3 days) × 2 items".
+	 * Lines of the extras of a quote, such as "Helmet (£2 / day × 3 days) × 2 items", each with
+	 * the `key` of its extra.
 	 *
 	 * @param Quote $quote    Quote.
 	 * @param int   $quantity Items rented.
-	 * @return list<array{label: string, amount: array{amount: float, formatted: string}, type: string}>
+	 * @return list<array{label: string, amount: array{amount: float, formatted: string}, type: string, key: string}>
 	 */
 	public function extra_lines( Quote $quote, int $quantity ): array {
 		$lines = array();
 		foreach ( $quote->extras() as $extra ) {
-			$label   = isset( $extra['rate'] ) ? str_replace( '{rate}', $this->text( (float) $extra['rate'] ), $extra['label'] ) : $extra['label'];
-			$lines[] = $this->line( self::times( $label, $quantity ), $extra['amount'], $quantity, 'extra' );
+			$label       = isset( $extra['rate'] ) ? str_replace( '{rate}', $this->text( (float) $extra['rate'] ), $extra['label'] ) : $extra['label'];
+			$line        = $this->line( self::times( $label, $quantity ), $extra['amount'], $quantity, 'extra' );
+			$line['key'] = (string) $extra['key'];
+			$lines[]     = $line;
 		}
 		return $lines;
+	}
+
+	/**
+	 * Shown amount of each extra for all items, keyed by extra key, from price lines of one item
+	 * (such as QuoteService::offered_extra_lines()). Rounded like the extra lines, so a chosen
+	 * extra shows the same amount as its line.
+	 *
+	 * @param list<array{key: string, amount: float}> $lines    Extra price lines for one item.
+	 * @param int                                     $quantity Items rented.
+	 * @return array<string, array{amount: float, formatted: string}>
+	 */
+	public function extra_amounts( array $lines, int $quantity ): array {
+		$amounts = array();
+		foreach ( $lines as $line ) {
+			$amounts[ (string) $line['key'] ] = $this->line( '', (float) $line['amount'], max( 1, $quantity ), 'extra' )['amount'];
+		}
+		return $amounts;
 	}
 
 	/**

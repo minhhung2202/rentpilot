@@ -192,6 +192,24 @@ final class PriceCalculator {
 	}
 
 	/**
+	 * Price lines of every extra the product offers, chosen or not, for one item: what each one
+	 * would cost with this rental, so the booking form can show it next to every extra. Priced
+	 * through `rentpilot_extra_lines` like the chosen ones; quotes and totals are not changed.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @param int                  $minutes  Billed length in minutes.
+	 * @param int                  $quantity Number of items rented.
+	 * @param RentalPeriod|null    $period   Dates rented, when known.
+	 * @param float                $per_item Rental price of one item.
+	 * @return list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>
+	 */
+	public function offered_extra_lines( array $settings, int $minutes, int $quantity, ?RentalPeriod $period, float $per_item ): array {
+		return $this->extra_lines( $settings, array_keys( Extras::definitions( $settings ) ), $minutes, max( 1, $quantity ), $period, $per_item );
+	}
+
+	/**
 	 * Price lines of the chosen extras, for one item, each rounded to the price decimals.
 	 *
 	 * @param array<string, mixed> $settings Rental settings.
