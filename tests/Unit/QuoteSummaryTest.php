@@ -169,7 +169,7 @@ final class QuoteSummaryTest extends TestCase {
 		$quote                              = ( new PriceCalculator( 2 ) )->quote( $settings, 150, 2 );
 		$this->assertNotNull( $quote );
 		$this->assertSame(
-			array( 'Time: 2 hours 30 minutes at £5 / hour = £25' ),
+			array( 'Time: 2 hours 30 minutes at £5 / hour × 2 items = £25' ),
 			$this->texts( $this->summary()->lines( $quote, 'hour', 2 ) )
 		);
 	}
@@ -185,7 +185,7 @@ final class QuoteSummaryTest extends TestCase {
 		$quote = ( new PriceCalculator( 2 ) )->quote( $settings, 30, 5 );
 		$this->assertNotNull( $quote );
 		$this->assertSame(
-			array( 'Time: 30 minutes at £3.33 / hour = £8.35' ),
+			array( 'Time: 30 minutes at £3.33 / hour × 5 items = £8.35' ),
 			$this->texts( $this->summary()->lines( $quote, 'hour', 5 ) )
 		);
 
@@ -215,7 +215,7 @@ final class QuoteSummaryTest extends TestCase {
 		$settings['pricing']['rates']['day'] = '30';
 
 		$this->assertSame(
-			array( 'Days: 3 × £30 = £180' ),
+			array( 'Days: 3 × £30 × 2 items = £180' ),
 			$this->texts( $this->summary()->lines( $this->quote( $settings, 3 * 1440, 2 ), 'day', 2 ) )
 		);
 	}
