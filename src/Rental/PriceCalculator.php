@@ -117,10 +117,13 @@ final class PriceCalculator {
 			 * Filters the price adjustments of a rental for the dates it covers, such as a weekend
 			 * surcharge or a low-season discount. Runs after the long-rental discount. Each
 			 * adjustment is an amount for one item, added to the price; a negative amount lowers it.
+			 * An adjustment may also have a `rate`, a price per unit (such as a fixed daily price):
+			 * `{rate}` in its label is then replaced with that rate shown like the unit rates of the
+			 * price lines (with or without tax as the screen shows prices, in the store currency).
 			 *
 			 * @since 1.1.0
 			 *
-			 * @param list<array{label: string, amount: float}> $adjustments Adjustments. Default none.
+			 * @param list<array{label: string, amount: float, rate?: float}> $adjustments Adjustments. Default none.
 			 * @param array<string, mixed>                      $settings    Rental settings.
 			 * @param RentalPeriod                              $period      Dates rented.
 			 * @param float                                     $price       Price of one item so far, after the discount.
@@ -178,10 +181,11 @@ final class PriceCalculator {
 	}
 
 	/**
-	 * Adjustments from the filter that can be used: a label and a finite, non-zero amount.
+	 * Adjustments from the filter that can be used: a label and a finite, non-zero amount, with
+	 * the rate when it is a finite number.
 	 *
 	 * @param mixed $adjustments Filtered adjustments.
-	 * @return list<array{label: string, amount: float}>
+	 * @return list<array{label: string, amount: float, rate?: float}>
 	 */
 	private static function clean_adjustments( $adjustments ): array {
 		$clean = array();
@@ -191,12 +195,17 @@ final class PriceCalculator {
 			}
 			$label  = trim( (string) ( $adjustment['label'] ?? '' ) );
 			$amount = round( (float) $adjustment['amount'], 8 );
-			if ( '' !== $label && is_finite( $amount ) && 0.0 !== $amount ) {
-				$clean[] = array(
-					'label'  => $label,
-					'amount' => $amount,
-				);
+			if ( '' === $label || ! is_finite( $amount ) || 0.0 === $amount ) {
+				continue;
 			}
+			$item = array(
+				'label'  => $label,
+				'amount' => $amount,
+			);
+			if ( is_numeric( $adjustment['rate'] ?? null ) && is_finite( (float) $adjustment['rate'] ) ) {
+				$item['rate'] = (float) $adjustment['rate'];
+			}
+			$clean[] = $item;
 		}
 		return $clean;
 	}

@@ -120,7 +120,8 @@ final class QuoteSummary {
 
 		$adjusted = array();
 		foreach ( $quote->adjustments() as $adjustment ) {
-			$adjusted[] = $this->line( $adjustment['label'], $adjustment['amount'], $quantity, 'adjustment' );
+			$label      = isset( $adjustment['rate'] ) ? str_replace( '{rate}', $this->text( (float) $adjustment['rate'] ), $adjustment['label'] ) : $adjustment['label'];
+			$adjusted[] = $this->line( $label, $adjustment['amount'], $quantity, 'adjustment' );
 		}
 
 		// Whatever is left between the lines and the shown price: the discount, cents lost to
@@ -163,7 +164,19 @@ final class QuoteSummary {
 	 * @return array{label: string, amount: array{amount: float, formatted: string}, type: string}
 	 */
 	private function line( string $label, float $price, int $quantity, string $type = 'unit' ): array {
-		return $this->shown_line( $label, $this->money( $this->money( ( $this->display )( $price ) ) * $quantity ), $type );
+		return $this->shown_line( $label, $this->money( $this->money( $this->shown( $price ) ) * $quantity ), $type );
+	}
+
+	/**
+	 * Shown amount of a price. A negative price (such as a low-season adjustment) is converted
+	 * as a positive one and keeps its sign, because WooCommerce's display functions turn
+	 * negative prices into 0.
+	 *
+	 * @param float $price Price.
+	 * @return float
+	 */
+	private function shown( float $price ): float {
+		return $price < 0 ? -( $this->display )( -$price ) : ( $this->display )( $price );
 	}
 
 	/**
@@ -202,7 +215,7 @@ final class QuoteSummary {
 	 * @return string
 	 */
 	private function text( float $rate ): string {
-		return ( $this->format )( ( $this->display )( $rate ) );
+		return ( $this->format )( $this->shown( $rate ) );
 	}
 
 	/**
