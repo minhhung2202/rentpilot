@@ -10,7 +10,7 @@ namespace RentPilot\Rental;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Rental price and deposit for a period and quantity, rounded to the store's decimals.
+ * Rental price, extras and deposit for a period and quantity, rounded to the store's decimals.
  */
 final class Quote {
 
@@ -45,28 +45,37 @@ final class Quote {
 	/**
 	 * What the price per item is made of: units before the discount, then adjustments by date.
 	 *
-	 * @var array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>, adjustments?: list<array{label: string, amount: float, rate?: float}>}
+	 * @var array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>, adjustments?: list<array{label: string, amount: float, rate?: float}>, extras?: list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>}
 	 */
 	private $breakdown;
 
 	/**
+	 * Price of the extras for all items.
+	 *
+	 * @var float
+	 */
+	private $extras_total;
+
+	/**
 	 * Create a quote.
 	 *
-	 * @param float                                                                                                                                                                                        $rental     Rental price.
-	 * @param float                                                                                                                                                                                        $deposit    Security deposit.
-	 * @param float                                                                                                                                                                                        $base_units Billed length in base units.
-	 * @param float                                                                                                                                                                                        $discount   Duration discount applied, in percent.
-	 * @param array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>, adjustments?: list<array{label: string, amount: float, rate?: float}>} $breakdown What the price per item is made of, before the discount.
+	 * @param float                                                                                                                                                                                                                                                                                                     $rental     Rental price.
+	 * @param float                                                                                                                                                                                                                                                                                                     $deposit    Security deposit.
+	 * @param float                                                                                                                                                                                                                                                                                                     $base_units Billed length in base units.
+	 * @param float                                                                                                                                                                                                                                                                                                     $discount   Duration discount applied, in percent.
+	 * @param array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>, adjustments?: list<array{label: string, amount: float, rate?: float}>, extras?: list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>} $breakdown What the price per item is made of, before the discount.
+	 * @param float                                                                                                                                                                                                                                                                                                     $extras_total Price of the extras for all items (since 1.1.0).
 	 */
 	public function __construct( float $rental, float $deposit, float $base_units, float $discount, array $breakdown = array(
 		'package' => null,
 		'units'   => array(),
-	) ) {
-		$this->rental     = $rental;
-		$this->deposit    = $deposit;
-		$this->base_units = $base_units;
-		$this->discount   = $discount;
-		$this->breakdown  = $breakdown;
+	), float $extras_total = 0.0 ) {
+		$this->rental       = $rental;
+		$this->deposit      = $deposit;
+		$this->base_units   = $base_units;
+		$this->discount     = $discount;
+		$this->breakdown    = $breakdown;
+		$this->extras_total = $extras_total;
 	}
 
 	/**
@@ -74,7 +83,7 @@ final class Quote {
 	 * unit, such as 1 week and 2 days, before the discount; then any adjustments for the dates
 	 * rented (amounts per item, added after the discount).
 	 *
-	 * @return array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>, adjustments?: list<array{label: string, amount: float, rate?: float}>}
+	 * @return array{package: array{hours: int, price: float}|null, units: list<array{unit: string, count: int|float, rate: float}>, adjustments?: list<array{label: string, amount: float, rate?: float}>, extras?: list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>}
 	 */
 	public function breakdown(): array {
 		return $this->breakdown;
@@ -91,12 +100,46 @@ final class Quote {
 	}
 
 	/**
-	 * Rental price.
+	 * Extras of the rental, such as a helmet: the price of each for one item, with the rate per
+	 * unit when it has one, and any details the add-on keeps on it (`meta`).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return list<array{key: string, label: string, amount: float, rate?: float, meta?: array<string, scalar>}>
+	 */
+	public function extras(): array {
+		return (array) ( $this->breakdown['extras'] ?? array() );
+	}
+
+	/**
+	 * Price of the extras for all items.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return float
+	 */
+	public function extras_total(): float {
+		return $this->extras_total;
+	}
+
+	/**
+	 * Rental price, without the extras.
 	 *
 	 * @return float
 	 */
 	public function rental(): float {
 		return $this->rental;
+	}
+
+	/**
+	 * Price of the cart line: the rental price plus the extras, without the deposit.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return float
+	 */
+	public function price(): float {
+		return $this->rental + $this->extras_total;
 	}
 
 	/**
@@ -109,12 +152,12 @@ final class Quote {
 	}
 
 	/**
-	 * Rental price plus deposit.
+	 * Rental price plus extras and deposit.
 	 *
 	 * @return float
 	 */
 	public function total(): float {
-		return $this->rental + $this->deposit;
+		return $this->price() + $this->deposit;
 	}
 
 	/**
@@ -138,11 +181,12 @@ final class Quote {
 	/**
 	 * The quote as an array, for APIs and templates.
 	 *
-	 * @return array{rental: float, deposit: float, total: float, base_units: float, discount: float}
+	 * @return array{rental: float, extras: float, deposit: float, total: float, base_units: float, discount: float}
 	 */
 	public function to_array(): array {
 		return array(
 			'rental'     => $this->rental,
+			'extras'     => $this->extras_total,
 			'deposit'    => $this->deposit,
 			'total'      => $this->total(),
 			'base_units' => $this->base_units,

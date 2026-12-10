@@ -69,6 +69,41 @@ final class AvailabilityService {
 	}
 
 	/**
+	 * How many of each extra with a stock are free for the whole period, never below 0. An extra
+	 * is booked once per item, so a booking of 2 items with a helmet uses 2 helmets, from its
+	 * start until its end plus the buffer (or for as long as its items are out), like the items.
+	 *
+	 * @param int                     $product_id Product ID.
+	 * @param array<string, mixed>    $settings   Rental settings of the product.
+	 * @param RentalPeriod            $period     Requested period.
+	 * @param array<string, int>      $stocks     Stock of each extra to check, keyed by extra key.
+	 * @param \DateTimeImmutable|null $now        Current time; defaults to now.
+	 * @param int                     $exclude_id Booking to leave out (when changing it), 0 for none.
+	 * @return array<string, int> Free count, keyed by extra key.
+	 */
+	public function free_extras( int $product_id, array $settings, RentalPeriod $period, array $stocks, ?\DateTimeImmutable $now = null, int $exclude_id = 0 ): array {
+		if ( array() === $stocks ) {
+			return array();
+		}
+		$from     = $period->start();
+		$to       = $period->blocked_until( self::buffer_minutes( $settings ) );
+		$now      = $now ?? new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+		$bookings = $this->bookings->find_blocking( $product_id, $from, $to, $now, $exclude_id );
+
+		$free = array();
+		foreach ( $stocks as $key => $stock ) {
+			$with_extra            = array_filter(
+				$bookings,
+				static function ( Booking $booking ) use ( $key ): bool {
+					return in_array( (string) $key, $booking->extras, true );
+				}
+			);
+			$free[ (string) $key ] = max( 0, (int) $stock - self::peak_usage( self::to_intervals( $with_extra, $now ), $from->getTimestamp(), $to->getTimestamp() ) );
+		}
+		return $free;
+	}
+
+	/**
 	 * Whether a quantity is free for the whole period.
 	 *
 	 * @param int                  $product_id Product ID.

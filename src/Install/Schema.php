@@ -15,13 +15,16 @@ defined( 'ABSPATH' ) || exit;
  * Bookings live in their own table rather than in post meta: availability checks
  * run date-range overlap queries per product on every product page and add to cart,
  * which need a composite index on (product, start, end) that post meta cannot offer.
+ *
+ * The `extras` column (since schema 6) holds the keys of the rental extras booked with the items,
+ * as a JSON list, so their stock is checked with the same overlap query.
  */
 final class Schema {
 
 	/**
 	 * Bump when the table definitions below change; the installer then runs dbDelta again.
 	 */
-	const DB_VERSION = '5';
+	const DB_VERSION = '6';
 
 	/**
 	 * Option holding the installed schema version.
@@ -77,6 +80,7 @@ final class Schema {
 			returned_gmt datetime DEFAULT NULL,
 			created_gmt datetime NOT NULL,
 			updated_gmt datetime NOT NULL,
+			extras text DEFAULT NULL,
 			PRIMARY KEY  (id),
 			KEY product_period (product_id,start_gmt,blocked_until_gmt),
 			KEY product_blocked (product_id,blocked_until_gmt),

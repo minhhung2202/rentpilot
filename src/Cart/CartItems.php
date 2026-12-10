@@ -14,6 +14,7 @@ use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
 use RentPilot\Rental\Booking;
 use RentPilot\Rental\BookingRules;
+use RentPilot\Rental\Extras;
 use RentPilot\Rental\HoldResult;
 use RentPilot\Rental\HoldService;
 use RentPilot\Rental\PriceCalculator;
@@ -130,9 +131,10 @@ final class CartItems {
 			return $passed;
 		}
 
-		$existing = $this->find_line( $product->get_id(), $input['start'], $input['end'] );
+		$extras   = Extras::selection( RentalSettings::get( $product ), $input['extras'] );
+		$existing = $this->find_line( $product->get_id(), $input['start'], $input['end'], $extras );
 		$qty      = absint( $quantity ) + ( null === $existing ? 0 : $existing->qty() );
-		$result   = $this->hold( $product, $input['start'], $input['end'], $qty, null === $existing ? 0 : $existing->hold_id() );
+		$result   = $this->hold( $product, $input['start'], $input['end'], $qty, null === $existing ? 0 : $existing->hold_id(), $extras );
 
 		$booking = $result->booking();
 		if ( ! $result->is_held() || null === $booking ) {
@@ -142,7 +144,7 @@ final class CartItems {
 			return false;
 		}
 
-		$this->pending[ self::period_key( $product->get_id(), $input['start'], $input['end'] ) ] = array(
+		$this->pending[ self::period_key( $product->get_id(), $input['start'], $input['end'], $extras ) ] = array(
 			'booking'  => $booking,
 			'previous' => null === $existing ? null : $existing->qty(),
 		);
@@ -150,17 +152,23 @@ final class CartItems {
 	}
 
 	/**
-	 * Store the period on the cart item; it is part of the item key.
+	 * Store the period and the chosen extras on the cart item; both are part of the item key.
+	 * Other plugins' data on the item (such as product add-ons) is left as it is.
 	 *
 	 * @param array<string, mixed> $data       Cart item data.
 	 * @param int|string           $product_id Product ID.
 	 * @return array<string, mixed>
 	 */
 	public function add_cart_item_data( $data, $product_id ) {
-		$input = self::period_input();
-		if ( null !== $input && wc_get_product( absint( $product_id ) ) instanceof RentalProduct ) {
+		$input   = self::period_input();
+		$product = wc_get_product( absint( $product_id ) );
+		if ( null !== $input && $product instanceof RentalProduct ) {
 			$data                           = (array) $data;
 			$data[ RentalLine::PERIOD_KEY ] = RentalLine::period_data( $input['start'], $input['end'] );
+			$extras                         = Extras::selection( RentalSettings::get( $product ), $input['extras'] );
+			if ( array() !== $extras ) {
+				$data[ RentalLine::EXTRAS_KEY ] = $extras;
+			}
 		}
 		return $data;
 	}
@@ -182,7 +190,7 @@ final class CartItems {
 			return;
 		}
 
-		$period_key = self::period_key( (int) $product_id, (string) $period['start'], (string) $period['end'] );
+		$period_key = self::period_key( (int) $product_id, (string) $period['start'], (string) $period['end'], Extras::keys( $data[ RentalLine::EXTRAS_KEY ] ?? array() ) );
 		$cart       = self::cart();
 		if ( null !== $cart && isset( $this->pending[ $period_key ], $cart->cart_contents[ $key ] ) ) {
 			$cart->cart_contents[ $key ][ RentalLine::HOLD_KEY ] = self::hold_data( $this->pending[ $period_key ]['booking'] );
@@ -220,7 +228,7 @@ final class CartItems {
 			return $passed;
 		}
 
-		$result  = $this->hold( $line->product(), $line->start(), $line->end(), absint( $quantity ), $line->hold_id() );
+		$result  = $this->hold( $line->product(), $line->start(), $line->end(), absint( $quantity ), $line->hold_id(), $line->extras() );
 		$booking = $result->booking();
 		if ( ! $result->is_held() || null === $booking ) {
 			foreach ( $result->errors() as $message ) {
@@ -259,11 +267,11 @@ final class CartItems {
 			return;
 		}
 		// Adding the same period again: validation already held the new quantity.
-		if ( isset( $this->pending[ self::period_key( $line->product()->get_id(), $line->start(), $line->end() ) ] ) ) {
+		if ( isset( $this->pending[ self::period_key( $line->product()->get_id(), $line->start(), $line->end(), $line->stored_extras() ) ] ) ) {
 			return;
 		}
 
-		$result  = $this->hold( $line->product(), $line->start(), $line->end(), $line->qty(), $line->hold_id() );
+		$result  = $this->hold( $line->product(), $line->start(), $line->end(), $line->qty(), $line->hold_id(), $line->extras() );
 		$booking = $result->booking();
 		if ( $result->is_held() && null !== $booking ) {
 			$cart->cart_contents[ $key ][ RentalLine::HOLD_KEY ] = self::hold_data( $booking );
@@ -305,7 +313,7 @@ final class CartItems {
 			return;
 		}
 
-		$result  = $this->hold( $line->product(), $line->start(), $line->end(), $line->qty(), $line->hold_id() );
+		$result  = $this->hold( $line->product(), $line->start(), $line->end(), $line->qty(), $line->hold_id(), $line->extras() );
 		$booking = $result->booking();
 		if ( $result->is_held() && null !== $booking ) {
 			$cart->cart_contents[ $key ][ RentalLine::HOLD_KEY ] = self::hold_data( $booking );
@@ -374,24 +382,30 @@ final class CartItems {
 	}
 
 	/**
-	 * Price each rental line for its period: the item price is the line's rental price divided
-	 * by its quantity (the calculator rounds per item, so this is exact).
+	 * Price each rental line for its period: the item price is the line's rental price plus its
+	 * extras, divided by its quantity (the calculator rounds per item, so this is exact).
 	 *
 	 * @param \WC_Cart $cart Cart.
 	 */
 	public function set_prices( $cart ): void {
 		foreach ( $cart->get_cart() as $item ) {
-			$line   = RentalLine::from_cart_item( (array) $item );
-			$period = null === $line ? null : $line->period();
-			if ( null === $line || null === $period ) {
-				continue;
-			}
-
-			$quote = $this->prices->quote( $line->settings(), $period->minutes(), $line->qty(), $period );
-			if ( null !== $quote ) {
-				$line->product()->set_price( (string) ( $quote->rental() / $line->qty() ) );
+			$line  = RentalLine::from_cart_item( (array) $item );
+			$quote = null === $line ? null : $this->line_quote( $line );
+			if ( null !== $line && null !== $quote ) {
+				$line->product()->set_price( (string) ( $quote->price() / $line->qty() ) );
 			}
 		}
+	}
+
+	/**
+	 * Quote of a cart line, with its extras; null when its period is no longer valid.
+	 *
+	 * @param RentalLine $line Line.
+	 * @return \RentPilot\Rental\Quote|null
+	 */
+	private function line_quote( RentalLine $line ): ?\RentPilot\Rental\Quote {
+		$period = $line->period();
+		return null === $period ? null : $this->prices->quote( $line->settings(), $period->minutes(), $line->qty(), $period, $line->extras() );
 	}
 
 	/**
@@ -419,7 +433,9 @@ final class CartItems {
 
 	/**
 	 * Keep the price rows of a rental line (long rental discount, adjustments for the dates
-	 * rented) on its order item, as shown at checkout, so orders and emails show them too.
+	 * rented, extras) on its order item, as shown at checkout, so orders and emails show them
+	 * too; and a copy of its extras (see OrderBookings::META_EXTRAS), so later changes to the
+	 * product do not change the order.
 	 *
 	 * @param mixed  $item   Order item.
 	 * @param string $key    Cart item key.
@@ -435,27 +451,56 @@ final class CartItems {
 		if ( array() !== $rows ) {
 			$item->add_meta_data( OrderBookings::META_PRICE_ROWS, $rows, true );
 		}
+		$quote  = $this->line_quote( $line );
+		$extras = null === $quote ? array() : self::extras_snapshot( $quote, $line->qty() );
+		if ( array() !== $extras ) {
+			$item->add_meta_data( OrderBookings::META_EXTRAS, $extras, true );
+		}
 	}
 
 	/**
-	 * The long rental discount, adjustments for the dates rented (such as a weekend surcharge)
-	 * and the security deposit of a cart line, when filters set them (`rentpilot_length_discount`,
-	 * `rentpilot_price_adjustments`, `rentpilot_deposit`), so customers see them with the item.
-	 * A deposit itself stays a fee in the totals.
+	 * The extras of a quote as kept on an order item: key, name, price of one, quantity, total
+	 * and the add-on's details (`meta`, such as the unit price and how it is charged).
+	 *
+	 * @param \RentPilot\Rental\Quote $quote Quote.
+	 * @param int                     $qty   Items rented.
+	 * @return list<array{key: string, label: string, amount: float, qty: int, total: float, meta: array<string, scalar>}>
+	 */
+	public static function extras_snapshot( \RentPilot\Rental\Quote $quote, int $qty ): array {
+		$extras = array();
+		foreach ( $quote->extras() as $extra ) {
+			$meta     = (array) ( $extra['meta'] ?? array() );
+			$extras[] = array(
+				'key'    => $extra['key'],
+				'label'  => isset( $meta['name'] ) && is_string( $meta['name'] ) && '' !== $meta['name'] ? $meta['name'] : $extra['label'],
+				'amount' => $extra['amount'],
+				'qty'    => max( 1, $qty ),
+				'total'  => round( $extra['amount'] * max( 1, $qty ), wc_get_price_decimals() ),
+				'meta'   => $meta,
+			);
+		}
+		return $extras;
+	}
+
+	/**
+	 * The long rental discount, adjustments for the dates rented (such as a weekend surcharge),
+	 * the extras and the security deposit of a cart line, when filters set them
+	 * (`rentpilot_length_discount`, `rentpilot_price_adjustments`, `rentpilot_extra_lines`,
+	 * `rentpilot_deposit`), so customers see them with the item. A deposit itself stays a fee in
+	 * the totals; the extras are part of the line price.
 	 *
 	 * @param RentalLine $line         Rental line.
 	 * @param bool       $with_deposit Whether to add the deposit row.
 	 * @return list<array{key: string, value: string}>
 	 */
 	private function price_rows( RentalLine $line, bool $with_deposit = true ): array {
-		$period = $line->period();
-		$quote  = null === $period ? null : $this->prices->quote( $line->settings(), $period->minutes(), $line->qty(), $period );
-		if ( null === $period || null === $quote ) {
+		$quote = $this->line_quote( $line );
+		if ( null === $quote ) {
 			return array();
 		}
 
 		$rows = array();
-		if ( $quote->discount() > 0 || array() !== $quote->adjustments() ) {
+		if ( $quote->discount() > 0 || array() !== $quote->adjustments() || array() !== $quote->extras() ) {
 			$product = $line->product();
 			$summary = new QuoteSummary(
 				static function ( float $price ) use ( $product ): float {
@@ -479,6 +524,11 @@ final class CartItems {
 					$rows[] = array(
 						'key'   => $summary_line['label'],
 						'value' => self::signed( $summary_line['amount']['amount'], $summary_line['amount']['formatted'] ),
+					);
+				} elseif ( 'extra' === $summary_line['type'] ) {
+					$rows[] = array(
+						'key'   => $summary_line['label'],
+						'value' => $summary_line['amount']['formatted'],
 					);
 				}
 			}
@@ -536,7 +586,7 @@ final class CartItems {
 				continue;
 			}
 
-			$result  = $this->hold( $line->product(), $line->start(), $line->end(), $line->qty(), $line->hold_id() );
+			$result  = $this->hold( $line->product(), $line->start(), $line->end(), $line->qty(), $line->hold_id(), $line->extras() );
 			$booking = $result->booking();
 			if ( $result->is_held() && null !== $booking ) {
 				$this->renewed[ $key ] = true;
@@ -589,9 +639,10 @@ final class CartItems {
 	 * @param string        $end     End input.
 	 * @param int           $qty     Quantity.
 	 * @param int           $hold_id Current hold, 0 for none.
+	 * @param string[]      $extras  Extra keys of the line.
 	 * @return HoldResult
 	 */
-	private function hold( RentalProduct $product, string $start, string $end, int $qty, int $hold_id ): HoldResult {
+	private function hold( RentalProduct $product, string $start, string $end, int $qty, int $hold_id, array $extras ): HoldResult {
 		return $this->holds->hold(
 			$product->get_id(),
 			RentalSettings::get( $product ),
@@ -600,26 +651,28 @@ final class CartItems {
 			$end,
 			$qty,
 			$hold_id,
-			new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) )
+			new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ),
+			$extras
 		);
 	}
 
 	/**
-	 * The cart line of a product and period, if there is one.
+	 * The cart line of a product, period and extras, if there is one.
 	 *
-	 * @param int    $product_id Product ID.
-	 * @param string $start      Start input.
-	 * @param string $end        End input.
+	 * @param int      $product_id Product ID.
+	 * @param string   $start      Start input.
+	 * @param string   $end        End input.
+	 * @param string[] $extras     Extra keys, as stored on the line.
 	 * @return RentalLine|null
 	 */
-	private function find_line( int $product_id, string $start, string $end ): ?RentalLine {
+	private function find_line( int $product_id, string $start, string $end, array $extras ): ?RentalLine {
 		$cart = self::cart();
 		if ( null === $cart ) {
 			return null;
 		}
 		foreach ( $cart->get_cart() as $item ) {
 			$line = RentalLine::from_cart_item( (array) $item );
-			if ( null !== $line && $line->product()->get_id() === $product_id && $line->start() === $start && $line->end() === $end ) {
+			if ( null !== $line && $line->product()->get_id() === $product_id && $line->start() === $start && $line->end() === $end && $line->stored_extras() === $extras ) {
 				return $line;
 			}
 		}
@@ -653,15 +706,16 @@ final class CartItems {
 	}
 
 	/**
-	 * Key of a product and period.
+	 * Key of a product, period and extras.
 	 *
-	 * @param int    $product_id Product ID.
-	 * @param string $start      Start input.
-	 * @param string $end        End input.
+	 * @param int      $product_id Product ID.
+	 * @param string   $start      Start input.
+	 * @param string   $end        End input.
+	 * @param string[] $extras     Extra keys, as stored on the line.
 	 * @return string
 	 */
-	private static function period_key( int $product_id, string $start, string $end ): string {
-		return $product_id . '|' . $start . '|' . $end;
+	private static function period_key( int $product_id, string $start, string $end, array $extras ): string {
+		return $product_id . '|' . $start . '|' . $end . '|' . implode( ',', $extras );
 	}
 
 	/**
@@ -674,20 +728,25 @@ final class CartItems {
 	 * limited by availability, expires after WooCommerce's "Hold stock (minutes)" and is deleted by
 	 * the hourly cleanup.
 	 *
-	 * @return array{start: string, end: string}|null
+	 * The chosen extras (`rentpilot_extras[]`) come with it; they are checked against the
+	 * product's extras before use.
+	 *
+	 * @return array{start: string, end: string, extras: list<string>}|null
 	 */
 	private static function period_input(): ?array {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- See above: like WooCommerce's add-to-cart form, it has no nonce.
-		$start = isset( $_POST['rentpilot_start'] ) ? sanitize_text_field( wp_unslash( $_POST['rentpilot_start'] ) ) : '';
-		$end   = isset( $_POST['rentpilot_end'] ) ? sanitize_text_field( wp_unslash( $_POST['rentpilot_end'] ) ) : '';
+		$start  = isset( $_POST['rentpilot_start'] ) ? sanitize_text_field( wp_unslash( $_POST['rentpilot_start'] ) ) : '';
+		$end    = isset( $_POST['rentpilot_end'] ) ? sanitize_text_field( wp_unslash( $_POST['rentpilot_end'] ) ) : '';
+		$extras = isset( $_POST['rentpilot_extras'] ) && is_array( $_POST['rentpilot_extras'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['rentpilot_extras'] ) ) : array();
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		if ( '' === $start || '' === $end ) {
 			return null;
 		}
 		return array(
-			'start' => $start,
-			'end'   => $end,
+			'start'  => $start,
+			'end'    => $end,
+			'extras' => Extras::keys( $extras ),
 		);
 	}
 }

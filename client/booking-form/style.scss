@@ -670,3 +670,65 @@
 		font-weight: 700;
 	}
 }
+
+/*
+ * Extras: native checkboxes and labels styled by the theme; only spacing,
+ * the price next to the name and the "not available" note are set here.
+ */
+.rentpilot-extras {
+	margin: 1em 0 0;
+	padding: 1em 0 0;
+	border: 0;
+	border-top: 1px solid var(--rentpilot-line);
+
+	&__title {
+		margin: 0;
+		padding: 0;
+		font-weight: 600;
+	}
+
+	&__hint {
+		margin: 0.2em 0 0;
+		font-size: 0.9em;
+	}
+
+	&__list {
+		margin: 0.5em 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	&__item {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 0.5em;
+		margin: 0;
+		padding: 0.25em 0;
+
+		> label {
+			display: inline-flex;
+			flex: 1 1 auto;
+			flex-wrap: wrap;
+			gap: 0 0.5em;
+			margin: 0;
+		}
+
+		input[type="checkbox"]:disabled + label,
+		input[type="checkbox"]:disabled + input + label {
+			cursor: default;
+		}
+	}
+
+	&__price,
+	&__required {
+		font-size: 0.9em;
+		opacity: 0.8;
+	}
+
+	&__note {
+		flex-basis: 100%;
+		padding-inline-start: 1.6em;
+		font-size: 0.9em;
+	}
+}

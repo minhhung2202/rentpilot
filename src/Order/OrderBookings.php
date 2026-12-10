@@ -15,6 +15,7 @@ use RentPilot\Product\RentalSettings;
 use RentPilot\Rental\Booking;
 use RentPilot\Rental\BookingRepository;
 use RentPilot\Rental\BookingRules;
+use RentPilot\Rental\Extras;
 use RentPilot\Rental\HoldService;
 use RentPilot\Rental\PeriodFactory;
 
@@ -75,6 +76,13 @@ final class OrderBookings {
 	 * dates rented), as a list of `key` / `value` texts.
 	 */
 	const META_PRICE_ROWS = '_rentpilot_price_rows';
+
+	/**
+	 * Line item meta: the extras ordered with the rental (since 1.1.0), as a list of `key`,
+	 * `label`, `amount` (price of one), `qty`, `total` and the add-on's `meta`. A copy taken at
+	 * checkout, so later changes to the product do not change the order.
+	 */
+	const META_EXTRAS = '_rentpilot_extras';
 
 	/**
 	 * Key prefix of the price rows added to an item's formatted meta.
@@ -455,6 +463,32 @@ final class OrderBookings {
 	}
 
 	/**
+	 * Extras kept on an order item at checkout (see META_EXTRAS); empty for none.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return list<array{key: string, label: string, amount: float, qty: int, total: float, meta: array<int|string, mixed>}>
+	 */
+	public static function extras( \WC_Order_Item_Product $item ): array {
+		$extras = array();
+		foreach ( (array) $item->get_meta( self::META_EXTRAS ) as $extra ) {
+			if ( ! is_array( $extra ) || array() === Extras::keys( array( $extra['key'] ?? null ) ) ) {
+				continue;
+			}
+			$extras[] = array(
+				'key'    => (string) $extra['key'],
+				'label'  => is_scalar( $extra['label'] ?? null ) ? (string) $extra['label'] : '',
+				'amount' => (float) ( $extra['amount'] ?? 0 ),
+				'qty'    => max( 1, (int) ( $extra['qty'] ?? 1 ) ),
+				'total'  => (float) ( $extra['total'] ?? 0 ),
+				'meta'   => (array) ( $extra['meta'] ?? array() ),
+			);
+		}
+		return $extras;
+	}
+
+	/**
 	 * Drop internal `_rentpilot_*` rows from an item's formatted meta. The admin order screen and
 	 * the order preview ask for every meta key and hide only the exact keys of
 	 * `woocommerce_hidden_order_itemmeta`, so keys written by an inactive add-on or by an older
@@ -497,6 +531,7 @@ final class OrderBookings {
 				self::META_BOOKING_ID,
 				self::META_LINE,
 				self::META_PRICE_ROWS,
+				self::META_EXTRAS,
 				RentalItem::META_CANCELLED,
 				self::META_LEGACY_DEPOSIT,
 				self::DISPLAY_KEY . '0',
@@ -701,7 +736,8 @@ final class OrderBookings {
 				$item->get_id(),
 				$now,
 				$origin,
-				$check_rules
+				$check_rules,
+				array_column( self::extras( $item ), 'key' )
 			);
 		} catch ( \RuntimeException $e ) {
 			return null;

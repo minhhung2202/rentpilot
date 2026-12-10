@@ -15,7 +15,7 @@ use RentPilot\Rental\StoreSchedule;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Turns rental order items into rows of text (name, quantity, pickup, return), so templates
+ * Turns rental order items into rows of text (name, quantity, pickup, return, extras), so templates
  * only print values and email previews can pass sample rows.
  */
 final class RentalRows {
@@ -24,7 +24,7 @@ final class RentalRows {
 	 * One row for a rental item.
 	 *
 	 * @param RentalItem $rental Rental item.
-	 * @return array{name: string, qty: int, pickup: string, return: string}
+	 * @return array{name: string, qty: int, pickup: string, return: string, extras: list<string>}
 	 */
 	public static function row( RentalItem $rental ): array {
 		$item      = $rental->item();
@@ -35,6 +35,8 @@ final class RentalRows {
 			'qty'    => max( 1, $rental->qty_left() ),
 			'pickup' => PeriodText::format( (string) $item->get_meta( OrderBookings::META_START ), $uses_time ),
 			'return' => PeriodText::format( (string) $item->get_meta( OrderBookings::META_END ), $uses_time ),
+			// Names of the extras rented with it (since 1.1.0), one of each per item.
+			'extras' => array_values( array_filter( array_column( OrderBookings::extras( $item ), 'label' ) ) ),
 		);
 	}
 
@@ -42,7 +44,7 @@ final class RentalRows {
 	 * Rows for several rental items.
 	 *
 	 * @param RentalItem[] $rentals Rental items.
-	 * @return list<array{name: string, qty: int, pickup: string, return: string}>
+	 * @return list<array{name: string, qty: int, pickup: string, return: string, extras: list<string>}>
 	 */
 	public static function rows( array $rentals ): array {
 		return array_values( array_map( array( self::class, 'row' ), $rentals ) );

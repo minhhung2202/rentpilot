@@ -11,6 +11,7 @@ import {
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 import Calendar from './Calendar';
+import Extras from './Extras';
 import Step from './Step';
 import Summary from './Summary';
 import {
@@ -144,6 +145,24 @@ export default function BookingForm( { config, form } ) {
 	const [ quote, setQuote ] = useState( null );
 	const [ loadingQuote, setLoadingQuote ] = useState( false );
 	const [ quoteError, setQuoteError ] = useState( '' );
+
+	// Extras the product offers; required ones are always chosen.
+	const offeredExtras = useMemo(
+		() => ( Array.isArray( config.extras ) ? config.extras : [] ),
+		[ config.extras ]
+	);
+	const [ chosenExtras, setChosenExtras ] = useState( [] );
+	const selectedExtras = offeredExtras
+		.filter(
+			( extra ) => extra.required || chosenExtras.includes( extra.key )
+		)
+		.map( ( extra ) => extra.key );
+	const toggleExtra = ( key, on ) =>
+		setChosenExtras( ( previous ) =>
+			on
+				? [ ...previous.filter( ( item ) => item !== key ), key ]
+				: previous.filter( ( item ) => item !== key )
+		);
 
 	// Availability of the month shown, fetched once per month.
 	useEffect( () => {
@@ -654,7 +673,9 @@ export default function BookingForm( { config, form } ) {
 		};
 	}
 	const requestKey = request
-		? `${ request.start }|${ request.end }|${ qty }`
+		? `${ request.start }|${ request.end }|${ qty }|${ selectedExtras.join(
+				','
+			) }`
 		: '';
 
 	// Price of the chosen period, debounced; older requests are cancelled.
@@ -665,13 +686,18 @@ export default function BookingForm( { config, form } ) {
 			setLoadingQuote( false );
 			return undefined;
 		}
-		const [ quoteStart, quoteEnd ] = requestKey.split( '|' );
+		const [ quoteStart, quoteEnd, , quoteExtras ] = requestKey.split( '|' );
 		const controller = new window.AbortController();
 		setLoadingQuote( true );
 		const timer = setTimeout( () => {
 			fetchQuote(
 				config.productId,
-				{ start: quoteStart, end: quoteEnd, qty },
+				{
+					start: quoteStart,
+					end: quoteEnd,
+					qty,
+					extras: quoteExtras ? quoteExtras.split( ',' ) : [],
+				},
 				controller.signal
 			)
 				.then( ( response ) => {
@@ -699,8 +725,14 @@ export default function BookingForm( { config, form } ) {
 			clearTimeout( timer );
 			controller.abort();
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- requestKey holds start, end and qty.
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- requestKey holds start, end, qty and extras.
 	}, [ requestKey, config.productId ] );
+
+	// Whether each extra is free for the chosen period, from the last quote.
+	const extraStates = {};
+	if ( quote && Array.isArray( quote.extras ) ) {
+		quote.extras.forEach( ( item ) => ( extraStates[ item.key ] = item ) );
+	}
 
 	// The add-to-cart button works only for a bookable period, and only once the cart accepts rentals.
 	useEffect( () => {
@@ -1143,6 +1175,17 @@ export default function BookingForm( { config, form } ) {
 				) }
 			{ config.units <= 1 && (
 				<input type="hidden" name="quantity" value="1" />
+			) }
+
+			{ offeredExtras.length > 0 && (
+				<Extras
+					extras={ offeredExtras }
+					selected={ selectedExtras }
+					states={ request ? extraStates : {} }
+					qty={ qty }
+					onToggle={ toggleExtra }
+					idPrefix={ idPrefix }
+				/>
 			) }
 
 			<Summary

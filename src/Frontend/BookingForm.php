@@ -11,6 +11,7 @@ use RentPilot\Product\RentalProduct;
 use RentPilot\Product\RentalSettings;
 use RentPilot\Product\UnitLabels;
 use RentPilot\Rental\BookingRules;
+use RentPilot\Rental\Extras;
 use RentPilot\Rental\PeriodFactory;
 use RentPilot\Rental\AvailabilityService;
 
@@ -210,6 +211,9 @@ final class BookingForm {
 			// Long-rental discounts ({minutes, percent}), added by add-ons; the picker lists those lengths.
 			'discounts'     => array(),
 			'package'       => $this->package_minutes( $settings ),
+			// Extras the customer can add ({key, label, required, note}); add-ons fill in the note,
+			// such as the price, through `rentpilot_booking_form_config`.
+			'extras'        => $this->extras( $settings ),
 			'currency'      => array(
 				'symbol'   => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
 				'position' => (string) get_option( 'woocommerce_currency_pos', 'left' ),
@@ -243,6 +247,25 @@ final class BookingForm {
 		 * @param RentalProduct        $product Product.
 		 */
 		return (array) apply_filters( 'rentpilot_booking_form_config', $config, $product );
+	}
+
+	/**
+	 * Extras of the product for the form, in the order offered.
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return list<array{key: string, label: string, required: bool, note: string}>
+	 */
+	private function extras( array $settings ): array {
+		$extras = array();
+		foreach ( Extras::definitions( $settings ) as $key => $extra ) {
+			$extras[] = array(
+				'key'      => (string) $key,
+				'label'    => (string) $extra['label'],
+				'required' => (bool) $extra['required'],
+				'note'     => '',
+			);
+		}
+		return $extras;
 	}
 
 	/**
