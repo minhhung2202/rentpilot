@@ -619,6 +619,55 @@ final class ExtrasTest extends TestCase {
 	}
 
 	/**
+	 * Every item is rented with one of each required extra, so the most items that can be
+	 * rented for a period (the booking form and Cart block quantity maximum) is no more than the
+	 * free stock of a required extra. An optional extra does not lower it.
+	 */
+	public function test_required_extra_stock_limits_free_capacity(): void {
+		$this->offer(
+			array(
+				array(
+					'key'      => 'insurance',
+					'label'    => 'Insurance',
+					'required' => true,
+					'stock'    => 2,
+					'price'    => 1.0,
+				),
+				array(
+					'key'   => 'helmet',
+					'label' => 'Helmet',
+					'stock' => 1,
+					'price' => 2.0,
+				),
+			)
+		);
+		$booking  = $this->booked( '2026-12-10', '2026-12-10', 1, array( 'insurance' ) );
+		$factory  = new PeriodFactory( new \DateTimeZone( self::TIMEZONE ) );
+		$settings = $this->settings( 5 );
+		$quotes   = $this->quotes();
+
+		// 4 of 5 items are free on the 10th, but only 1 insurance.
+		$this->assertSame( 1, $quotes->free_capacity( self::PRODUCT, $settings, $factory->from_dates( '2026-12-10', '2026-12-10' ), $this->now() ) );
+		// A free day: 2 insurances for 5 items; the single helmet is optional and does not count.
+		$this->assertSame( 2, $quotes->free_capacity( self::PRODUCT, $settings, $factory->from_dates( '2026-12-11', '2026-12-11' ), $this->now() ) );
+		// The cart line's own booking is left out.
+		$this->assertSame( 2, $quotes->free_capacity( self::PRODUCT, $settings, $factory->from_dates( '2026-12-10', '2026-12-10' ), $this->now(), $booking->id ) );
+		// Fewer items than insurances: the items are the limit.
+		$this->assertSame( 1, $quotes->free_capacity( self::PRODUCT, $this->settings( 2 ), $factory->from_dates( '2026-12-10', '2026-12-10' ), $this->now() ) );
+
+		// The quote sends the same number to the booking form, whatever quantity was asked for.
+		$one = $quotes->quote( self::PRODUCT, $settings, $this->rules(), '2026-12-10', '2026-12-10', 1, $this->now() );
+		$two = $quotes->quote( self::PRODUCT, $settings, $this->rules(), '2026-12-10', '2026-12-10', 2, $this->now() );
+		$this->assertTrue( $one->is_bookable() );
+		$this->assertSame( 1, $one->free_units() );
+		$this->assertSame( 1, $two->free_units() );
+		$this->assertArrayHasKey( 'extra_unavailable:insurance', $two->errors() );
+		$this->assertSame( 2, $quotes->quote( self::PRODUCT, $settings, $this->rules(), '2026-12-11', '2026-12-11', 1, $this->now(), 0, array( 'helmet' ) )->free_units() );
+		// Not checked: no number.
+		$this->assertNull( $quotes->quote( self::PRODUCT, $settings, $this->rules(), 'bad', '2026-12-11', 1, $this->now() )->free_units() );
+	}
+
+	/**
 	 * With tax added to shown prices and no decimals in the store, the rate of an extra charged
 	 * per day keeps its decimals, so it times the days is the amount of the line: £2 + 20% tax is
 	 * "£2.40 / day × 3 days" = £7, not "£2 / day × 3 days" = £7.

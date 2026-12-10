@@ -140,11 +140,12 @@ final class StoreApi {
 	}
 
 	/**
-	 * Cart block quantity selector: at most the items free for the line's period. Never below the
+	 * Cart block quantity selector: at most the items free for the line's period, and no more than
+	 * the free stock of each required extra with a stock, as every item needs one. Never below the
 	 * line's current quantity, so WooCommerce does not lower it quietly: when those items are no
-	 * longer free, the hold check removes the line with a message instead. The line's extras are
-	 * not counted here, as WooCommerce would refuse a higher quantity with a generic message:
-	 * validate_quantity() refuses it naming the extra.
+	 * longer free, the hold check removes the line with a message instead. Optional extras of the
+	 * line are not counted here: a disabled "+" would not say why, so validate_quantity() refuses
+	 * a higher quantity with a message naming the extra.
 	 *
 	 * @param mixed       $value   Maximum so far.
 	 * @param \WC_Product $product Product.
@@ -162,7 +163,7 @@ final class StoreApi {
 		$key = $line->product()->get_id() . '|' . $line->start() . '|' . $line->end() . '|' . $line->hold_id();
 		if ( ! isset( $this->free[ $key ] ) ) {
 			$now                = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
-			$this->free[ $key ] = $this->quotes->free_units( $line->product()->get_id(), $line->settings(), $period, $now, $line->hold_id() );
+			$this->free[ $key ] = $this->quotes->free_capacity( $line->product()->get_id(), $line->settings(), $period, $now, $line->hold_id() );
 		}
 		return max( 1, $line->qty(), min( (int) $value, $this->free[ $key ] ) );
 	}

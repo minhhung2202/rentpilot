@@ -198,6 +198,8 @@ final class BookingForm {
 			'mode'          => PeriodFactory::uses_time( $settings ) ? 'time' : 'day',
 			'unit'          => $this->price_unit( $settings ),
 			'units'         => AvailabilityService::units( $settings ),
+			// Most items rented at once: fewer when a required extra has a smaller stock (since 1.1.0).
+			'capacity'      => AvailabilityService::capacity( AvailabilityService::units( $settings ), Extras::required_stocks( $settings ) ),
 			'minMinutes'    => $rules->min_minutes( $settings ),
 			'maxMinutes'    => $rules->max_minutes( $settings ),
 			'setMaxMinutes' => $rules->set_max_minutes( $settings ),

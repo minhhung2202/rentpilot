@@ -71,8 +71,9 @@ final class QuoteService {
 			return new QuoteResult( null, null, array( 'invalid_period' => __( 'Please choose a valid rental period.', 'rentpilot' ) ), $extras );
 		}
 
-		$errors = $rules->check( $settings, $period, $now );
-		$free   = array();
+		$errors   = $rules->check( $settings, $period, $now );
+		$free     = array();
+		$capacity = null;
 
 		if ( $qty < 1 ) {
 			$errors['invalid_quantity'] = __( 'Please choose a quantity of at least 1.', 'rentpilot' );
@@ -82,8 +83,9 @@ final class QuoteService {
 			if ( $units < $qty ) {
 				$errors['unavailable'] = self::unavailable_message( $units );
 			}
-			$free    = $this->free_extras( $product_id, $settings, $period, $now, $exclude_id );
-			$errors += self::extras_errors( $settings, $extras, $free, $qty );
+			$free     = $this->free_extras( $product_id, $settings, $period, $now, $exclude_id );
+			$errors  += self::extras_errors( $settings, $extras, $free, $qty );
+			$capacity = self::capacity_of( $units, Extras::required_stocks( $settings ), $free );
 		}
 
 		$quote = $this->prices->quote( $settings, $period->minutes(), max( 1, $qty ), $period, $extras );
@@ -91,7 +93,7 @@ final class QuoteService {
 			$errors['no_price'] = __( 'This item has no rental price yet.', 'rentpilot' );
 		}
 
-		return new QuoteResult( $period, $quote, $errors, $extras, $free );
+		return new QuoteResult( $period, $quote, $errors, $extras, $free, $capacity );
 	}
 
 	/**
@@ -182,6 +184,46 @@ final class QuoteService {
 	 */
 	public function free_units( int $product_id, array $settings, RentalPeriod $period, \DateTimeImmutable $now, int $exclude_id = 0 ): int {
 		return min( AvailabilityService::units( $settings ), $this->availability->available_units( $product_id, $settings, $period, $now, $exclude_id ) );
+	}
+
+	/**
+	 * Most items that can be rented for a period: the free items, and no more than the free
+	 * stock of each required extra that has one, as every item is rented with one of each.
+	 * Optional extras do not count: the customer can leave them out.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int                  $product_id Product ID.
+	 * @param array<string, mixed> $settings   Rental settings.
+	 * @param RentalPeriod         $period     Period.
+	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param int                  $exclude_id Booking to leave out, 0 for none.
+	 * @return int
+	 */
+	public function free_capacity( int $product_id, array $settings, RentalPeriod $period, \DateTimeImmutable $now, int $exclude_id = 0 ): int {
+		$units    = $this->free_units( $product_id, $settings, $period, $now, $exclude_id );
+		$required = Extras::required_stocks( $settings );
+		if ( 0 === $units || array() === $required ) {
+			return $units;
+		}
+		return self::capacity_of( $units, $required, $this->free_extras( $product_id, $settings, $period, $now, $exclude_id, array_keys( $required ) ) );
+	}
+
+	/**
+	 * Free items, lowered to the free count of each required extra with a stock.
+	 *
+	 * @param int                $units    Free items.
+	 * @param array<string, int> $required Stock of the required extras that have one.
+	 * @param array<string, int> $free     Free count of extras, keyed by extra key.
+	 * @return int
+	 */
+	private static function capacity_of( int $units, array $required, array $free ): int {
+		foreach ( array_keys( $required ) as $key ) {
+			if ( isset( $free[ $key ] ) ) {
+				$units = min( $units, $free[ $key ] );
+			}
+		}
+		return max( 0, $units );
 	}
 
 	/**

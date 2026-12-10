@@ -51,6 +51,14 @@ final class QuoteResult {
 	private $free_extras;
 
 	/**
+	 * Most items that can be rented for the period (see QuoteService::free_capacity()); null
+	 * when the period was not checked.
+	 *
+	 * @var int|null
+	 */
+	private $free_units;
+
+	/**
 	 * Create a result.
 	 *
 	 * @param RentalPeriod|null     $period      Requested period.
@@ -58,13 +66,15 @@ final class QuoteResult {
 	 * @param array<string, string> $errors      Problems, keyed by code.
 	 * @param string[]              $extras      Extras of the rental.
 	 * @param array<string, int>    $free_extras Free count of each extra with a stock.
+	 * @param int|null              $free_units  Most items that can be rented for the period, null when not checked.
 	 */
-	public function __construct( ?RentalPeriod $period, ?Quote $quote, array $errors, array $extras = array(), array $free_extras = array() ) {
+	public function __construct( ?RentalPeriod $period, ?Quote $quote, array $errors, array $extras = array(), array $free_extras = array(), ?int $free_units = null ) {
 		$this->period      = $period;
 		$this->quote       = $quote;
 		$this->errors      = $errors;
 		$this->extras      = $extras;
 		$this->free_extras = $free_extras;
+		$this->free_units  = $free_units;
 	}
 
 	/**
@@ -85,6 +95,18 @@ final class QuoteResult {
 	 */
 	public function free_extras(): array {
 		return $this->free_extras;
+	}
+
+	/**
+	 * Most items that can be rented for the period: the free items, no more than the free stock
+	 * of each required extra with a stock. Null when the period was not checked.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return int|null
+	 */
+	public function free_units(): ?int {
+		return $this->free_units;
 	}
 
 	/**

@@ -336,6 +336,8 @@ final class BookingController {
 		$data    = array(
 			'bookable' => $result->is_bookable(),
 			'errors'   => $errors,
+			// Most items that can be rented for the period (required extras included), null when not checked.
+			'free'     => $result->free_units(),
 			'extras'   => $this->extras_state( $product, $result, $qty, $summary->extra_amounts( $this->quotes->offered_extra_lines( $settings, $result, $qty ), $qty ) ),
 		);
 		$quote   = $result->quote();
