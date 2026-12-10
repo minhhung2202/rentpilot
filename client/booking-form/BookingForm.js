@@ -147,6 +147,8 @@ export default function BookingForm( { config, form } ) {
 
 	const [ quote, setQuote ] = useState( null );
 	const [ loadingQuote, setLoadingQuote ] = useState( false );
+	// Most items that can be rented for a quoted period ("start|end"), required extras included.
+	const [ periodFree, setPeriodFree ] = useState( { key: '', free: null } );
 	const [ quoteError, setQuoteError ] = useState( '' );
 
 	// Extras the product offers; required ones are always chosen.
@@ -715,6 +717,12 @@ export default function BookingForm( { config, form } ) {
 				.then( ( response ) => {
 					setQuote( response );
 					setQuoteError( '' );
+					setPeriodFree( {
+						key: `${ quoteStart }|${ quoteEnd }`,
+						free: Number.isInteger( response.free )
+							? response.free
+							: null,
+					} );
 					if (
 						( response.errors || [] ).some(
 							( item ) => 'unavailable' === item.code
@@ -964,11 +972,24 @@ export default function BookingForm( { config, form } ) {
 		idPrefix,
 	};
 
+	// Most items rented at once: every item needs one of each required extra, so a required
+	// extra with a smaller stock lowers it. Once a period is quoted, what is free for it.
+	const capacity = Number.isInteger( config.capacity )
+		? config.capacity
+		: config.units;
+	const quotedFree =
+		request &&
+		periodFree.key === `${ request.start }|${ request.end }` &&
+		null !== periodFree.free
+			? periodFree.free
+			: capacity;
+	const maxQty = Math.max( 1, Math.min( capacity, quotedFree ) );
+
 	// Quantity sits next to Add to cart, in WooCommerce's own quantity markup.
 	const [ qtySlot, setQtySlot ] = useState( null );
 	useEffect( () => {
 		const button =
-			config.units > 1 &&
+			capacity > 1 &&
 			form &&
 			form.querySelector( '.rentpilot-booking-form__submit' );
 		if ( ! button ) {
@@ -979,7 +1000,7 @@ export default function BookingForm( { config, form } ) {
 		button.parentNode.insertBefore( slot, button );
 		setQtySlot( slot );
 		return () => slot.remove();
-	}, [ form, config.units ] );
+	}, [ form, capacity ] );
 
 	// The chosen length and its Confirm button, closing the length step (with an Extras step).
 	let returnWhen = '';
@@ -1224,13 +1245,13 @@ export default function BookingForm( { config, form } ) {
 							type="number"
 							name="quantity"
 							min="1"
-							max={ config.units }
+							max={ maxQty }
 							step="1"
 							value={ qty }
 							onChange={ ( event ) =>
 								setQty(
 									Math.min(
-										config.units,
+										maxQty,
 										Math.max(
 											1,
 											parseInt(
@@ -1245,7 +1266,7 @@ export default function BookingForm( { config, form } ) {
 					</>,
 					qtySlot
 				) }
-			{ config.units <= 1 && (
+			{ capacity <= 1 && (
 				<input type="hidden" name="quantity" value="1" />
 			) }
 
