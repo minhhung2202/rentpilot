@@ -71,6 +71,7 @@ final class Plugin {
 		$holds        = new Rental\HoldService( $bookings, $quotes );
 
 		( new Rest\BookingController( $availability, $quotes ) )->register();
+		( new Ical\CalendarFeed( $bookings ) )->register();
 		( new Frontend\Assets() )->register();
 		( new Frontend\BookingForm() )->register();
 		( new Frontend\PriceDetails( $calculator ) )->register();

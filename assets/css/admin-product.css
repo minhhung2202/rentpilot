@@ -48,6 +48,14 @@
 	font-weight: 600;
 }
 
+/* Help text under a textarea: on its own line, below the field, like the help under inputs. */
+#woocommerce-product-data .rentpilot-panel textarea ~ .description {
+	display: block;
+	clear: both;
+	margin-inline-start: 0;
+	padding-inline-start: 0;
+}
+
 #woocommerce-product-data .rentpilot-panel [aria-invalid="true"] {
 	border-color: #d63638;
 	box-shadow: 0 0 0 1px #d63638;
