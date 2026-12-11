@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-10T09:23:23+00:00\n"
+"POT-Creation-Date: 2026-12-11T02:43:21+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.6.0\n"
 "X-Domain: rentpilot\n"
@@ -116,6 +116,7 @@ msgid ""
 msgstr ""
 
 #: src/Admin/OrderRentals.php:138
+#: src/Product/Admin/ProductPanel.php:180
 msgid "The request failed. Reload the page and try again."
 msgstr ""
 
@@ -639,22 +640,30 @@ msgstr ""
 msgid "Rentals of at least %s."
 msgstr ""
 
-#: src/Ical/CalendarFeed.php:109
+#: src/Ical/CalendarFeed.php:122
+msgid "Sorry, you are not allowed to change the calendar address of this product."
+msgstr ""
+
+#: src/Ical/CalendarFeed.php:125
+msgid "Save this product as a rental first."
+msgstr ""
+
+#: src/Ical/CalendarFeed.php:169
 msgid "Calendar not found."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Ical/CalendarFeed.php:201
+#: src/Ical/CalendarFeed.php:261
 msgid "%s: unavailable"
 msgstr ""
 
 #. translators: 1: product name, 2: number of items.
-#: src/Ical/CalendarFeed.php:204
+#: src/Ical/CalendarFeed.php:264
 msgid "%1$s: booked × %2$d"
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Ical/CalendarFeed.php:207
+#: src/Ical/CalendarFeed.php:267
 msgid "%s: booked"
 msgstr ""
 
@@ -773,6 +782,18 @@ msgstr ""
 
 #: src/Product/Admin/ProductPanel.php:142
 msgid "The rental settings were not saved. Fix the highlighted fields in the Rental tab and update the product again."
+msgstr ""
+
+#: src/Product/Admin/ProductPanel.php:177
+msgid "Copied!"
+msgstr ""
+
+#: src/Product/Admin/ProductPanel.php:178
+msgid "Make a new address? The current one stops working, so calendars that use it must be updated."
+msgstr ""
+
+#: src/Product/Admin/ProductPanel.php:179
+msgid "New address made. Update it in your calendars."
 msgstr ""
 
 #: src/Product/Admin/RentalPanelView.php:101
@@ -912,20 +933,24 @@ msgstr ""
 msgid "Calendar sync"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:208
+#: src/Product/Admin/RentalPanelView.php:210
 msgid "Calendar address (iCal)"
 msgstr ""
 
-#: src/Product/Admin/RentalPanelView.php:211
+#: src/Product/Admin/RentalPanelView.php:214
+msgid "Copy address"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:215
+msgid "Reset address"
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:216
+msgid "Make a new address. The current one stops working, so update it in Google Calendar, Airbnb or wherever you added it."
+msgstr ""
+
+#: src/Product/Admin/RentalPanelView.php:220
 msgid "Add this address to Google Calendar (\"From URL\"), Outlook, Apple Calendar or another booking site to see when this item is booked. It shows dates only, no customer details. Keep it private: anyone with the address can see the dates. Calendar apps refresh it on their own schedule, often every few hours."
-msgstr ""
-
-#: src/Product/Admin/RentalPanelView.php:218
-msgid "New address"
-msgstr ""
-
-#: src/Product/Admin/RentalPanelView.php:221
-msgid "Make a new address when you save. The current one stops working."
 msgstr ""
 
 #. translators: %s: field label, such as "Minimum rental".

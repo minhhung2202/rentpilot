@@ -29,14 +29,14 @@ final class CalendarFeed {
 	const TOKEN_META = '_rentpilot_ical_token';
 
 	/**
-	 * Field of the product form that asks for a new token.
-	 */
-	const NEW_TOKEN_FIELD = 'rentpilot_ical_new_token';
-
-	/**
 	 * Route, under the rentpilot/v1 namespace.
 	 */
 	const ROUTE = '/products/(?P<id>\d+)/calendar.ics';
+
+	/**
+	 * Route of the "Reset address" button, under the rentpilot/v1 namespace.
+	 */
+	const TOKEN_ROUTE = '/products/(?P<id>\d+)/calendar-token';
 
 	/**
 	 * Days before today the feed still lists, so recent rentals stay visible.
@@ -70,11 +70,10 @@ final class CalendarFeed {
 	public function register(): void {
 		add_action( 'rest_api_init', array( $this, 'register_route' ) );
 		add_filter( 'rest_pre_serve_request', array( $this, 'serve' ), 10, 3 );
-		add_action( 'woocommerce_admin_process_product_object', array( $this, 'save' ) );
 	}
 
 	/**
-	 * Register the feed route.
+	 * Register the feed route and the route that makes a new address.
 	 */
 	public function register_route(): void {
 		register_rest_route(
@@ -93,6 +92,67 @@ final class CalendarFeed {
 				),
 			)
 		);
+		register_rest_route(
+			'rentpilot/v1',
+			self::TOKEN_ROUTE,
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'reset_token' ),
+				'permission_callback' => array( $this, 'can_reset_token' ),
+				'args'                => array(
+					'id' => array(
+						'type'     => 'integer',
+						'required' => true,
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Whether the current user may make a new address for the product: they can edit it and it is
+	 * a rental.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return true|\WP_Error
+	 */
+	public function can_reset_token( \WP_REST_Request $request ) {
+		$product_id = absint( $request['id'] );
+		if ( ! current_user_can( 'edit_post', $product_id ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to change the calendar address of this product.', 'rentpilot' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+		if ( ! wc_get_product( $product_id ) instanceof RentalProduct ) {
+			return new \WP_Error( 'rentpilot_not_rental', __( 'Save this product as a rental first.', 'rentpilot' ), array( 'status' => 404 ) );
+		}
+		return true;
+	}
+
+	/**
+	 * "Reset address": store a new token right away, so the old address stops working, and send
+	 * back the new address.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function reset_token( \WP_REST_Request $request ): \WP_REST_Response {
+		$product = wc_get_product( absint( $request['id'] ) );
+		$url     = '';
+		if ( $product instanceof RentalProduct ) {
+			$product->update_meta_data( self::TOKEN_META, self::new_token() );
+			$product->save_meta_data();
+			$url = self::url( $product );
+		}
+		return new \WP_REST_Response( array( 'url' => $url ) );
+	}
+
+	/**
+	 * Path of the "Reset address" route of a product, for wp.apiFetch.
+	 *
+	 * @param int $product_id Product ID.
+	 * @return string
+	 */
+	public static function token_path( int $product_id ): string {
+		return '/rentpilot/v1/products/' . $product_id . '/calendar-token';
 	}
 
 	/**
@@ -241,27 +301,6 @@ final class CalendarFeed {
 	 */
 	public static function url( \WC_Product $product ): string {
 		return add_query_arg( 'token', self::token( $product ), rest_url( 'rentpilot/v1/products/' . $product->get_id() . '/calendar.ics' ) );
-	}
-
-	/**
-	 * Make a new token when the store asks for one, so the old address stops working.
-	 *
-	 * Runs inside WooCommerce's product save, after it checked its nonce; the nonce and the
-	 * capability are checked again here so the method is safe on its own.
-	 *
-	 * @param \WC_Product $product Product being saved.
-	 */
-	public function save( $product ): void {
-		if ( ! $product instanceof RentalProduct ) {
-			return;
-		}
-		$nonce = isset( $_POST['woocommerce_meta_nonce'] ) ? sanitize_key( wp_unslash( $_POST['woocommerce_meta_nonce'] ) ) : '';
-		if ( ! wp_verify_nonce( $nonce, 'woocommerce_save_data' ) || ! current_user_can( 'edit_post', $product->get_id() ) ) {
-			return;
-		}
-		if ( isset( $_POST[ self::NEW_TOKEN_FIELD ] ) && 'yes' === sanitize_key( wp_unslash( $_POST[ self::NEW_TOKEN_FIELD ] ) ) ) {
-			$product->update_meta_data( self::TOKEN_META, self::new_token() );
-		}
 	}
 
 	/**

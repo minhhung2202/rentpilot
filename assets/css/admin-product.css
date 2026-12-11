@@ -56,6 +56,107 @@
 	padding-inline-start: 0;
 }
 
+/*
+ * A field with buttons beside it (calendar address, imported calendars): the field as wide as
+ * other fields, then one column of core buttons with their help tip, then a message, with the
+ * same gap between each. Core and WooCommerce have no layout for buttons beside a field.
+ */
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions {
+	display: grid;
+	grid-template-columns: minmax(0, 55%) max-content minmax(0, 1fr);
+	gap: 6px 8px;
+	align-items: start;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions textarea {
+	float: none;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__buttons {
+	display: grid;
+	grid-template-columns: max-content max-content;
+	gap: 6px 8px;
+	align-items: center;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__buttons .button {
+	grid-column: 1;
+	min-width: 128px;
+	justify-content: center;
+	text-align: center;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__buttons .woocommerce-help-tip {
+	grid-column: 2;
+	margin: 0;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__buttons .button + .button + .woocommerce-help-tip {
+	grid-row: 2;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__message {
+	display: flex;
+	align-items: center;
+	min-height: 30px;
+	line-height: 1.5;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__message:empty {
+	display: none;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__message .spinner {
+	float: none;
+	flex: none;
+	margin: 0 6px 0 0;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__message .spinner:not(.is-active) {
+	display: none;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__message .is-success,
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__message.is-success {
+	color: #007017;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__message .is-error,
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions__message.is-error {
+	color: #d63638;
+	font-weight: 600;
+}
+
+/* Notices about a field (results of its buttons, status), in the field column. */
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-notices {
+	padding: 0 20px 4px 162px;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-notices:empty {
+	display: none;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-notices .notice {
+	margin: 0 0 8px;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-notices .notice p {
+	margin: 0.5em 0;
+	padding: 2px;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions ~ .description {
+	display: block;
+	clear: both;
+	margin: 6px 0 0;
+	padding: 0;
+}
+
 #woocommerce-product-data .rentpilot-panel [aria-invalid="true"] {
 	border-color: #d63638;
 	box-shadow: 0 0 0 1px #d63638;
@@ -63,9 +164,26 @@
 
 @media only screen and (max-width: 1280px) {
 
+	/* Fields are 80% wide here, like WooCommerce's: the buttons go below the field. */
+	#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions {
+		grid-template-columns: max-content minmax(0, 1fr);
+	}
+
+	#woocommerce-product-data .rentpilot-panel .rentpilot-field-actions textarea {
+		grid-column: 1 / -1;
+		width: 80%;
+	}
+
 	#woocommerce-product-data .rentpilot-panel .rentpilot-help--field,
 	#woocommerce-product-data .rentpilot-panel .rentpilot-field-error {
 		padding-inline-start: 12px;
 		margin-inline-start: 0;
+	}
+}
+
+@media only screen and (max-width: 500px) {
+
+	#woocommerce-product-data .rentpilot-panel .rentpilot-field-notices {
+		padding-inline-start: 20px;
 	}
 }
