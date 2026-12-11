@@ -32,7 +32,7 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 
 **Calendar sync**
 
-* Each rental product has a private calendar address (iCal) to add to Google Calendar, Outlook, Apple Calendar or another booking site such as Airbnb, so they show when the item is booked. It lists the booked dates and the product name only, never customer details.
+* Each rental product has a private calendar address (iCal) to add to Google Calendar, Outlook, Apple Calendar or another booking site such as Airbnb, so they show when the item is booked. It lists the booked dates and the product name only, never customer details. Dates blocked by an imported calendar are left out, so they are not sent back to the calendar they came from (the `rentpilot_ical_feed_include_blocked` filter adds them).
 * The "Reset address" button in the product's Rental tab makes a new address at any time; the old one then stops working.
 
 **Pickup and return**
@@ -111,6 +111,7 @@ Rental data is kept unless you enable "Remove data on deletion" under WooCommerc
 * Added - A private iCal calendar address per rental product, with the booked dates and no customer details, that can be renewed from the Rental tab.
 * Added - Blocked dates without an order (status "Blocked", with a source) in the bookings table, shown in the Rentals list, and the `rentpilot_product_panel_calendar` action, `rentpilot_booking_source_label` and `rentpilot_ical_feed_events` filters.
 * Added - "Copy address" and "Reset address" buttons next to the product's calendar address in the Rental tab; a new address works right away, without updating the product.
+* Added - The calendar address leaves out dates blocked by imported calendars, so they are not sent back to where they came from (the `rentpilot_ical_feed_include_blocked` filter adds them), and answers "not found" while the product is in the trash.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
