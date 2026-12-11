@@ -115,6 +115,18 @@ final class BookingRules {
 	}
 
 	/**
+	 * Longest period worth reading from a request, in minutes: the booking window plus the longest
+	 * allowed rental, and never more than PeriodFactory::MAX_DAYS. Anything longer can never be
+	 * booked, so it is refused before it is checked or priced (since 1.1.0).
+	 *
+	 * @param array<string, mixed> $settings Rental settings.
+	 * @return int
+	 */
+	public function input_max_minutes( array $settings ): int {
+		return min( PeriodFactory::MAX_DAYS * 1440, ( $this->max_days_ahead + 1 ) * 1440 + $this->max_minutes( $settings ) );
+	}
+
+	/**
 	 * Longest rental the merchant set, in minutes; 0 when none was set (then only the booking
 	 * window limits it).
 	 *
@@ -154,7 +166,7 @@ final class BookingRules {
 			$errors['too_short'] = __( 'The rental period is shorter than the minimum rental length.', 'rentpilot' );
 		}
 		if ( $period->minutes() > $this->max_minutes( $settings ) ) {
-			$errors['too_long'] = __( 'The rental period is longer than the maximum rental length.', 'rentpilot' );
+			$errors['too_long'] = self::too_long_message();
 		}
 
 		// Date-only rentals start at the beginning of the pickup day, so compare days, not times.
@@ -183,6 +195,17 @@ final class BookingRules {
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * Message for a period longer than the maximum rental length.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string
+	 */
+	public static function too_long_message(): string {
+		return __( 'The rental period is longer than the maximum rental length.', 'rentpilot' );
 	}
 
 	/**

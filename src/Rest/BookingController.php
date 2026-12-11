@@ -300,9 +300,9 @@ final class BookingController {
 	 * Check and price a rental period.
 	 *
 	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response
+	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function get_quote( \WP_REST_Request $request ): \WP_REST_Response {
+	public function get_quote( \WP_REST_Request $request ) {
 		$product  = $this->product( $request );
 		$settings = RentalSettings::get( $product );
 		$result   = $this->quotes->quote(
@@ -316,6 +316,9 @@ final class BookingController {
 			0,
 			Extras::keys( $request['extras'] )
 		);
+		if ( self::is_too_long( $result ) ) {
+			return self::too_long_error( $result );
+		}
 
 		$errors = array();
 		foreach ( $result->errors() as $code => $message ) {
@@ -406,9 +409,9 @@ final class BookingController {
 	 * price next to each rental length. Each one is checked like a quote.
 	 *
 	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response
+	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function get_prices( \WP_REST_Request $request ): \WP_REST_Response {
+	public function get_prices( \WP_REST_Request $request ) {
 		$product  = $this->product( $request );
 		$settings = RentalSettings::get( $product );
 		$rules    = BookingRules::for_product( $product );
@@ -418,7 +421,10 @@ final class BookingController {
 
 		$prices = array();
 		foreach ( (array) $request['ends'] as $end ) {
-			$result   = $this->quotes->quote( $product->get_id(), $settings, $rules, $start, (string) $end, $qty, $now );
+			$result = $this->quotes->quote( $product->get_id(), $settings, $rules, $start, (string) $end, $qty, $now );
+			if ( self::is_too_long( $result ) ) {
+				return self::too_long_error( $result );
+			}
 			$quote    = $result->quote();
 			$billed   = null === $quote ? array() : QuoteSummary::billed_units( $quote );
 			$prices[] = array(
@@ -448,6 +454,27 @@ final class BookingController {
 		$prices = (array) apply_filters( 'rentpilot_length_prices', $prices, $product, $start );
 
 		return $this->response( array( 'prices' => $prices ) );
+	}
+
+	/**
+	 * Whether a request was refused before any check because its period is far longer than the
+	 * product could ever be rented for (see BookingRules::input_max_minutes()).
+	 *
+	 * @param \RentPilot\Rental\QuoteResult $result Checked request.
+	 * @return bool
+	 */
+	private static function is_too_long( \RentPilot\Rental\QuoteResult $result ): bool {
+		return null === $result->period() && isset( $result->errors()['too_long'] );
+	}
+
+	/**
+	 * Error response for a period refused as too long.
+	 *
+	 * @param \RentPilot\Rental\QuoteResult $result Checked request.
+	 * @return \WP_Error
+	 */
+	private static function too_long_error( \RentPilot\Rental\QuoteResult $result ): \WP_Error {
+		return new \WP_Error( 'rentpilot_period_too_long', (string) $result->errors()['too_long'], array( 'status' => 400 ) );
 	}
 
 	/**

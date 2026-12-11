@@ -28,6 +28,12 @@ final class PeriodFactory {
 	const DATETIME_FORMAT = 'Y-m-d H:i';
 
 	/**
+	 * Longest period read from input, in days (about five years), whatever the product allows:
+	 * longer input is refused before any work is done with it (since 1.1.0).
+	 */
+	const MAX_DAYS = 1830;
+
+	/**
 	 * Store timezone.
 	 *
 	 * @var \DateTimeZone
@@ -63,16 +69,22 @@ final class PeriodFactory {
 	}
 
 	/**
-	 * Build a period from customer input, by time or by date depending on the product.
+	 * Build a period from customer input, by time or by date depending on the product. Input that
+	 * is not a valid period throws an \InvalidArgumentException (see from_dates() and from_times()).
 	 *
-	 * @param array<string, mixed> $settings Rental settings.
-	 * @param string               $start    Start, `Y-m-d H:i` for hourly rentals, otherwise `Y-m-d`.
-	 * @param string               $end      End (hourly) or return date (inclusive), same format.
+	 * @param array<string, mixed> $settings    Rental settings.
+	 * @param string               $start       Start, `Y-m-d H:i` for hourly rentals, otherwise `Y-m-d`.
+	 * @param string               $end         End (hourly) or return date (inclusive), same format.
+	 * @param int                  $max_minutes Longest period accepted, in minutes; never more than MAX_DAYS (since 1.1.0).
 	 * @return RentalPeriod
-	 * @throws \InvalidArgumentException When the input is not a valid period.
+	 * @throws PeriodTooLongException When the period is longer than the limit (an \InvalidArgumentException too).
 	 */
-	public function from_input( array $settings, string $start, string $end ): RentalPeriod {
-		return self::uses_time( $settings ) ? $this->from_times( $start, $end ) : $this->from_dates( $start, $end );
+	public function from_input( array $settings, string $start, string $end, int $max_minutes = self::MAX_DAYS * 1440 ): RentalPeriod {
+		$period = self::uses_time( $settings ) ? $this->from_times( $start, $end ) : $this->from_dates( $start, $end );
+		if ( $period->minutes() > max( 1, min( $max_minutes, self::MAX_DAYS * 1440 ) ) ) {
+			throw new PeriodTooLongException( 'The period is longer than allowed.' );
+		}
+		return $period;
 	}
 
 	/**

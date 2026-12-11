@@ -137,13 +137,53 @@ final class QuoteServiceTest extends TestCase {
 	}
 
 	/**
-	 * Rule problems are reported and the price is still shown.
+	 * Rule problems are reported and the period is not priced.
 	 */
-	public function test_rule_errors_keep_price(): void {
+	public function test_rule_errors_are_not_priced(): void {
 		$result = $this->quote( $this->settings(), '2026-11-30', '2026-12-01' );
 
 		$this->assertSame( array( 'too_soon' ), array_keys( $result->errors() ) );
-		$this->assertNotNull( $result->quote() );
+		$this->assertNotNull( $result->period() );
+		$this->assertNull( $result->quote() );
+	}
+
+	/**
+	 * A period longer than the maximum rental is refused by the rules and not priced.
+	 */
+	public function test_too_long_is_not_priced(): void {
+		$settings                          = $this->settings();
+		$settings['rules']['max_duration'] = array(
+			'value' => 7,
+			'unit'  => 'day',
+		);
+		$result                            = $this->quote( $settings, '2026-12-05', '2026-12-20' );
+
+		$this->assertSame( array( 'too_long' ), array_keys( $result->errors() ) );
+		$this->assertNull( $result->quote() );
+	}
+
+	/**
+	 * An absurd end date is refused before the period is checked or priced, quickly.
+	 */
+	public function test_absurd_end_is_refused_early(): void {
+		$started = microtime( true );
+		$result  = $this->quote( $this->settings(), '2026-12-19', '9999-12-30' );
+
+		$this->assertSame( array( 'too_long' ), array_keys( $result->errors() ) );
+		$this->assertNull( $result->period() );
+		$this->assertNull( $result->quote() );
+		$this->assertLessThan( 1.0, microtime( true ) - $started );
+	}
+
+	/**
+	 * The input limit is the booking window plus the longest rental, never more than five years.
+	 */
+	public function test_input_limit(): void {
+		$rules = new BookingRules( new StoreSchedule(), new \DateTimeZone( self::TIMEZONE ), 365 );
+
+		$this->assertSame( ( 366 + 365 ) * 1440, $rules->input_max_minutes( $this->settings() ) );
+		$long = new BookingRules( new StoreSchedule(), new \DateTimeZone( self::TIMEZONE ), 5000 );
+		$this->assertSame( PeriodFactory::MAX_DAYS * 1440, $long->input_max_minutes( $this->settings() ) );
 	}
 
 	/**

@@ -70,6 +70,20 @@ final class CalendarFeed {
 	public function register(): void {
 		add_action( 'rest_api_init', array( $this, 'register_route' ) );
 		add_filter( 'rest_pre_serve_request', array( $this, 'serve' ), 10, 3 );
+		add_filter( 'woocommerce_duplicate_product_exclude_meta', array( self::class, 'exclude_from_duplicate' ) );
+	}
+
+	/**
+	 * Leave the secret token out of a duplicated product, so the copy gets its own feed address
+	 * instead of sharing the original's (since 1.1.0).
+	 *
+	 * @param mixed $keys Meta keys WooCommerce does not copy.
+	 * @return array<int, mixed>
+	 */
+	public static function exclude_from_duplicate( $keys ): array {
+		$keys   = (array) $keys;
+		$keys[] = self::TOKEN_META;
+		return $keys;
 	}
 
 	/**

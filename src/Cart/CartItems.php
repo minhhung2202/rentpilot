@@ -31,6 +31,16 @@ defined( 'ABSPATH' ) || exit;
 final class CartItems {
 
 	/**
+	 * Most rentals one cart may hold at a time, by default (see max_holds()).
+	 */
+	const MAX_HOLDS = 5;
+
+	/**
+	 * Session key: when holds no cart line refers to were last released (since 1.1.0).
+	 */
+	const ORPHANS_CHECKED = 'rentpilot_orphans_checked';
+
+	/**
 	 * Holds.
 	 *
 	 * @var HoldService
@@ -207,6 +217,7 @@ final class CartItems {
 	 * @param \WC_Cart $cart Cart.
 	 */
 	public function renew_holds( $cart ): void {
+		$this->release_orphans( $cart );
 		if ( $this->refresh( $cart, false ) ) {
 			// Saves the changed lines to the session.
 			$cart->calculate_totals();
@@ -312,7 +323,6 @@ final class CartItems {
 		if ( null === $line ) {
 			return;
 		}
-
 		$result  = $this->hold( $line->product(), $line->start(), $line->end(), $line->qty(), $line->hold_id(), $line->extras() );
 		$booking = $result->booking();
 		if ( $result->is_held() && null !== $booking ) {
@@ -633,7 +643,29 @@ final class CartItems {
 	}
 
 	/**
-	 * Check a rental and hold it.
+	 * Release the holds of this shopper that no cart line refers to, such as the hold of a
+	 * parallel add-to-cart request whose cart line was overwritten. Done at most once every
+	 * HoldService::ORPHAN_SECONDS per session, so a page load costs no query most of the time.
+	 *
+	 * @param \WC_Cart $cart Cart.
+	 */
+	private function release_orphans( \WC_Cart $cart ): void {
+		$session = function_exists( 'WC' ) ? WC()->session : null;
+		$owner   = self::owner();
+		if ( '' === $owner || ! $session instanceof \WC_Session_Handler || ! $session->has_session() ) {
+			return;
+		}
+		$now  = time();
+		$last = (int) $session->get( self::ORPHANS_CHECKED, 0 );
+		if ( $last > $now - HoldService::ORPHAN_SECONDS && $last <= $now ) {
+			return;
+		}
+		$session->set( self::ORPHANS_CHECKED, $now );
+		$this->holds->release_orphans( $owner, self::line_holds( $cart ), new \DateTimeImmutable( '@' . $now ) );
+	}
+
+	/**
+	 * Check a rental and hold it, within the most rentals one cart may hold.
 	 *
 	 * @param RentalProduct $product Product.
 	 * @param string        $start   Start input.
@@ -644,7 +676,11 @@ final class CartItems {
 	 * @return HoldResult
 	 */
 	private function hold( RentalProduct $product, string $start, string $end, int $qty, int $hold_id, array $extras ): HoldResult {
-		return $this->holds->hold(
+		$cart = self::cart();
+		return $this->holds->hold_in_cart(
+			self::owner(),
+			self::max_holds(),
+			null === $cart ? array() : self::line_holds( $cart ),
 			$product->get_id(),
 			RentalSettings::get( $product ),
 			BookingRules::for_product( $product ),
@@ -655,6 +691,51 @@ final class CartItems {
 			new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) ),
 			$extras
 		);
+	}
+
+	/**
+	 * Most rentals one cart may hold at a time. Each rental in a cart keeps its items from other
+	 * customers until the hold expires, so one shopper cannot block a whole stock (since 1.1.0).
+	 *
+	 * @return int
+	 */
+	public static function max_holds(): int {
+		/**
+		 * Filters how many rentals (cart lines) one cart, that is one shopper's session, may hold
+		 * at a time. Adding one more shows an error and holds nothing.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int $rentals Rentals. Default 5.
+		 */
+		return max( 1, (int) apply_filters( 'rentpilot_max_holds_per_session', self::MAX_HOLDS ) );
+	}
+
+	/**
+	 * Owner key of the current shopper's session, written on their cart holds (since 1.1.0).
+	 *
+	 * @return string Empty without a session.
+	 */
+	private static function owner(): string {
+		$session = function_exists( 'WC' ) ? WC()->session : null;
+		return $session instanceof \WC_Session ? HoldService::owner_key( (string) $session->get_customer_id() ) : '';
+	}
+
+	/**
+	 * Hold IDs of a cart's rental lines.
+	 *
+	 * @param \WC_Cart $cart Cart.
+	 * @return int[]
+	 */
+	private static function line_holds( \WC_Cart $cart ): array {
+		$ids = array();
+		foreach ( $cart->get_cart() as $item ) {
+			$line = RentalLine::from_cart_item( (array) $item );
+			if ( null !== $line && $line->hold_id() > 0 ) {
+				$ids[] = $line->hold_id();
+			}
+		}
+		return $ids;
 	}
 
 	/**

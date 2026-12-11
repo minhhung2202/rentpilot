@@ -46,6 +46,13 @@ final class RentalsQuery {
 	private $rows;
 
 	/**
+	 * Bookings in each status, read once per request (the list and its views both use them).
+	 *
+	 * @var array<string, int>|null
+	 */
+	private $status_counts = null;
+
+	/**
 	 * Create the service.
 	 *
 	 * @param BookingRepository $bookings Bookings storage.
@@ -159,6 +166,11 @@ final class RentalsQuery {
 			$query['order_ids'] = isset( $query['order_ids'] ) ? array_values( array_intersect( (array) $query['order_ids'], $found ) ) : $found;
 		}
 
+		if ( ! isset( $query['statuses'] ) && ! isset( $query['start_from'] ) && ! isset( $query['start_to'] ) && ! isset( $query['order_ids'] ) && 0 === $query['product_id'] ) {
+			// The unfiltered list: its total is the sum of the view counts, so it is not counted again.
+			$query['total'] = array_sum( $this->status_counts() );
+		}
+
 		$now    = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		$result = $this->bookings->search( $query );
 		return array(
@@ -175,7 +187,7 @@ final class RentalsQuery {
 	public function view_counts(): array {
 		$today  = Today::window();
 		$now    = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
-		$counts = $this->bookings->status_counts();
+		$counts = $this->status_counts();
 		$late   = $this->bookings->search(
 			array(
 				'statuses' => array( Booking::STATUS_PICKED_UP ),
@@ -197,6 +209,18 @@ final class RentalsQuery {
 			),
 			$counts
 		);
+	}
+
+	/**
+	 * Bookings in each status, without cart holds; read once per request.
+	 *
+	 * @return array<string, int>
+	 */
+	private function status_counts(): array {
+		if ( null === $this->status_counts ) {
+			$this->status_counts = $this->bookings->status_counts();
+		}
+		return $this->status_counts;
 	}
 
 	/**
