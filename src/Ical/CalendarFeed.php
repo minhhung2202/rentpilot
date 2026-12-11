@@ -164,7 +164,8 @@ final class CalendarFeed {
 	 */
 	public function can_read_feed( \WP_REST_Request $request ) {
 		$product = wc_get_product( (int) $request['id'] );
-		$stored  = $product instanceof RentalProduct ? (string) $product->get_meta( self::TOKEN_META ) : '';
+		// A product in the trash has no feed until it is restored.
+		$stored = $product instanceof RentalProduct && 'trash' !== $product->get_status() ? (string) $product->get_meta( self::TOKEN_META ) : '';
 		if ( '' === $stored || ! hash_equals( $stored, (string) $request['token'] ) ) {
 			return new \WP_Error( 'rentpilot_feed_not_found', __( 'Calendar not found.', 'rentpilot' ), array( 'status' => 404 ) );
 		}
@@ -220,6 +221,27 @@ final class CalendarFeed {
 	public function events( int $product_id, string $name ): array {
 		$now      = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
 		$bookings = $this->bookings->in_window( $now->modify( '-' . self::DAYS_BACK . ' days' ), $now->modify( '+' . self::DAYS_AHEAD . ' days' ), $now, $product_id );
+
+		/**
+		 * Filters whether the feed lists dates blocked from another source, such as an imported
+		 * calendar. They are left out by default, so dates read from a calendar are not sent back
+		 * to it (where they would stay blocked after a cancellation until both sides refresh).
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param bool $include    Whether to list them, false by default.
+		 * @param int  $product_id Product ID.
+		 */
+		if ( ! apply_filters( 'rentpilot_ical_feed_include_blocked', false, $product_id ) ) {
+			$bookings = array_values(
+				array_filter(
+					$bookings,
+					static function ( Booking $booking ): bool {
+						return '' === $booking->source;
+					}
+				)
+			);
+		}
 
 		$host   = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		$events = array();
