@@ -66,7 +66,9 @@ final class QuoteService {
 	public function quote( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, \DateTimeImmutable $now, int $exclude_id = 0, array $extras = array() ): QuoteResult {
 		$extras = Extras::selection( $settings, $extras );
 		try {
-			$period = $this->periods->from_input( $settings, $start, $end );
+			$period = $this->periods->from_input( $settings, $start, $end, $rules->input_max_minutes( $settings ) );
+		} catch ( PeriodTooLongException $e ) {
+			return new QuoteResult( null, null, array( 'too_long' => BookingRules::too_long_message() ), $extras );
 		} catch ( \InvalidArgumentException $e ) {
 			return new QuoteResult( null, null, array( 'invalid_period' => __( 'Please choose a valid rental period.', 'rentpilot' ) ), $extras );
 		}
@@ -75,9 +77,15 @@ final class QuoteService {
 		$free     = array();
 		$capacity = null;
 
+		if ( array() !== $errors ) {
+			// A period the rules refuse is not priced: the booking form only shows the price of a
+			// period that can be booked, and pricing a very long period is costly.
+			return new QuoteResult( $period, null, $errors, $extras );
+		}
+
 		if ( $qty < 1 ) {
 			$errors['invalid_quantity'] = __( 'Please choose a quantity of at least 1.', 'rentpilot' );
-		} elseif ( array() === $errors ) {
+		} else {
 			// Only look up bookings for a period the rules allow.
 			$units = $this->free_units( $product_id, $settings, $period, $now, $exclude_id );
 			if ( $units < $qty ) {

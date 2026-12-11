@@ -31,6 +31,11 @@ class BookingRepository {
 	const FORMATS = array( '%d', '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
 
 	/**
+	 * Rows per statement or page for the bulk methods.
+	 */
+	const PAGE = 500;
+
+	/**
 	 * Insert a booking and set its ID.
 	 *
 	 * @param Booking $booking Booking.
@@ -145,6 +150,169 @@ class BookingRepository {
 	}
 
 	/**
+	 * Every row of a source for one product, in ID order, read in pages so no limit cuts the
+	 * list short (since 1.1.0).
+	 *
+	 * @param string $source     Source, such as `ical`.
+	 * @param int    $product_id Product ID.
+	 * @return Booking[]
+	 */
+	public function find_all_by_source( string $source, int $product_id ): array {
+		global $wpdb;
+
+		if ( '' === $source || $product_id <= 0 ) {
+			return array();
+		}
+		$found = array();
+		$after = 0;
+		do {
+			$rows = (array) $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE source = %s AND product_id = %d AND id > %d ORDER BY id LIMIT %d',
+					Schema::bookings_table(),
+					$source,
+					$product_id,
+					$after,
+					self::PAGE
+				),
+				ARRAY_A
+			);
+			foreach ( $rows as $row ) {
+				if ( is_array( $row ) ) {
+					$booking = $this->from_row( $row );
+					$found[] = $booking;
+					$after   = $booking->id;
+				}
+			}
+			$full = count( $rows ) === self::PAGE;
+		} while ( $full );
+		return $found;
+	}
+
+	/**
+	 * Insert many bookings with a few multi-row statements. The bookings get no ID: read them
+	 * again when the IDs are needed (since 1.1.0).
+	 *
+	 * @param Booking[] $bookings Bookings.
+	 * @return int Rows inserted.
+	 * @throws \RuntimeException When a statement fails; run it in transaction() to undo the rest.
+	 */
+	public function insert_many( array $bookings ): int {
+		global $wpdb;
+
+		$now      = $this->now();
+		$inserted = 0;
+		foreach ( array_chunk( $bookings, self::PAGE ) as $chunk ) {
+			$columns = array();
+			$tuples  = array();
+			$values  = array();
+			foreach ( $chunk as $booking ) {
+				$booking->created = $now;
+				$booking->updated = $now;
+				$row              = $this->to_row( $booking );
+				$columns          = array_keys( $row );
+				$placeholders     = array();
+				foreach ( array_values( $row ) as $index => $value ) {
+					// NULL is written as a keyword: prepare() would turn null into '' or 0.
+					if ( null === $value ) {
+						$placeholders[] = 'NULL';
+					} else {
+						$placeholders[] = self::FORMATS[ $index ];
+						$values[]       = $value;
+					}
+				}
+				$tuples[] = '( ' . implode( ', ', $placeholders ) . ' )';
+			}
+			// The column list and the tuples hold only %i, %d, %s and NULL: every value is a placeholder.
+			$sql    = 'INSERT INTO %i ( ' . implode( ', ', array_fill( 0, count( $columns ), '%i' ) ) . ' ) VALUES ' . implode( ', ', $tuples );
+			$result = $wpdb->query( $wpdb->prepare( $sql, array_merge( array( Schema::bookings_table() ), $columns, $values ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Built from placeholders only, see above.
+			if ( false === $result ) {
+				throw new \RuntimeException( 'Could not insert the bookings.' );
+			}
+			$inserted += (int) $result;
+		}
+		return $inserted;
+	}
+
+	/**
+	 * Delete many bookings by ID, a page of IDs per statement (since 1.1.0).
+	 *
+	 * @param int[] $ids Booking IDs.
+	 * @return int Rows deleted.
+	 * @throws \RuntimeException When a statement fails; run it in transaction() to undo the rest.
+	 */
+	public function delete_many( array $ids ): int {
+		global $wpdb;
+
+		$ids     = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		$deleted = 0;
+		foreach ( array_chunk( $ids, self::PAGE ) as $chunk ) {
+			$result = $wpdb->query(
+				$wpdb->prepare(
+					'DELETE FROM %i WHERE id IN ( ' . implode( ', ', array_fill( 0, count( $chunk ), '%d' ) ) . ' )',
+					array_merge( array( Schema::bookings_table() ), $chunk )
+				)
+			);
+			if ( false === $result ) {
+				throw new \RuntimeException( 'Could not delete the bookings.' );
+			}
+			$deleted += (int) $result;
+		}
+		return $deleted;
+	}
+
+	/**
+	 * Run a callback in a database transaction: committed when it returns, rolled back when it
+	 * throws. Tables whose engine has no transactions write each statement at once (since 1.1.0).
+	 *
+	 * @template T
+	 * @param callable(): T $callback Work to do.
+	 * @return T
+	 * @throws \Throwable What the callback threw, after the rollback.
+	 */
+	public function transaction( callable $callback ) {
+		global $wpdb;
+
+		$wpdb->query( 'START TRANSACTION' );
+		try {
+			$result = $callback();
+		} catch ( \Throwable $e ) {
+			$wpdb->query( 'ROLLBACK' );
+			throw $e;
+		}
+		$wpdb->query( 'COMMIT' );
+		return $result;
+	}
+
+	/**
+	 * Cart holds of one shopper: holds whose source is `cart` and whose source UID is the owner key
+	 * HoldService wrote, expired or not (since 1.1.0).
+	 *
+	 * @param string $source Source of cart holds.
+	 * @param string $owner  Owner key.
+	 * @return Booking[]
+	 */
+	public function find_cart_holds( string $source, string $owner ): array {
+		global $wpdb;
+
+		if ( '' === $source || '' === $owner ) {
+			return array();
+		}
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE source = %s AND source_uid = %s AND status = %s ORDER BY id LIMIT %d',
+				Schema::bookings_table(),
+				$source,
+				$owner,
+				Booking::STATUS_HOLD,
+				self::PAGE
+			),
+			ARRAY_A
+		);
+		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );
+	}
+
+	/**
 	 * Delete the rows of a source, for one product or all.
 	 *
 	 * @param string $source     Source, such as `ical`.
@@ -242,7 +410,9 @@ class BookingRepository {
 	 * order_ids (int[] or null for all), start_from / start_to (UTC times, from inclusive, to
 	 * exclusive), end_from / end_to (UTC times, from exclusive, to inclusive: a rental booked by
 	 * the day ends at the next midnight, so "ends on a day" means after its first instant and up
-	 * to midnight), orderby (start, end, order or id), order (ASC or DESC), limit and offset.
+	 * to midnight), orderby (start, end, order or id), order (ASC or DESC), limit and offset, and
+	 * total (int): the number of matching rows when the caller already knows it (such as the sum of
+	 * status_counts() for an unfiltered list), so they are not counted again.
 	 *
 	 * @param array<string, mixed> $query Query.
 	 * @return array{items: Booking[], total: int}
@@ -250,8 +420,16 @@ class BookingRepository {
 	public function search( array $query ): array {
 		global $wpdb;
 
-		$statuses = array_values( array_filter( array_map( 'strval', (array) ( $query['statuses'] ?? array() ) ) ) );
+		$asked    = array_values( array_filter( array_map( 'strval', (array) ( $query['statuses'] ?? array() ) ) ) );
+		$statuses = array_values( array_diff( $asked, array( Booking::STATUS_HOLD ) ) );
 		$ids      = null;
+		if ( array() !== $asked && array() === $statuses ) {
+			// Only cart holds were asked for: the list never shows them.
+			return array(
+				'items' => array(),
+				'total' => 0,
+			);
+		}
 		if ( isset( $query['order_ids'] ) && is_array( $query['order_ids'] ) ) {
 			$ids = array_values( array_filter( array_map( 'intval', $query['order_ids'] ) ) );
 			if ( array() === $ids ) {
@@ -263,23 +441,38 @@ class BookingRepository {
 		}
 		$product_id = (int) ( $query['product_id'] ?? 0 );
 
-		// Each optional filter is a fixed clause switched on by a 0/1 flag, so the statements below
-		// are literal strings with placeholders only. An unused IN list gets one dummy value.
-		$status_in = array() !== $statuses ? $statuses : array( '' );
-		$order_in  = $ids ?? array( 0 );
-		$times     = array();
-		foreach ( array( 'start_from', 'start_to', 'end_from', 'end_to' ) as $key ) {
-			$set     = isset( $query[ $key ] ) && $query[ $key ] instanceof \DateTimeImmutable;
-			$times[] = (int) $set;
-			$times[] = $set ? $this->format( $query[ $key ] ) : '';
+		// Only the filters in use go into the statement, so MySQL can count from a status index
+		// alone and pick the index of the filters that are set. Every clause is a fixed string from
+		// this method with placeholders for its values; a status list never holds `hold`, so
+		// `status <> 'hold'` is only needed without one.
+		if ( array() !== $statuses ) {
+			$where = array( 'status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )' );
+			$args  = $statuses;
+		} else {
+			$where = array( 'status <> %s' );
+			$args  = array( Booking::STATUS_HOLD );
 		}
-		$args = array_merge(
-			array( Schema::bookings_table(), Booking::STATUS_HOLD, (int) ( array() !== $statuses ) ),
-			$status_in,
-			array( (int) ( $product_id > 0 ), $product_id, (int) ( null !== $ids ) ),
-			$order_in,
-			$times
+		if ( $product_id > 0 ) {
+			$where[] = 'product_id = %d';
+			$args[]  = $product_id;
+		}
+		if ( null !== $ids ) {
+			$where[] = 'order_id IN ( ' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ' )';
+			$args    = array_merge( $args, $ids );
+		}
+		$times = array(
+			'start_from' => 'start_gmt >= %s',
+			'start_to'   => 'start_gmt < %s',
+			'end_from'   => 'end_gmt > %s',
+			'end_to'     => 'end_gmt <= %s',
 		);
+		foreach ( $times as $key => $clause ) {
+			if ( isset( $query[ $key ] ) && $query[ $key ] instanceof \DateTimeImmutable ) {
+				$where[] = $clause;
+				$args[]  = $this->format( $query[ $key ] );
+			}
+		}
+		$where = implode( ' AND ', $where );
 
 		$columns = array(
 			'start' => 'start_gmt',
@@ -291,54 +484,18 @@ class BookingRepository {
 		$desc    = 'DESC' === strtoupper( (string) ( $query['order'] ?? 'ASC' ) );
 		$limit   = max( 1, min( 100, (int) ( $query['limit'] ?? 20 ) ) );
 		$offset  = max( 0, (int) ( $query['offset'] ?? 0 ) );
+		$table   = Schema::bookings_table();
 
-		$total = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				'SELECT COUNT(*) FROM %i
-				WHERE status <> %s
-				AND ( %d = 0 OR status IN ( ' . implode( ', ', array_fill( 0, count( $status_in ), '%s' ) ) . ' ) )
-				AND ( %d = 0 OR product_id = %d )
-				AND ( %d = 0 OR order_id IN ( ' . implode( ', ', array_fill( 0, count( $order_in ), '%d' ) ) . ' ) )
-				AND ( %d = 0 OR start_gmt >= %s ) AND ( %d = 0 OR start_gmt < %s )
-				AND ( %d = 0 OR end_gmt > %s ) AND ( %d = 0 OR end_gmt <= %s )',
-				$args
-			)
-		);
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where holds only the fixed clauses above; every value is a placeholder.
+		$total = isset( $query['total'] ) && is_int( $query['total'] )
+			? max( 0, $query['total'] )
+			: (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where}", array_merge( array( $table ), $args ) ) );
 
 		// The sort column is an identifier placeholder (%i) from the allow-list above; each
-		// direction has its own literal statement.
-		$args = array_merge( $args, array( $orderby, $limit, $offset ) );
-		if ( $desc ) {
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i
-					WHERE status <> %s
-					AND ( %d = 0 OR status IN ( ' . implode( ', ', array_fill( 0, count( $status_in ), '%s' ) ) . ' ) )
-					AND ( %d = 0 OR product_id = %d )
-					AND ( %d = 0 OR order_id IN ( ' . implode( ', ', array_fill( 0, count( $order_in ), '%d' ) ) . ' ) )
-					AND ( %d = 0 OR start_gmt >= %s ) AND ( %d = 0 OR start_gmt < %s )
-					AND ( %d = 0 OR end_gmt > %s ) AND ( %d = 0 OR end_gmt <= %s )
-					ORDER BY %i DESC, id DESC LIMIT %d OFFSET %d',
-					$args
-				),
-				ARRAY_A
-			);
-		} else {
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i
-					WHERE status <> %s
-					AND ( %d = 0 OR status IN ( ' . implode( ', ', array_fill( 0, count( $status_in ), '%s' ) ) . ' ) )
-					AND ( %d = 0 OR product_id = %d )
-					AND ( %d = 0 OR order_id IN ( ' . implode( ', ', array_fill( 0, count( $order_in ), '%d' ) ) . ' ) )
-					AND ( %d = 0 OR start_gmt >= %s ) AND ( %d = 0 OR start_gmt < %s )
-					AND ( %d = 0 OR end_gmt > %s ) AND ( %d = 0 OR end_gmt <= %s )
-					ORDER BY %i ASC, id ASC LIMIT %d OFFSET %d',
-					$args
-				),
-				ARRAY_A
-			);
-		}
+		// direction has its own fixed clause.
+		$sort = $desc ? 'ORDER BY %i DESC, id DESC LIMIT %d OFFSET %d' : 'ORDER BY %i ASC, id ASC LIMIT %d OFFSET %d';
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE {$where} {$sort}", array_merge( array( $table ), $args, array( $orderby, $limit, $offset ) ) ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return array(
 			'items' => array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) ),
@@ -389,21 +546,37 @@ class BookingRepository {
 				),
 				ARRAY_A
 			);
-		} else {
-			// All products: one statement, which the blocked_start index serves better than a UNION.
-			// The product filter and the "still out" branch are switched on by 0/1 flags; an unused
-			// IN list gets one dummy value.
-			$out_in = array() !== $out ? $out : array( '' );
-			$rows   = $wpdb->get_results(
+		} elseif ( array() !== $out ) {
+			// All products: the same two disjoint branches. The first is served by blocked_start
+			// (rows still blocked after the window start), the second by status_end (items still
+			// out), so neither reads the whole history before the window.
+			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					'SELECT * FROM %i WHERE ( %d = 0 OR product_id = %d ) AND start_gmt < %s
-					AND ( blocked_until_gmt > %s OR ( %d = 1 AND status IN ( ' . implode( ', ', array_fill( 0, count( $out_in ), '%s' ) ) . ' ) AND blocked_until_gmt <= %s ) )
+					'SELECT * FROM %i WHERE blocked_until_gmt > %s AND start_gmt < %s
+					AND status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )
+					UNION ALL
+					SELECT * FROM %i WHERE status IN ( ' . implode( ', ', array_fill( 0, count( $out ), '%s' ) ) . ' )
+					AND blocked_until_gmt <= %s AND blocked_until_gmt <= %s AND start_gmt < %s
+					ORDER BY product_id, start_gmt, id LIMIT %d',
+					array_merge(
+						array( $table, $this->format( $from ), $this->format( $to ) ),
+						$statuses,
+						array( $table ),
+						$out,
+						array( $this->format( $from ), $this->format( $now ), $this->format( $to ), $limit )
+					)
+				),
+				ARRAY_A
+			);
+		} else {
+			// No status stays blocked after its time (a filter changed them): one branch only.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE ( %d = 0 OR product_id = %d ) AND blocked_until_gmt > %s AND start_gmt < %s
 					AND status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )
 					ORDER BY product_id, start_gmt, id LIMIT %d',
 					array_merge(
-						array( $table, (int) ( $product_id > 0 ), $product_id, $this->format( $to ), $this->format( $from ), (int) ( array() !== $out ) ),
-						$out_in,
-						array( $this->format( $now ) ),
+						array( $table, (int) ( $product_id > 0 ), $product_id, $this->format( $from ), $this->format( $to ) ),
 						$statuses,
 						array( $limit )
 					)
@@ -601,6 +774,21 @@ class BookingRepository {
 	 */
 	public function with_product_lock( int $product_id, callable $callback ) {
 		return $this->with_lock( 'product|' . $product_id, 10, $callback );
+	}
+
+	/**
+	 * Run a callback while holding a lock on the cart holds of one shopper (see
+	 * find_cart_holds()), waiting up to 10 seconds. Take it before a product lock, never inside
+	 * one, so two locks are always taken in the same order (since 1.1.0).
+	 *
+	 * @template T
+	 * @param string        $owner    Owner key of the holds.
+	 * @param callable(): T $callback Work to do under the lock.
+	 * @return T
+	 * @throws \RuntimeException When the lock cannot be taken in time.
+	 */
+	public function with_owner_lock( string $owner, callable $callback ) {
+		return $this->with_lock( 'owner|' . $owner, 10, $callback );
 	}
 
 	/**

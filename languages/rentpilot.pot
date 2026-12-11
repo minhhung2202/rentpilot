@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-11T03:10:34+00:00\n"
+"POT-Creation-Date: 2026-12-11T07:06:43+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.6.0\n"
 "X-Domain: rentpilot\n"
@@ -437,45 +437,45 @@ msgid "This time was not saved: enter it as HH:MM."
 msgstr ""
 
 #. translators: 1: product name, 2: reason.
-#: src/Cart/CartItems.php:236
-#: src/Cart/CartItems.php:285
+#: src/Cart/CartItems.php:247
+#: src/Cart/CartItems.php:296
 #: src/Cart/StoreApi.php:201
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: src/Cart/CartItems.php:519
+#: src/Cart/CartItems.php:529
 msgid "Long rental discount"
 msgstr ""
 
 #. translators: 1: discount percentage, 2: discount amount, such as "-£2".
-#: src/Cart/CartItems.php:521
+#: src/Cart/CartItems.php:531
 msgid "%1$s%% (%2$s)"
 msgstr ""
 
-#: src/Cart/CartItems.php:538
+#: src/Cart/CartItems.php:548
 msgid "Security deposit"
 msgstr ""
 
 #. translators: %s: deposit amount.
-#: src/Cart/CartItems.php:540
+#: src/Cart/CartItems.php:550
 msgid "%s (refundable, added to the totals)"
 msgstr ""
 
 #. translators: %s: amount added to the price, such as "£6".
-#: src/Cart/CartItems.php:555
+#: src/Cart/CartItems.php:565
 #: build/booking-form.js:7
 #: client/booking-form/Summary.js:18
 msgctxt "price surcharge"
 msgid "+%s"
 msgstr ""
 
-#: src/Cart/CartItems.php:617
-#: src/Rental/QuoteService.php:237
+#: src/Cart/CartItems.php:627
+#: src/Rental/QuoteService.php:245
 msgid "This item is not available for the chosen period."
 msgstr ""
 
 #. translators: 1: product name, 2: reason, such as "This item is not available for the chosen period."
-#: src/Cart/CartItems.php:627
+#: src/Cart/CartItems.php:637
 msgid "%1$s was removed from your cart. %2$s"
 msgstr ""
 
@@ -640,30 +640,30 @@ msgstr ""
 msgid "Rentals of at least %s."
 msgstr ""
 
-#: src/Ical/CalendarFeed.php:122
+#: src/Ical/CalendarFeed.php:136
 msgid "Sorry, you are not allowed to change the calendar address of this product."
 msgstr ""
 
-#: src/Ical/CalendarFeed.php:125
+#: src/Ical/CalendarFeed.php:139
 msgid "Save this product as a rental first."
 msgstr ""
 
-#: src/Ical/CalendarFeed.php:170
+#: src/Ical/CalendarFeed.php:184
 msgid "Calendar not found."
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Ical/CalendarFeed.php:283
+#: src/Ical/CalendarFeed.php:297
 msgid "%s: unavailable"
 msgstr ""
 
 #. translators: 1: product name, 2: number of items.
-#: src/Ical/CalendarFeed.php:286
+#: src/Ical/CalendarFeed.php:300
 msgid "%1$s: booked × %2$d"
 msgstr ""
 
 #. translators: %s: product name.
-#: src/Ical/CalendarFeed.php:289
+#: src/Ical/CalendarFeed.php:303
 msgid "%s: booked"
 msgstr ""
 
@@ -1068,36 +1068,36 @@ msgstr ""
 msgid "/ month"
 msgstr ""
 
-#: src/Rental/BookingRules.php:154
+#: src/Rental/BookingRules.php:166
 msgid "The rental period is shorter than the minimum rental length."
 msgstr ""
 
-#: src/Rental/BookingRules.php:157
-msgid "The rental period is longer than the maximum rental length."
-msgstr ""
-
-#: src/Rental/BookingRules.php:163
+#: src/Rental/BookingRules.php:175
 msgid "This start time is too soon. Please choose a later start."
 msgstr ""
 
-#: src/Rental/BookingRules.php:166
+#: src/Rental/BookingRules.php:178
 msgid "This start date is too far ahead."
 msgstr ""
 
-#: src/Rental/BookingRules.php:173
+#: src/Rental/BookingRules.php:185
 msgid "The store is closed on the pickup day."
 msgstr ""
 
-#: src/Rental/BookingRules.php:176
+#: src/Rental/BookingRules.php:188
 msgid "The store is closed on the return day."
 msgstr ""
 
-#: src/Rental/BookingRules.php:179
+#: src/Rental/BookingRules.php:191
 msgid "The pickup time is outside opening hours."
 msgstr ""
 
-#: src/Rental/BookingRules.php:182
+#: src/Rental/BookingRules.php:194
 msgid "The return time is outside opening hours."
+msgstr ""
+
+#: src/Rental/BookingRules.php:208
+msgid "The rental period is longer than the maximum rental length."
 msgstr ""
 
 #. translators: %s: extra name, such as "Helmet".
@@ -1112,7 +1112,14 @@ msgid_plural "%1$s: only %2$d are left for the chosen period."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Rental/HoldService.php:441
+#. translators: %d: most rentals one cart may hold.
+#: src/Rental/HoldService.php:261
+msgid "Your cart can hold %d rental at a time. Please check out or remove a rental first."
+msgid_plural "Your cart can hold %d rentals at a time. Please check out or remove a rental first."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Rental/HoldService.php:575
 msgid "We could not reserve this rental right now. Please try again in a moment."
 msgstr ""
 
@@ -1156,20 +1163,20 @@ msgstr ""
 msgid "The time cannot be in the future."
 msgstr ""
 
-#: src/Rental/QuoteService.php:71
+#: src/Rental/QuoteService.php:73
 msgid "Please choose a valid rental period."
 msgstr ""
 
-#: src/Rental/QuoteService.php:79
+#: src/Rental/QuoteService.php:87
 msgid "Please choose a quantity of at least 1."
 msgstr ""
 
-#: src/Rental/QuoteService.php:93
+#: src/Rental/QuoteService.php:101
 msgid "This item has no rental price yet."
 msgstr ""
 
 #. translators: %d: number of items still free for the chosen period.
-#: src/Rental/QuoteService.php:239
+#: src/Rental/QuoteService.php:247
 msgid "Only %d item is available for the chosen period."
 msgid_plural "Only %d items are available for the chosen period."
 msgstr[0] ""
@@ -1188,7 +1195,7 @@ msgstr ""
 msgid "This product is not rented by the hour."
 msgstr ""
 
-#: src/Rest/BookingController.php:488
+#: src/Rest/BookingController.php:515
 msgid "Please send valid return times."
 msgstr ""
 

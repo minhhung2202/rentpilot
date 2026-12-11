@@ -19,6 +19,17 @@ defined( 'ABSPATH' ) || exit;
 class HoldService {
 
 	/**
+	 * Source of cart holds; their source UID is the owner key of the shopper's session (since 1.1.0).
+	 */
+	const CART_SOURCE = 'cart';
+
+	/**
+	 * Seconds after its last change before a hold no cart line refers to is released: a request
+	 * that is still adding its line has that long to save the cart (since 1.1.0).
+	 */
+	const ORPHAN_SECONDS = 300;
+
+	/**
 	 * Bookings storage.
 	 *
 	 * @var BookingRepository
@@ -90,13 +101,14 @@ class HoldService {
 	 * @param int                  $booking_id The cart line's current booking, 0 for none.
 	 * @param \DateTimeImmutable   $now        Current time.
 	 * @param string[]             $extras     Extra keys of the line; required extras are always added (since 1.1.0).
+	 * @param string               $owner      Owner key of the shopper's cart, written on the hold; empty for none (since 1.1.0).
 	 * @return HoldResult
 	 */
-	public function hold( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, int $booking_id, \DateTimeImmutable $now, array $extras = array() ): HoldResult {
+	public function hold( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, int $booking_id, \DateTimeImmutable $now, array $extras = array(), string $owner = '' ): HoldResult {
 		try {
 			return $this->bookings->with_product_lock(
 				$product_id,
-				function () use ( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras ): HoldResult {
+				function () use ( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras, $owner ): HoldResult {
 					$current = $this->line_booking( $booking_id, $product_id );
 					$result  = $this->quotes->quote( $product_id, $settings, $rules, $start, $end, $qty, $now, null === $current ? 0 : $current->id, $extras );
 					$period  = $result->period();
@@ -122,6 +134,8 @@ class HoldService {
 					$booking->qty           = $qty;
 					$booking->extras        = $result->extras();
 					$booking->hold_expires  = $now->modify( '+' . self::hold_minutes() . ' minutes' );
+					$booking->source        = '' === $owner ? '' : self::CART_SOURCE;
+					$booking->source_uid    = $owner;
 
 					if ( ! $this->save( $booking ) ) {
 						return new HoldResult( $result, null, array( 'hold_failed' => self::busy_message() ) );
@@ -132,6 +146,123 @@ class HoldService {
 		} catch ( \RuntimeException $e ) {
 			return new HoldResult( new QuoteResult( null, null, array() ), null, array( 'busy' => self::busy_message() ) );
 		}
+	}
+
+	/**
+	 * Check a rental and hold it for a shopper's cart, which may hold at most `$max` rentals. The
+	 * count is read from the bookings table under a lock on the shopper, so parallel requests of
+	 * one session cannot pass it. A line that already has its hold (or an unpaid reservation) is
+	 * renewed without counting. Holds of the shopper that no cart line refers to are released
+	 * first (see release_orphans()).
+	 *
+	 * Without an owner key (no session), only the cart lines are counted.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string               $owner      Owner key of the shopper's cart, empty for none.
+	 * @param int                  $max        Most rentals the cart may hold.
+	 * @param int[]                $line_holds Hold IDs of the cart's rental lines.
+	 * @param int                  $product_id Product ID.
+	 * @param array<string, mixed> $settings   Rental settings.
+	 * @param BookingRules         $rules      Booking rules of the product.
+	 * @param string               $start      Start input.
+	 * @param string               $end        End input.
+	 * @param int                  $qty        Quantity.
+	 * @param int                  $booking_id The line's current booking, 0 for a new line.
+	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param string[]             $extras     Extra keys of the line.
+	 * @return HoldResult
+	 */
+	public function hold_in_cart( string $owner, int $max, array $line_holds, int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, int $booking_id, \DateTimeImmutable $now, array $extras = array() ): HoldResult {
+		$line_holds = array_map( 'intval', $line_holds );
+		$max        = max( 1, $max );
+		if ( '' === $owner ) {
+			$held = count( array_diff( array_unique( array_filter( $line_holds ) ), array( $booking_id ) ) );
+			if ( null === $this->line_booking( $booking_id, $product_id ) && $held >= $max ) {
+				return self::too_many( $max );
+			}
+			return $this->hold( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras );
+		}
+
+		try {
+			// Lock order: the shopper first, then (inside hold()) the product.
+			return $this->bookings->with_owner_lock(
+				$owner,
+				function () use ( $owner, $max, $line_holds, $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras ): HoldResult {
+					$this->release_orphans( $owner, array_merge( $line_holds, array( $booking_id ) ), $now );
+					$live = 0;
+					foreach ( $this->bookings->find_cart_holds( self::CART_SOURCE, $owner ) as $held ) {
+						if ( $held->id !== $booking_id && null !== $held->hold_expires && $held->hold_expires > $now ) {
+							++$live;
+						}
+					}
+					if ( null === $this->line_booking( $booking_id, $product_id ) && $live >= $max ) {
+						return self::too_many( $max );
+					}
+					return $this->hold( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras, $owner );
+				}
+			);
+		} catch ( \RuntimeException $e ) {
+			return new HoldResult( new QuoteResult( null, null, array() ), null, array( 'busy' => self::busy_message() ) );
+		}
+	}
+
+	/**
+	 * Release the holds of a shopper that no cart line refers to, such as the hold of a request
+	 * whose cart was overwritten by a parallel request of the same session. Holds changed in the
+	 * last ORPHAN_SECONDS are kept: their request may still be saving its cart line.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string             $owner Owner key of the shopper's cart.
+	 * @param int[]              $keep  Hold IDs the cart refers to.
+	 * @param \DateTimeImmutable $now   Current time.
+	 * @return int Holds released.
+	 */
+	public function release_orphans( string $owner, array $keep, \DateTimeImmutable $now ): int {
+		if ( '' === $owner ) {
+			return 0;
+		}
+		$keep     = array_map( 'intval', $keep );
+		$before   = $now->modify( '-' . self::ORPHAN_SECONDS . ' seconds' );
+		$released = 0;
+		foreach ( $this->bookings->find_cart_holds( self::CART_SOURCE, $owner ) as $held ) {
+			if ( ! in_array( $held->id, $keep, true ) && ( null === $held->updated || $held->updated <= $before ) && $this->bookings->delete_hold( $held->id ) ) {
+				++$released;
+			}
+		}
+		return $released;
+	}
+
+	/**
+	 * Owner key of a shopper's session, written on their cart holds: a hash, so the session key
+	 * itself is not stored (since 1.1.0).
+	 *
+	 * @param string $session_key WooCommerce session (customer) key.
+	 * @return string Empty for an empty key.
+	 */
+	public static function owner_key( string $session_key ): string {
+		return '' === $session_key ? '' : substr( hash( 'sha256', 'rentpilot-cart|' . $session_key ), 0, 40 );
+	}
+
+	/**
+	 * Result for a cart that already holds the most rentals it may.
+	 *
+	 * @param int $max Most rentals.
+	 * @return HoldResult
+	 */
+	private static function too_many( int $max ): HoldResult {
+		return new HoldResult(
+			new QuoteResult( null, null, array() ),
+			null,
+			array(
+				'too_many' => sprintf(
+					/* translators: %d: most rentals one cart may hold. */
+					_n( 'Your cart can hold %d rental at a time. Please check out or remove a rental first.', 'Your cart can hold %d rentals at a time. Please check out or remove a rental first.', $max, 'rentpilot' ),
+					$max
+				),
+			)
+		);
 	}
 
 	/**
@@ -240,6 +371,9 @@ class HoldService {
 				$booking->end           = $period->end();
 				$booking->blocked_until = $period->blocked_until( $buffer );
 				$booking->hold_expires  = null;
+				// An order's rental is no longer a cart hold of a shopper.
+				$booking->source     = '';
+				$booking->source_uid = '';
 
 				return $this->save( $booking ) ? $booking : null;
 			}

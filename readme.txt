@@ -78,7 +78,11 @@ Yes. RentPilot declares compatibility with the Cart and Checkout blocks and with
 
 = How long does a cart keep a rental? =
 
-As long as WooCommerce's "Hold stock (minutes)" setting under WooCommerce › Settings › Products › Inventory, or 60 minutes when it is empty. Developers can change it with the `rentpilot_hold_minutes` filter.
+As long as WooCommerce's "Hold stock (minutes)" setting under WooCommerce › Settings › Products › Inventory, or 60 minutes when it is empty, counted from the customer's last visit. Developers can change it with the `rentpilot_hold_minutes` filter.
+
+= How many rentals can one cart hold? =
+
+Five at a time. Each rental in a cart keeps its items from other customers while the cart holds it, so a sixth rental is refused with a message until the customer checks out or removes one. Developers can change the number with the `rentpilot_max_holds_per_session` filter, for example `add_filter( 'rentpilot_max_holds_per_session', function () { return 10; } );`.
 
 = What is a missed pickup? =
 
@@ -116,6 +120,11 @@ Rental data is kept unless you enable "Remove data on deletion" under WooCommerc
 * Added - Blocked dates without an order (status "Blocked", with a source) in the bookings table, shown in the Rentals list, and the `rentpilot_product_panel_calendar` action, `rentpilot_booking_source_label` and `rentpilot_ical_feed_events` filters.
 * Added - "Copy address" and "Reset address" buttons next to the product's calendar address in the Rental tab; a new address works right away, without updating the product.
 * Added - The calendar address leaves out dates blocked by imported calendars, so they are not sent back to where they came from (the `rentpilot_ical_feed_include_blocked` filter adds them), and answers "not found" while the product is in the trash.
+* Fix - A rental period that breaks the booking rules is no longer priced, and a period far longer than the product can be rented for is refused at once with an error, so a request with an absurd return date cannot tie up the server.
+* Fix - Imported calendar rows are read without a row limit and written in a few statements (`find_all_by_source()`, `insert_many()`, `delete_many()` and `transaction()` in the bookings repository).
+* Fix - A duplicated rental product gets its own calendar address instead of sharing the original's.
+* Fix - A cart holds at most 5 rentals at a time (`rentpilot_max_holds_per_session` filter), so one shopper cannot block a whole stock, also when one session adds rentals in parallel requests; holds no cart line refers to are released.
+* Tweak - The Rentals list counts its rows from the status indexes, and the all-products calendar window no longer reads the whole booking history.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
