@@ -111,8 +111,8 @@ done < <(find "$STAGE" -type f -name '*.php' -print0)
 [ "$LINT_ERRORS" -eq 0 ] || die "PHP syntax errors found."
 
 while IFS= read -r -d '' d; do
-	[ -f "$d/index.php" ] || warn "No index.php in ${d#"$STAGE"/} (W6)."
-done < <(find "$STAGE" -mindepth 1 -type d -print0)
+	[ -f "$d/index.php" ] || warn "No index.php in ${d#"$STAGE"}/ (W6)."
+done < <(find "$STAGE" -type d -print0)
 
 FOUND=""
 for name in "${FORBIDDEN[@]}"; do
