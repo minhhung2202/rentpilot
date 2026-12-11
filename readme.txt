@@ -88,6 +88,10 @@ A rental whose end has passed while no pickup was recorded, in an order that is 
 
 A week is 7 days and a month is 30 days. A week or month that has started is charged in full at the weekly or monthly price, when that is cheaper than the daily price.
 
+= How are hours counted when the clocks change? =
+
+Hourly rentals are charged by the clock times shown in the booking, in your store's time zone. A rental from 00:00 to 03:00 is charged as 3 hours, also on the night the clocks go forward or back.
+
 = How do I see my rentals in Google Calendar? =
 
 Edit the rental product and copy the "Calendar address (iCal)" from the Calendar sync group of the Rental tab with the "Copy address" button. In Google Calendar, open Other calendars › + › From URL and paste it. Google refreshes subscribed calendars on its own schedule, often every few hours, so new rentals can take a while to show there. Keep the address private: anyone who has it can see the booked dates.
