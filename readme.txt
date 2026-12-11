@@ -33,7 +33,7 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 **Calendar sync**
 
 * Each rental product has a private calendar address (iCal) to add to Google Calendar, Outlook, Apple Calendar or another booking site such as Airbnb, so they show when the item is booked. It lists the booked dates and the product name only, never customer details.
-* A new address can be made at any time from the product's Rental tab; the old one then stops working.
+* The "Reset address" button in the product's Rental tab makes a new address at any time; the old one then stops working.
 
 **Pickup and return**
 
@@ -90,7 +90,7 @@ A week is 7 days and a month is 30 days. A week or month that has started is cha
 
 = How do I see my rentals in Google Calendar? =
 
-Edit the rental product and copy the "Calendar address (iCal)" from the Calendar sync group of the Rental tab. In Google Calendar, open Other calendars › + › From URL and paste it. Google refreshes subscribed calendars on its own schedule, often every few hours, so new rentals can take a while to show there. Keep the address private: anyone who has it can see the booked dates.
+Edit the rental product and copy the "Calendar address (iCal)" from the Calendar sync group of the Rental tab with the "Copy address" button. In Google Calendar, open Other calendars › + › From URL and paste it. Google refreshes subscribed calendars on its own schedule, often every few hours, so new rentals can take a while to show there. Keep the address private: anyone who has it can see the booked dates.
 
 = What happens to my data if I delete the plugin? =
 
@@ -110,6 +110,7 @@ Rental data is kept unless you enable "Remove data on deletion" under WooCommerc
 * Fix - The booking form shows the right return day for an hourly rental that ends at midnight after a later return day.
 * Added - A private iCal calendar address per rental product, with the booked dates and no customer details, that can be renewed from the Rental tab.
 * Added - Blocked dates without an order (status "Blocked", with a source) in the bookings table, shown in the Rentals list, and the `rentpilot_product_panel_calendar` action, `rentpilot_booking_source_label` and `rentpilot_ical_feed_events` filters.
+* Added - "Copy address" and "Reset address" buttons next to the product's calendar address in the Rental tab; a new address works right away, without updating the product.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.

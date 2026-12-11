@@ -12,6 +12,7 @@
 * Fix - The booking form shows the right return day for an hourly rental that ends at midnight after a later return day.
 * Added - A private iCal calendar address per rental product, with the booked dates and no customer details, that can be renewed from the Rental tab.
 * Added - Blocked dates without an order (status "Blocked", with a source) in the bookings table, shown in the Rentals list, and the `rentpilot_product_panel_calendar` action, `rentpilot_booking_source_label` and `rentpilot_ical_feed_events` filters.
+* Added - "Copy address" and "Reset address" buttons next to the product's calendar address in the Rental tab; a new address works right away, without updating the product.
 
 2026-12-08 - version 1.0.0
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
