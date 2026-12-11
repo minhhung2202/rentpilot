@@ -168,7 +168,19 @@ final class ProductPanel {
 		}
 
 		wp_enqueue_style( 'rentpilot-admin-product', RENTPILOT_URL . 'assets/css/admin-product.css', array( 'woocommerce_admin_styles' ), RENTPILOT_VERSION );
-		wp_enqueue_script( 'rentpilot-admin-product', RENTPILOT_URL . 'assets/js/admin-product.js', array( 'jquery', 'wc-admin-product-meta-boxes' ), RENTPILOT_VERSION, true );
+		wp_enqueue_script( 'rentpilot-admin-product', RENTPILOT_URL . 'assets/js/admin-product.js', array( 'jquery', 'wc-admin-product-meta-boxes', 'clipboard', 'wp-a11y', 'wp-api-fetch' ), RENTPILOT_VERSION, true );
+		wp_localize_script(
+			'rentpilot-admin-product',
+			'rentpilotProductPanel',
+			array(
+				'messages' => array(
+					'copied'       => __( 'Copied!', 'rentpilot' ),
+					'resetConfirm' => __( 'Make a new address? The current one stops working, so calendars that use it must be updated.', 'rentpilot' ),
+					'resetDone'    => __( 'New address made. Update it in your calendars.', 'rentpilot' ),
+					'failed'       => __( 'The request failed. Reload the page and try again.', 'rentpilot' ),
+				),
+			)
+		);
 	}
 
 	/**
