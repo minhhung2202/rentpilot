@@ -225,7 +225,7 @@ class BookingRepository {
 			}
 			// The column list and the tuples hold only %i, %d, %s and NULL: every value is a placeholder.
 			$sql    = 'INSERT INTO %i ( ' . implode( ', ', array_fill( 0, count( $columns ), '%i' ) ) . ' ) VALUES ' . implode( ', ', $tuples );
-			$result = $wpdb->query( $wpdb->prepare( $sql, array_merge( array( Schema::bookings_table() ), $columns, $values ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Built from placeholders only, see above.
+			$result = $wpdb->query( $wpdb->prepare( $sql, array_merge( array( Schema::bookings_table() ), $columns, $values ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Built from placeholders only, see above.
 			if ( false === $result ) {
 				throw new \RuntimeException( 'Could not insert the bookings.' );
 			}
@@ -486,7 +486,7 @@ class BookingRepository {
 		$offset  = max( 0, (int) ( $query['offset'] ?? 0 ) );
 		$table   = Schema::bookings_table();
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where holds only the fixed clauses above; every value is a placeholder.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where holds only the fixed clauses above; every value is a placeholder.
 		$total = isset( $query['total'] ) && is_int( $query['total'] )
 			? max( 0, $query['total'] )
 			: (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where}", array_merge( array( $table ), $args ) ) );
@@ -495,7 +495,7 @@ class BookingRepository {
 		// direction has its own fixed clause.
 		$sort = $desc ? 'ORDER BY %i DESC, id DESC LIMIT %d OFFSET %d' : 'ORDER BY %i ASC, id ASC LIMIT %d OFFSET %d';
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE {$where} {$sort}", array_merge( array( $table ), $args, array( $orderby, $limit, $offset ) ) ), ARRAY_A );
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		return array(
 			'items' => array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) ),
