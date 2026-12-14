@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
  * Thrown by PeriodFactory::from_input() when a period is longer than the limit it was given, so
  * an absurd end date is refused before it is checked or priced.
  *
- * @since 1.1.0
+ * @since 1.0.1
  */
 final class PeriodTooLongException extends \InvalidArgumentException {
 }

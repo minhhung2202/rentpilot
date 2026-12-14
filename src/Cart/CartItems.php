@@ -36,7 +36,7 @@ final class CartItems {
 	const MAX_HOLDS = 5;
 
 	/**
-	 * Session key: when holds no cart line refers to were last released (since 1.1.0).
+	 * Session key: when holds no cart line refers to were last released (since 1.0.1).
 	 */
 	const ORPHANS_CHECKED = 'rentpilot_orphans_checked';
 
@@ -695,7 +695,7 @@ final class CartItems {
 
 	/**
 	 * Most rentals one cart may hold at a time. Each rental in a cart keeps its items from other
-	 * customers until the hold expires, so one shopper cannot block a whole stock (since 1.1.0).
+	 * customers until the hold expires, so one shopper cannot block a whole stock (since 1.0.1).
 	 *
 	 * @return int
 	 */
@@ -704,7 +704,7 @@ final class CartItems {
 		 * Filters how many rentals (cart lines) one cart, that is one shopper's session, may hold
 		 * at a time. Adding one more shows an error and holds nothing.
 		 *
-		 * @since 1.1.0
+		 * @since 1.0.1
 		 *
 		 * @param int $rentals Rentals. Default 5.
 		 */
@@ -712,7 +712,7 @@ final class CartItems {
 	}
 
 	/**
-	 * Owner key of the current shopper's session, written on their cart holds (since 1.1.0).
+	 * Owner key of the current shopper's session, written on their cart holds (since 1.0.1).
 	 *
 	 * @return string Empty without a session.
 	 */

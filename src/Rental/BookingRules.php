@@ -117,7 +117,7 @@ final class BookingRules {
 	/**
 	 * Longest period worth reading from a request, in minutes: the booking window plus the longest
 	 * allowed rental, and never more than PeriodFactory::MAX_DAYS. Anything longer can never be
-	 * booked, so it is refused before it is checked or priced (since 1.1.0).
+	 * booked, so it is refused before it is checked or priced (since 1.0.1).
 	 *
 	 * @param array<string, mixed> $settings Rental settings.
 	 * @return int
@@ -200,7 +200,7 @@ final class BookingRules {
 	/**
 	 * Message for a period longer than the maximum rental length.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.1
 	 *
 	 * @return string
 	 */
