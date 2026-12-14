@@ -242,4 +242,118 @@ final class HoldServiceTest extends TestCase {
 
 		$this->assertFalse( $this->service()->restore( $cancelled[0], $this->settings(), $this->now() ) );
 	}
+
+	/**
+	 * Add one rental to a shopper's cart as a request does: the cart lines it sees and the
+	 * line's own hold (0 for a new line).
+	 *
+	 * @param string $owner      Owner key.
+	 * @param int[]  $line_holds Hold IDs of the cart lines the request sees.
+	 * @param int    $booking_id The line's hold.
+	 * @param string $now        Local time.
+	 * @return \RentPilot\Rental\HoldResult
+	 */
+	private function add( string $owner, array $line_holds, int $booking_id = 0, string $now = '2026-12-01 10:00' ): \RentPilot\Rental\HoldResult {
+		$settings                = $this->settings();
+		$settings['units']       = 50;
+		$this->repository->clock = $this->now( $now );
+		return $this->service()->hold_in_cart( $owner, 5, $line_holds, self::PRODUCT, $settings, $this->rules(), '2026-12-10', '2026-12-12', 1, $booking_id, $this->now( $now ) );
+	}
+
+	/**
+	 * Parallel requests of one session each see an empty cart (the session is saved last-write
+	 * wins), yet the shopper ends with no more than five holds.
+	 */
+	public function test_parallel_adds_stop_at_the_cap(): void {
+		$owner = HoldService::owner_key( 'session-1' );
+		$held  = 0;
+		for ( $i = 0; $i < 10; $i++ ) {
+			$result = $this->add( $owner, array() );
+			if ( $result->is_held() ) {
+				++$held;
+			} else {
+				$this->assertArrayHasKey( 'too_many', $result->errors() );
+			}
+		}
+		$this->assertSame( 5, $held );
+		$this->assertCount( 5, $this->repository->find_cart_holds( HoldService::CART_SOURCE, $owner ) );
+
+		// Another shopper is not affected.
+		$this->assertTrue( $this->add( HoldService::owner_key( 'session-2' ), array() )->is_held() );
+	}
+
+	/**
+	 * A line that already has its hold is renewed at the cap; a new one is refused.
+	 */
+	public function test_cart_lines_are_renewed_at_the_cap(): void {
+		$owner = HoldService::owner_key( 'session-1' );
+		$ids   = array();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$booking = $this->add( $owner, $ids )->booking();
+			$this->assertNotNull( $booking );
+			$ids[] = $booking->id;
+		}
+		$renewed = $this->add( $owner, $ids, $ids[2], '2026-12-01 10:05' )->booking();
+		$this->assertNotNull( $renewed );
+		$this->assertSame( $ids[2], $renewed->id );
+		$this->assertArrayHasKey( 'too_many', $this->add( $owner, $ids, 0, '2026-12-01 10:05' )->errors() );
+	}
+
+	/**
+	 * Holds no cart line refers to are released once the grace time has passed, and only then.
+	 */
+	public function test_orphans_are_released_after_the_grace_time(): void {
+		$owner = HoldService::owner_key( 'session-1' );
+		$ids   = array();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$ids[] = (int) $this->add( $owner, array() )->booking()->id;
+		}
+		$kept = array( $ids[0], $ids[1] );
+
+		$this->assertSame( 0, $this->service()->release_orphans( $owner, $kept, $this->now( '2026-12-01 10:04' ) ) );
+		$this->assertSame( 3, $this->service()->release_orphans( $owner, $kept, $this->now( '2026-12-01 10:05' ) ) );
+		$this->assertSame( $kept, array_keys( $this->repository->rows ) );
+
+		// The cart (two lines) can take three more rentals.
+		for ( $i = 0; $i < 3; $i++ ) {
+			$kept[] = (int) $this->add( $owner, $kept, 0, '2026-12-01 10:06' )->booking()->id;
+		}
+		$this->assertArrayHasKey( 'too_many', $this->add( $owner, $kept, 0, '2026-12-01 10:06' )->errors() );
+	}
+
+	/**
+	 * A cart hold becomes an order's rental: it no longer counts for the shopper.
+	 */
+	public function test_reserved_hold_leaves_the_cart(): void {
+		$owner   = HoldService::owner_key( 'session-1' );
+		$booking = $this->add( $owner, array() )->booking();
+		$this->assertNotNull( $booking );
+		$this->assertSame( HoldService::CART_SOURCE, $booking->source );
+
+		$reserved = $this->reserve( $booking->id, 900 );
+		$this->assertNotNull( $reserved );
+		$this->assertSame( '', $this->repository->rows[ $booking->id ]->source );
+		$this->assertSame( '', $this->repository->rows[ $booking->id ]->source_uid );
+		$this->assertCount( 0, $this->repository->find_cart_holds( HoldService::CART_SOURCE, $owner ) );
+	}
+
+	/**
+	 * Without a session the cart lines are counted, and the hold carries no owner.
+	 */
+	public function test_without_a_session_cart_lines_are_counted(): void {
+		$this->assertArrayHasKey( 'too_many', $this->add( '', array( 1, 2, 3, 4, 5 ) )->errors() );
+		$booking = $this->add( '', array( 1, 2, 3, 4 ) )->booking();
+		$this->assertNotNull( $booking );
+		$this->assertSame( '', $booking->source );
+	}
+
+	/**
+	 * The owner key does not store the session key.
+	 */
+	public function test_owner_key(): void {
+		$this->assertSame( '', HoldService::owner_key( '' ) );
+		$this->assertSame( 40, strlen( HoldService::owner_key( 't_abc' ) ) );
+		$this->assertStringNotContainsString( 't_abc', HoldService::owner_key( 't_abc' ) );
+		$this->assertNotSame( HoldService::owner_key( 'a' ), HoldService::owner_key( 'b' ) );
+	}
 }

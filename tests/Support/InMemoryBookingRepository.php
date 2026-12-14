@@ -23,6 +23,13 @@ class InMemoryBookingRepository extends BookingRepository {
 	public $rows = array();
 
 	/**
+	 * Time written as the last change of inserted and updated rows; null keeps the row's own.
+	 *
+	 * @var \DateTimeImmutable|null
+	 */
+	public $clock = null;
+
+	/**
 	 * Next ID.
 	 *
 	 * @var int
@@ -37,6 +44,7 @@ class InMemoryBookingRepository extends BookingRepository {
 	 */
 	public function insert( Booking $booking ): int {
 		$booking->id                = $this->next++;
+		$booking->updated           = $this->clock ?? $booking->updated;
 		$this->rows[ $booking->id ] = clone $booking;
 		return $booking->id;
 	}
@@ -51,6 +59,7 @@ class InMemoryBookingRepository extends BookingRepository {
 		if ( ! isset( $this->rows[ $booking->id ] ) ) {
 			return false;
 		}
+		$booking->updated           = $this->clock ?? $booking->updated;
 		$this->rows[ $booking->id ] = clone $booking;
 		return true;
 	}
@@ -162,6 +171,35 @@ class InMemoryBookingRepository extends BookingRepository {
 	public function with_product_lock( int $product_id, callable $callback ) {
 		unset( $product_id );
 		return $callback();
+	}
+
+	/**
+	 * Run a callback "locked" on a shopper (no locking needed in memory).
+	 *
+	 * @param string   $owner    Owner key.
+	 * @param callable $callback Callback.
+	 * @return mixed
+	 */
+	public function with_owner_lock( string $owner, callable $callback ) {
+		unset( $owner );
+		return $callback();
+	}
+
+	/**
+	 * Cart holds of one shopper, in ID order.
+	 *
+	 * @param string $source Source of cart holds.
+	 * @param string $owner  Owner key.
+	 * @return Booking[]
+	 */
+	public function find_cart_holds( string $source, string $owner ): array {
+		$found = array();
+		foreach ( $this->rows as $row ) {
+			if ( '' !== $owner && $row->source === $source && $row->source_uid === $owner && Booking::STATUS_HOLD === $row->status ) {
+				$found[] = clone $row;
+			}
+		}
+		return $found;
 	}
 
 	/**

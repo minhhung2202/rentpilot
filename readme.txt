@@ -72,7 +72,11 @@ Yes. RentPilot declares compatibility with the Cart and Checkout blocks and with
 
 = How long does a cart keep a rental? =
 
-As long as WooCommerce's "Hold stock (minutes)" setting under WooCommerce › Settings › Products › Inventory, or 60 minutes when it is empty. Developers can change it with the `rentpilot_hold_minutes` filter.
+As long as WooCommerce's "Hold stock (minutes)" setting under WooCommerce › Settings › Products › Inventory, or 60 minutes when it is empty, counted from the customer's last visit. Developers can change it with the `rentpilot_hold_minutes` filter.
+
+= How many rentals can one cart hold? =
+
+Five at a time. Each rental in a cart keeps its items from other customers while the cart holds it, so a sixth rental is refused with a message until the customer checks out or removes one. Developers can change the number with the `rentpilot_max_holds_per_session` filter, for example `add_filter( 'rentpilot_max_holds_per_session', function () { return 10; } );`.
 
 = What is a missed pickup? =
 
