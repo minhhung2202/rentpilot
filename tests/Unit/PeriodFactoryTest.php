@@ -9,6 +9,7 @@ namespace RentPilot\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use RentPilot\Rental\PeriodFactory;
+use RentPilot\Rental\PeriodTooLongException;
 
 /**
  * Tests for PeriodFactory and RentalPeriod.
@@ -117,5 +118,28 @@ final class PeriodFactoryTest extends TestCase {
 		} else {
 			$this->factory()->from_times( $start, $end );
 		}
+	}
+
+	/**
+	 * A period longer than the limit is refused; without a limit, the five-year ceiling applies.
+	 */
+	public function test_too_long_input_throws(): void {
+		$factory  = new PeriodFactory( new \DateTimeZone( 'UTC' ) );
+		$settings = array( 'pricing' => array( 'base_unit' => 'day' ) );
+
+		$this->assertSame( 10 * 1440, $factory->from_input( $settings, '2026-12-01', '2026-12-10', 10 * 1440 )->minutes() );
+
+		$refused = 0;
+		foreach ( array( array( '2026-12-01', '2026-12-11', 10 * 1440 ), array( '2026-12-01', '9999-12-30', PHP_INT_MAX ) ) as $case ) {
+			try {
+				$factory->from_input( $settings, $case[0], $case[1], $case[2] );
+			} catch ( PeriodTooLongException $e ) {
+				++$refused;
+			}
+		}
+		$this->assertSame( 2, $refused );
+
+		$this->expectException( PeriodTooLongException::class );
+		$factory->from_input( $settings, '2026-12-01', '2031-12-31' );
 	}
 }

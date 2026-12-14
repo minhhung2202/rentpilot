@@ -15,13 +15,17 @@ defined( 'ABSPATH' ) || exit;
  * Bookings live in their own table rather than in post meta: availability checks
  * run date-range overlap queries per product on every product page and add to cart,
  * which need a composite index on (product, start, end) that post meta cannot offer.
+ *
+ * The `source` and `source_uid` columns (since schema 6) mark rows that do not come from an order:
+ * a cart hold has the source `cart` and the owner key of the shopper's session as its source UID,
+ * so the holds of one cart can be counted and released.
  */
 final class Schema {
 
 	/**
 	 * Bump when the table definitions below change; the installer then runs dbDelta again.
 	 */
-	const DB_VERSION = '5';
+	const DB_VERSION = '6';
 
 	/**
 	 * Option holding the installed schema version.
@@ -77,6 +81,8 @@ final class Schema {
 			returned_gmt datetime DEFAULT NULL,
 			created_gmt datetime NOT NULL,
 			updated_gmt datetime NOT NULL,
+			source varchar(20) NOT NULL DEFAULT '',
+			source_uid varchar(191) NOT NULL DEFAULT '',
 			PRIMARY KEY  (id),
 			KEY product_period (product_id,start_gmt,blocked_until_gmt),
 			KEY product_blocked (product_id,blocked_until_gmt),
@@ -86,7 +92,8 @@ final class Schema {
 			KEY status_start (status,start_gmt),
 			KEY start_blocked (start_gmt,blocked_until_gmt),
 			KEY blocked_start (blocked_until_gmt,start_gmt),
-			KEY status_order (status,order_id)
+			KEY status_order (status,order_id),
+			KEY source_product (source,product_id)
 			) {$collate};"
 		);
 

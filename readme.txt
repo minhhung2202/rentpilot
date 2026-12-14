@@ -6,13 +6,15 @@ Tested up to: 7.2
 Requires PHP: 7.4
 WC requires at least: 11.2
 WC tested up to: 11.3
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
 Rent products by the hour, day, week or month, with live prices, availability by units and pickup and return tracking.
 
 == Description ==
+
+Run a rental shop on WooCommerce: cameras, bikes, tools, camping gear, party equipment or anything else you hire out by the hour, day, week or month.
 
 RentPilot turns WooCommerce products into rentable items. Customers pick a rental period, see the price update instantly and check out with the regular WooCommerce cart and checkout, including the Cart and Checkout blocks. The store then follows each rental from pickup to return in the order screen.
 
@@ -72,7 +74,11 @@ Yes. RentPilot declares compatibility with the Cart and Checkout blocks and with
 
 = How long does a cart keep a rental? =
 
-As long as WooCommerce's "Hold stock (minutes)" setting under WooCommerce › Settings › Products › Inventory, or 60 minutes when it is empty. Developers can change it with the `rentpilot_hold_minutes` filter.
+As long as WooCommerce's "Hold stock (minutes)" setting under WooCommerce › Settings › Products › Inventory, or 60 minutes when it is empty, counted from the customer's last visit. Developers can change it with the `rentpilot_hold_minutes` filter.
+
+= How many rentals can one cart hold? =
+
+Five at a time. Each rental in a cart keeps its items from other customers while the cart holds it, so a sixth rental is refused with a message until the customer checks out or removes one. Developers can change the number with the `rentpilot_max_holds_per_session` filter, for example `add_filter( 'rentpilot_max_holds_per_session', function () { return 10; } );`.
 
 = What is a missed pickup? =
 
@@ -82,11 +88,36 @@ A rental whose end has passed while no pickup was recorded, in an order that is 
 
 A week is 7 days and a month is 30 days. A week or month that has started is charged in full at the weekly or monthly price, when that is cheaper than the daily price.
 
+= How are hours counted when the clocks change? =
+
+Hourly rentals are charged by the clock times shown in the booking, in your store's time zone. A rental from 00:00 to 03:00 is charged as 3 hours, also on the night the clocks go forward or back.
+
 = What happens to my data if I delete the plugin? =
 
 Rental data is kept unless you enable "Remove data on deletion" under WooCommerce › Settings › Products › Rentals. Then deleting the plugin removes all bookings, the rental settings of products, the rental details stored on orders and the RentPilot settings.
 
+== Screenshots ==
+
+1. Hourly rental: a starting package and the cheapest price for each length.
+2. Daily rental: pick the dates and see the price at once.
+3. The rental period in the cart; works with the Cart and Checkout blocks.
+4. Rental tab of the product: prices and booking rules.
+5. Store opening days, hours and closed dates.
+6. WooCommerce › Rentals: every rental with status filters and today's pickups and returns.
+7. Mark a rental as picked up from the order screen.
+8. A missed pickup, with the choice to record it or cancel the rental.
+9. An overdue rental, ready to be marked as returned.
+10. The Rentals tab in My Account.
+
 == Changelog ==
+
+= 1.0.1 =
+* Security - A rental period far longer than the product can be rented for is refused at once with an error, before it is checked or priced.
+* Security - A cart holds at most 5 rentals at a time (`rentpilot_max_holds_per_session` filter), so one shopper cannot block a whole stock, also when one session adds rentals in parallel requests; holds no cart line refers to are released.
+* Fix - A rental period that breaks the booking rules is no longer priced.
+* Tweak - The Rentals list counts its rows from the status indexes, and the all-products calendar window no longer reads the whole booking history.
+* Tweak - The plugin folder has an index.php like its subfolders.
+* Dev - Bookings table schema 6: `source` and `source_uid` columns mark cart holds of a shopper's session.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.

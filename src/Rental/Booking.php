@@ -106,6 +106,22 @@ final class Booking {
 	public $qty = 1;
 
 	/**
+	 * Where a row comes from when that is not an order, such as `cart` for a shopper's cart hold;
+	 * empty for rentals (since 1.0.1).
+	 *
+	 * @var string
+	 */
+	public $source = '';
+
+	/**
+	 * ID of the row in its source, such as the owner key of the shopper whose cart holds it;
+	 * empty for rentals (since 1.0.1).
+	 *
+	 * @var string
+	 */
+	public $source_uid = '';
+
+	/**
 	 * Status, one of the STATUS_* constants.
 	 *
 	 * @var string
