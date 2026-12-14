@@ -86,6 +86,10 @@ A rental whose end has passed while no pickup was recorded, in an order that is 
 
 A week is 7 days and a month is 30 days. A week or month that has started is charged in full at the weekly or monthly price, when that is cheaper than the daily price.
 
+= How are hours counted when the clocks change? =
+
+Hourly rentals are charged by the clock times shown in the booking, in your store's time zone. A rental from 00:00 to 03:00 is charged as 3 hours, also on the night the clocks go forward or back.
+
 = What happens to my data if I delete the plugin? =
 
 Rental data is kept unless you enable "Remove data on deletion" under WooCommerce › Settings › Products › Rentals. Then deleting the plugin removes all bookings, the rental settings of products, the rental details stored on orders and the RentPilot settings.
