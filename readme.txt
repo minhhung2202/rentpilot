@@ -14,6 +14,8 @@ Rent products by the hour, day, week or month, with live prices, availability by
 
 == Description ==
 
+Run a rental shop on WooCommerce: cameras, bikes, tools, camping gear, party equipment or anything else you hire out by the hour, day, week or month.
+
 RentPilot turns WooCommerce products into rentable items. Customers pick a rental period, see the price update instantly and check out with the regular WooCommerce cart and checkout, including the Cart and Checkout blocks. The store then follows each rental from pickup to return in the order screen.
 
 **Pricing**
@@ -93,6 +95,19 @@ Hourly rentals are charged by the clock times shown in the booking, in your stor
 = What happens to my data if I delete the plugin? =
 
 Rental data is kept unless you enable "Remove data on deletion" under WooCommerce › Settings › Products › Rentals. Then deleting the plugin removes all bookings, the rental settings of products, the rental details stored on orders and the RentPilot settings.
+
+== Screenshots ==
+
+1. Hourly rental: a starting package and the cheapest price for each length.
+2. Daily rental: pick the dates and see the price at once.
+3. The rental period in the cart; works with the Cart and Checkout blocks.
+4. Rental tab of the product: prices and booking rules.
+5. Store opening days, hours and closed dates.
+6. WooCommerce › Rentals: every rental with status filters and today's pickups and returns.
+7. Mark a rental as picked up from the order screen.
+8. A missed pickup, with the choice to record it or cancel the rental.
+9. An overdue rental, ready to be marked as returned.
+10. The Rentals tab in My Account.
 
 == Changelog ==
 
