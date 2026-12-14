@@ -76,6 +76,7 @@ final class RentalsQuery {
 			Booking::STATUS_RETURNED,
 			Booking::STATUS_COMPLETED,
 			Booking::STATUS_CANCELLED,
+			Booking::STATUS_BLOCKED,
 		);
 	}
 

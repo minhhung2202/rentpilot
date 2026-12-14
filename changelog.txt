@@ -1,5 +1,23 @@
 *** RentPilot Changelog ***
 
+2026-12-09 - version 1.1.0
+* Added - `rentpilot_price_adjustments` filter for price changes by rental dates; the rental period is passed to `rentpilot_rental_price`.
+* Added - Price adjustments and the long rental discount are shown with the item in orders and emails.
+* Fix - Text in rental settings keeps its commas when the store uses a comma as decimal separator.
+* Added - `rentpilot_rental_extras` and `rentpilot_extra_lines` filters for optional or required extras rented with an item, priced in the booking form, cart, checkout, order and emails, with stock checked for the rental dates.
+* Added - The `rentpilot_deposit` filter gets the extras price per item.
+* Added - Extras are a step of the booking form, opened once the rental length is confirmed, with the price of each extra for the chosen rental.
+* Added - Extras rented with an item are listed in My Account › Rentals and in the Rentals list under the WooCommerce menu.
+* Added - The quantity in the booking form and Cart block allows no more items than a required extra has free for the chosen rental.
+* Fix - The booking form shows the right return day for an hourly rental that ends at midnight after a later return day.
+* Added - A private iCal calendar address per rental product, with the booked dates and no customer details, that can be renewed from the Rental tab.
+* Added - Blocked dates without an order (status "Blocked", with a source) in the bookings table, shown in the Rentals list, and the `rentpilot_product_panel_calendar` action, `rentpilot_booking_source_label` and `rentpilot_ical_feed_events` filters.
+* Added - "Copy address" and "Reset address" buttons next to the product's calendar address in the Rental tab; a new address works right away, without updating the product.
+* Added - The calendar address leaves out dates blocked by imported calendars, so they are not sent back to where they came from (the `rentpilot_ical_feed_include_blocked` filter adds them), and answers "not found" while the product is in the trash.
+* Fix - Imported calendar rows are read without a row limit and written in a few statements (`find_all_by_source()`, `insert_many()`, `delete_many()` and `transaction()` in the bookings repository).
+* Fix - A duplicated rental product gets its own calendar address instead of sharing the original's.
+* Dev - Bookings table schema 7 adds the `extras` column.
+
 2026-12-14 - version 1.0.1
 * Security - A rental period far longer than the product can be rented for is refused at once with an error, before it is checked or priced.
 * Security - A cart holds at most 5 rentals at a time (`rentpilot_max_holds_per_session` filter), so one shopper cannot block a whole stock, also when one session adds rentals in parallel requests; holds no cart line refers to are released.

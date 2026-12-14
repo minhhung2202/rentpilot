@@ -100,23 +100,24 @@ class HoldService {
 	 * @param int                  $qty        Quantity.
 	 * @param int                  $booking_id The cart line's current booking, 0 for none.
 	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param string[]             $extras     Extra keys of the line; required extras are always added (since 1.1.0).
 	 * @param string               $owner      Owner key of the shopper's cart, written on the hold; empty for none (since 1.0.1).
 	 * @return HoldResult
 	 */
-	public function hold( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, int $booking_id, \DateTimeImmutable $now, string $owner = '' ): HoldResult {
+	public function hold( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, int $booking_id, \DateTimeImmutable $now, array $extras = array(), string $owner = '' ): HoldResult {
 		try {
 			return $this->bookings->with_product_lock(
 				$product_id,
-				function () use ( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $owner ): HoldResult {
+				function () use ( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras, $owner ): HoldResult {
 					$current = $this->line_booking( $booking_id, $product_id );
-					$result  = $this->quotes->quote( $product_id, $settings, $rules, $start, $end, $qty, $now, null === $current ? 0 : $current->id );
+					$result  = $this->quotes->quote( $product_id, $settings, $rules, $start, $end, $qty, $now, null === $current ? 0 : $current->id, $extras );
 					$period  = $result->period();
 					if ( ! $result->is_bookable() || null === $period ) {
 						return new HoldResult( $result, null );
 					}
 
 					$buffer = AvailabilityService::buffer_minutes( $settings );
-					if ( null !== $current && Booking::STATUS_RESERVED === $current->status && self::same( $current, $period, $buffer, $qty ) ) {
+					if ( null !== $current && Booking::STATUS_RESERVED === $current->status && self::same( $current, $period, $buffer, $qty, $result->extras() ) ) {
 						// Placed in an order that is not paid yet: the reservation keeps the items.
 						return new HoldResult( $result, $current );
 					}
@@ -131,6 +132,7 @@ class HoldService {
 					$booking->end           = $period->end();
 					$booking->blocked_until = $period->blocked_until( $buffer );
 					$booking->qty           = $qty;
+					$booking->extras        = $result->extras();
 					$booking->hold_expires  = $now->modify( '+' . self::hold_minutes() . ' minutes' );
 					$booking->source        = '' === $owner ? '' : self::CART_SOURCE;
 					$booking->source_uid    = $owner;
@@ -168,9 +170,10 @@ class HoldService {
 	 * @param int                  $qty        Quantity.
 	 * @param int                  $booking_id The line's current booking, 0 for a new line.
 	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param string[]             $extras     Extra keys of the line.
 	 * @return HoldResult
 	 */
-	public function hold_in_cart( string $owner, int $max, array $line_holds, int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, int $booking_id, \DateTimeImmutable $now ): HoldResult {
+	public function hold_in_cart( string $owner, int $max, array $line_holds, int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, int $booking_id, \DateTimeImmutable $now, array $extras = array() ): HoldResult {
 		$line_holds = array_map( 'intval', $line_holds );
 		$max        = max( 1, $max );
 		if ( '' === $owner ) {
@@ -178,14 +181,14 @@ class HoldService {
 			if ( null === $this->line_booking( $booking_id, $product_id ) && $held >= $max ) {
 				return self::too_many( $max );
 			}
-			return $this->hold( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now );
+			return $this->hold( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras );
 		}
 
 		try {
 			// Lock order: the shopper first, then (inside hold()) the product.
 			return $this->bookings->with_owner_lock(
 				$owner,
-				function () use ( $owner, $max, $line_holds, $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now ): HoldResult {
+				function () use ( $owner, $max, $line_holds, $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras ): HoldResult {
 					$this->release_orphans( $owner, array_merge( $line_holds, array( $booking_id ) ), $now );
 					$live = 0;
 					foreach ( $this->bookings->find_cart_holds( self::CART_SOURCE, $owner ) as $held ) {
@@ -196,7 +199,7 @@ class HoldService {
 					if ( null === $this->line_booking( $booking_id, $product_id ) && $live >= $max ) {
 						return self::too_many( $max );
 					}
-					return $this->hold( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $owner );
+					return $this->hold( $product_id, $settings, $rules, $start, $end, $qty, $booking_id, $now, $extras, $owner );
 				}
 			);
 		} catch ( \RuntimeException $e ) {
@@ -328,16 +331,18 @@ class HoldService {
 	 * @param bool                 $check_rules   Whether to apply the booking rules (notice, how far ahead,
 	 *                                            opening days). False for an order that is already paid:
 	 *                                            only free items matter then.
-	 * @return Booking|null The reservation, null when the items are no longer free.
+	 * @param string[]             $extras        Extra keys of the order item, as ordered (since 1.1.0).
+	 * @return Booking|null The reservation, null when the items or extras are no longer free.
 	 * @throws \RuntimeException When the product's bookings cannot be locked.
 	 */
-	public function reserve( int $product_id, array $settings, BookingRules $rules, RentalPeriod $period, int $qty, int $booking_id, int $order_id, int $order_item_id, \DateTimeImmutable $now, ?string &$origin = null, bool $check_rules = true ): ?Booking {
+	public function reserve( int $product_id, array $settings, BookingRules $rules, RentalPeriod $period, int $qty, int $booking_id, int $order_id, int $order_item_id, \DateTimeImmutable $now, ?string &$origin = null, bool $check_rules = true, array $extras = array() ): ?Booking {
 		$origin = null;
 		$state  = '';
+		$extras = Extras::keys( $extras );
 
 		$booking = $this->bookings->with_product_lock(
 			$product_id,
-			function () use ( $product_id, $settings, $rules, $period, $qty, $booking_id, $order_id, $order_item_id, $now, $check_rules, &$state ): ?Booking {
+			function () use ( $product_id, $settings, $rules, $period, $qty, $booking_id, $order_id, $order_item_id, $now, $check_rules, $extras, &$state ): ?Booking {
 				$found = $booking_id > 0 ? $this->bookings->get( $booking_id ) : null;
 				if ( null !== $found && Booking::STATUS_RESERVED === $found->status && $found->order_id === $order_id && $found->product_id === $product_id ) {
 					$state = 'order';
@@ -349,7 +354,9 @@ class HoldService {
 					}
 				}
 
-				if ( $this->quotes->free_units( $product_id, $settings, $period, $now, null === $found ? 0 : $found->id ) < $qty ) {
+				$exclude = null === $found ? 0 : $found->id;
+				if ( $this->quotes->free_units( $product_id, $settings, $period, $now, $exclude ) < $qty
+					|| ! $this->quotes->extras_free( $product_id, $settings, $period, $extras, $qty, $now, $exclude ) ) {
 					return null;
 				}
 
@@ -359,6 +366,7 @@ class HoldService {
 				$booking->order_id      = $order_id;
 				$booking->order_item_id = $order_item_id;
 				$booking->qty           = $qty;
+				$booking->extras        = $extras;
 				$booking->start         = $period->start();
 				$booking->end           = $period->end();
 				$booking->blocked_until = $period->blocked_until( $buffer );
@@ -457,7 +465,8 @@ class HoldService {
 				}
 
 				$period = new RentalPeriod( $current->start, $current->end, max( 1, intdiv( $current->end->getTimestamp() - $current->start->getTimestamp(), 60 ) ) );
-				if ( $this->quotes->free_units( $current->product_id, $settings, $period, $now, $current->id ) < $current->qty ) {
+				if ( $this->quotes->free_units( $current->product_id, $settings, $period, $now, $current->id ) < $current->qty
+					|| ! $this->quotes->extras_free( $current->product_id, $settings, $period, $current->extras, $current->qty, $now, $current->id ) ) {
 					return false;
 				}
 				$current->status = Booking::STATUS_RESERVED;
@@ -468,6 +477,36 @@ class HoldService {
 				return true;
 			}
 		);
+	}
+
+	/**
+	 * The extras that keep a rental from being reserved when its items are free: keys of the
+	 * chosen extras whose stock is not free enough for the period and quantity. Empty when the
+	 * items themselves are not free (the product is the reason) or every extra is free. Used to
+	 * name the right thing in a note after reserve() or restore() failed.
+	 *
+	 * @param int                  $product_id Product ID.
+	 * @param array<string, mixed> $settings   Rental settings.
+	 * @param RentalPeriod         $period     Period.
+	 * @param string[]             $extras     Extra keys of the rental.
+	 * @param int                  $qty        Quantity (one extra per item).
+	 * @param \DateTimeImmutable   $now        Current time.
+	 * @param int                  $exclude_id Booking to leave out (the rental's own), 0 for none.
+	 * @return list<string>
+	 */
+	public function short_extras( int $product_id, array $settings, RentalPeriod $period, array $extras, int $qty, \DateTimeImmutable $now, int $exclude_id = 0 ): array {
+		$extras = Extras::keys( $extras );
+		if ( array() === $extras || $this->quotes->free_units( $product_id, $settings, $period, $now, $exclude_id ) < $qty ) {
+			return array();
+		}
+		$free  = $this->quotes->free_extras( $product_id, $settings, $period, $now, $exclude_id, $extras );
+		$short = array();
+		foreach ( $extras as $key ) {
+			if ( isset( $free[ $key ] ) && $free[ $key ] < $qty ) {
+				$short[] = $key;
+			}
+		}
+		return $short;
 	}
 
 	/**
@@ -500,16 +539,18 @@ class HoldService {
 	}
 
 	/**
-	 * Whether a booking covers exactly a period and quantity.
+	 * Whether a booking covers exactly a period, quantity and extras.
 	 *
 	 * @param Booking      $booking Booking.
 	 * @param RentalPeriod $period  Period.
 	 * @param int          $buffer  Buffer minutes.
 	 * @param int          $qty     Quantity.
+	 * @param string[]     $extras  Extra keys.
 	 * @return bool
 	 */
-	private static function same( Booking $booking, RentalPeriod $period, int $buffer, int $qty ): bool {
+	private static function same( Booking $booking, RentalPeriod $period, int $buffer, int $qty, array $extras ): bool {
 		return $booking->qty === $qty
+			&& $booking->extras === $extras
 			&& $booking->start->getTimestamp() === $period->start()->getTimestamp()
 			&& $booking->end->getTimestamp() === $period->end()->getTimestamp()
 			&& $booking->blocked_until->getTimestamp() === $period->blocked_until( $buffer )->getTimestamp();

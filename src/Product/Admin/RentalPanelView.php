@@ -7,6 +7,7 @@
 
 namespace RentPilot\Product\Admin;
 
+use RentPilot\Ical\CalendarFeed;
 use RentPilot\Product\RentalSettings;
 
 defined( 'ABSPATH' ) || exit;
@@ -73,6 +74,8 @@ final class RentalPanelView {
 		 * @param \WC_Product          $product  Product being edited.
 		 */
 		do_action( 'rentpilot_product_panel_after_rules', $this, $settings, $product );
+
+		$this->calendar_section( $product, $settings );
 
 		/**
 		 * Fires at the end of the Rental product data panel, to add fields.
@@ -185,6 +188,50 @@ final class RentalPanelView {
 			array(),
 			'rentpilot-hourly-only'
 		);
+
+		$this->close_group();
+	}
+
+	/**
+	 * Calendar sync: the address of the product's iCal feed.
+	 *
+	 * @param \WC_Product          $product  Product being edited.
+	 * @param array<string, mixed> $settings Settings shown in the panel.
+	 */
+	private function calendar_section( \WC_Product $product, array $settings ): void {
+		$this->open_group( __( 'Calendar sync', 'rentpilot' ) );
+
+		// A field row like woocommerce_wp_textarea_input(), with buttons beside the field: ClipboardJS
+		// (bundled with core) copies the address, as the media library's "Copy URL" button does, and
+		// "Reset address" makes a new one through the REST API.
+		$url = CalendarFeed::url( $product );
+		?>
+		<p class="form-field rentpilot_ical_url_field">
+			<label for="rentpilot_ical_url"><?php esc_html_e( 'Calendar address (iCal)', 'rentpilot' ); ?></label>
+			<span class="rentpilot-field-actions">
+				<textarea class="code" id="rentpilot_ical_url" rows="3" readonly="readonly" spellcheck="false"><?php echo esc_textarea( $url ); ?></textarea>
+				<span class="rentpilot-field-actions__buttons">
+					<button type="button" class="button rentpilot-copy" data-clipboard-text="<?php echo esc_attr( $url ); ?>" data-clipboard-input="#rentpilot_ical_url"><?php esc_html_e( 'Copy address', 'rentpilot' ); ?></button>
+					<button type="button" class="button rentpilot-reset-address" data-path="<?php echo esc_attr( CalendarFeed::token_path( $product->get_id() ) ); ?>"><?php esc_html_e( 'Reset address', 'rentpilot' ); ?></button>
+					<?php echo wp_kses( wc_help_tip( __( 'Make a new address. The current one stops working, so update it in Google Calendar, Airbnb or wherever you added it.', 'rentpilot' ) ), self::HELP_TIP_HTML ); ?>
+				</span>
+				<span class="rentpilot-field-actions__message" id="rentpilot_ical_url_message"></span>
+			</span>
+			<span class="description"><?php esc_html_e( 'Add this address to Google Calendar ("From URL"), Outlook, Apple Calendar or another booking site to see when this item is booked. It shows dates only, no customer details. Keep it private: anyone with the address can see the dates. Calendar apps refresh it on their own schedule, often every few hours.', 'rentpilot' ); ?></span>
+		</p>
+		<div class="rentpilot-field-notices" id="rentpilot_ical_url_notices"></div>
+		<?php
+
+		/**
+		 * Fires in the Calendar sync group of the Rental product data panel, to add fields.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param RentalPanelView      $view     Panel view.
+		 * @param array<string, mixed> $settings Settings shown in the panel.
+		 * @param \WC_Product          $product  Product being edited.
+		 */
+		do_action( 'rentpilot_product_panel_calendar', $this, $settings, $product );
 
 		$this->close_group();
 	}

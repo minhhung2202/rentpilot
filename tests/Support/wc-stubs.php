@@ -17,6 +17,28 @@
 		}
 	}
 
+	if ( ! function_exists( 'wc_get_price_decimal_separator' ) ) {
+		/**
+		 * Decimal separator stub: the one in $GLOBALS['rentpilot_test_decimal_separator'], a dot by default.
+		 *
+		 * @return string
+		 */
+		function wc_get_price_decimal_separator() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Test stub of a WooCommerce function.
+			return $GLOBALS['rentpilot_test_decimal_separator'] ?? '.';
+		}
+	}
+
+	if ( ! function_exists( 'wc_get_price_decimals' ) ) {
+		/**
+		 * Price decimals stub: the number in $GLOBALS['rentpilot_test_price_decimals'], 2 by default.
+		 *
+		 * @return int
+		 */
+		function wc_get_price_decimals() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Test stub of a WooCommerce function.
+			return $GLOBALS['rentpilot_test_price_decimals'] ?? 2;
+		}
+	}
+
 	if ( ! class_exists( 'WC_Order_Item_Product' ) ) {
 		/**
 		 * Order item stub with meta and no product.

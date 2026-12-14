@@ -20,8 +20,8 @@ global $wpdb;
 // Rental settings stored on products, and rental meta of orders stored as posts.
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $wpdb->esc_like( '_rentpilot_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.
 
-// Rental data stored on order lines: the period, booking and hold IDs, and the readable period
-// rows older versions stored.
+// Rental data stored on order lines: the period, booking and hold IDs, the extras snapshot, and
+// the readable period rows older versions stored.
 $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE meta_key LIKE %s OR meta_key LIKE %s', $wpdb->prefix . 'woocommerce_order_itemmeta', $wpdb->esc_like( '_rentpilot_' ) . '%', $wpdb->esc_like( 'rentpilot_period_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.
 
 // Rental meta of orders in High-Performance Order Storage, when its table exists.

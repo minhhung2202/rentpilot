@@ -7,6 +7,7 @@
  * - Shows the amount fields of a select only when it is not set to "none".
  * - Notes under longer-unit prices that the maximum rental makes them a cap only, or unused.
  * - On a new product, keeps the default minimum rental in the "Rented by" unit (hour or day).
+ * - Copies the calendar address, and makes a new one with "Reset address".
  */
 /* global jQuery */
 
@@ -120,4 +121,115 @@
 		showRateNotes();
 	} );
 	$maxValue.add( $maxUnit ).on( 'input change', showRateNotes );
+
+	// Calendar address buttons. Custom code because no core component copies a field or calls a
+	// REST route from the product form; it uses core's ClipboardJS (like the media library's
+	// "Copy URL" button), wp.apiFetch and wp.a11y.
+	const $address = $panel.find( '#rentpilot_ical_url' );
+	const $copy = $panel.find( '.rentpilot-copy' );
+	const $reset = $panel.find( '.rentpilot-reset-address' );
+	const $message = $panel.find( '#rentpilot_ical_url_message' );
+	const messages = ( window.rentpilotProductPanel || {} ).messages || {};
+	let hideTimer;
+
+	/**
+	 * Show and announce a message next to the address buttons.
+	 *
+	 * @param {string}  text  Message.
+	 * @param {string}  type  "success" or "error".
+	 * @param {boolean} brief Hide it after a few seconds.
+	 */
+	function showAddressMessage( text, type, brief ) {
+		clearTimeout( hideTimer );
+		$message
+			.text( text )
+			.toggleClass( 'is-success', 'success' === type )
+			.toggleClass( 'is-error', 'error' === type );
+		if ( brief ) {
+			hideTimer = setTimeout( function () {
+				$message.text( '' );
+			}, 3000 );
+		}
+		if ( window.wp && window.wp.a11y ) {
+			window.wp.a11y.speak(
+				text,
+				'error' === type ? 'assertive' : 'polite'
+			);
+		}
+	}
+
+	// "Copy address": shows and announces "Copied!"; when copying fails, selects the address so
+	// it can be copied by hand.
+	if ( $copy.length ) {
+		const selectAddress = function () {
+			$address.trigger( 'focus' ).trigger( 'select' );
+		};
+
+		if ( 'function' !== typeof window.ClipboardJS ) {
+			$copy.on( 'click', selectAddress );
+		} else {
+			const clipboard = new window.ClipboardJS( $copy.get( 0 ) );
+			clipboard.on( 'success', function ( event ) {
+				event.clearSelection();
+				$copy.trigger( 'focus' );
+				showAddressMessage( messages.copied, 'success', true );
+			} );
+			clipboard.on( 'error', selectAddress );
+		}
+	}
+
+	// "Reset address": after a confirmation, stores a new address right away, shows it and reports
+	// the result in a core inline notice under the field.
+	const $notices = $panel.find( '#rentpilot_ical_url_notices' );
+
+	/**
+	 * Replace the notice under the calendar address, and announce it.
+	 *
+	 * @param {string} text Message.
+	 * @param {string} type "success" or "error".
+	 */
+	function showAddressNotice( text, type ) {
+		const $notice = $(
+			'<div class="notice inline"><p></p></div>'
+		).addClass( 'notice-' + type );
+		$notice.find( 'p' ).text( text );
+		$notices.empty().append( $notice );
+		if ( window.wp && window.wp.a11y ) {
+			window.wp.a11y.speak(
+				text,
+				'error' === type ? 'assertive' : 'polite'
+			);
+		}
+	}
+
+	if ( $reset.length && window.wp && window.wp.apiFetch ) {
+		let resetting = false;
+		$reset.on( 'click', function () {
+			// eslint-disable-next-line no-alert -- A native confirmation before an action that cannot be undone.
+			if ( resetting || ! window.confirm( messages.resetConfirm ) ) {
+				return;
+			}
+			resetting = true;
+			$reset.attr( 'aria-disabled', 'true' );
+			window.wp
+				.apiFetch( { path: $reset.data( 'path' ), method: 'POST' } )
+				.then( function ( response ) {
+					$address.val( response.url );
+					$copy.attr( 'data-clipboard-text', response.url );
+					showAddressNotice( messages.resetDone, 'success' );
+				} )
+				.catch( function ( error ) {
+					showAddressNotice(
+						error && error.message
+							? error.message
+							: messages.failed,
+						'error'
+					);
+				} )
+				.then( function () {
+					resetting = false;
+					$reset.attr( 'aria-disabled', 'false' );
+				} );
+		} );
+	}
 } )( jQuery );

@@ -196,6 +196,44 @@ function SlotButton( { label, time, free, pressed, onPick } ) {
 }
 
 /**
+ * What was picked in a step and a "Confirm" button that moves on to the next step, such as
+ * "Pickup at 06:30" in the pickup time step.
+ *
+ * @param {Object}     props           Props.
+ * @param {() => void} props.onConfirm Moves on to the next step.
+ * @param {Element}    props.children  What was picked.
+ * @return {Element} Bar.
+ */
+export function ConfirmBar( { onConfirm, children } ) {
+	return (
+		<div className="rentpilot-picked">
+			<span>{ children }</span>
+			<button
+				type="button"
+				className="button rentpilot-confirm"
+				onClick={ onConfirm }
+			>
+				{ __( 'Confirm', 'rentpilot' ) }
+				<svg
+					width="14"
+					height="14"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="2.5"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<path d="M5 12h14M13 6l6 6-6 6" />
+				</svg>
+			</button>
+		</div>
+	);
+}
+
+/**
  * Pickup time. Whole-hour slots are plain time buttons. Finer slots use an hour : minute
  * picker: a grid of hours and a minute row (":00 :15 :30 :45") that is always shown, so a whole
  * hour takes one click and "04:30" is ":30" then "04" (or "04", then "Change" and ":30").
@@ -361,42 +399,16 @@ export function TimePicker( {
 				</>
 			) }
 			{ value && (
-				<div className="rentpilot-times__picked">
-					<span>
-						{ createInterpolateElement(
-							sprintf(
-								/* translators: %s: pickup time, such as "06:30". */
-								__(
-									'Pickup at <strong>%s</strong>',
-									'rentpilot'
-								),
-								show( value )
-							),
-							{ strong: <strong /> }
-						) }
-					</span>
-					<button
-						type="button"
-						className="button rentpilot-times__confirm"
-						onClick={ onConfirm }
-					>
-						{ __( 'Confirm', 'rentpilot' ) }
-						<svg
-							width="14"
-							height="14"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="2.5"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-							aria-hidden="true"
-							focusable="false"
-						>
-							<path d="M5 12h14M13 6l6 6-6 6" />
-						</svg>
-					</button>
-				</div>
+				<ConfirmBar onConfirm={ onConfirm }>
+					{ createInterpolateElement(
+						sprintf(
+							/* translators: %s: pickup time, such as "06:30". */
+							__( 'Pickup at <strong>%s</strong>', 'rentpilot' ),
+							show( value )
+						),
+						{ strong: <strong /> }
+					) }
+				</ConfirmBar>
 			) }
 			{ ! Object.keys( free ).length && ! note && (
 				<p className="rentpilot-times__note">

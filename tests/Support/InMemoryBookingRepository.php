@@ -213,4 +213,75 @@ class InMemoryBookingRepository extends BookingRepository {
 		unset( $booking_id );
 		return $callback();
 	}
+
+	/**
+	 * Rows of a source.
+	 *
+	 * @param string $source     Source.
+	 * @param int    $product_id Product ID, 0 for all.
+	 * @param int    $limit      Most rows.
+	 * @return Booking[]
+	 */
+	public function find_by_source( string $source, int $product_id = 0, int $limit = 5000 ): array {
+		$found = array();
+		foreach ( $this->rows as $row ) {
+			if ( '' !== $source && $row->source === $source && ( 0 === $product_id || $row->product_id === $product_id ) ) {
+				$found[] = clone $row;
+			}
+		}
+		return array_slice( $found, 0, max( 1, $limit ) );
+	}
+
+	/**
+	 * Every row of a source for one product.
+	 *
+	 * @param string $source     Source.
+	 * @param int    $product_id Product ID.
+	 * @return Booking[]
+	 */
+	public function find_all_by_source( string $source, int $product_id ): array {
+		return $product_id > 0 ? $this->find_by_source( $source, $product_id, PHP_INT_MAX ) : array();
+	}
+
+	/**
+	 * Insert many.
+	 *
+	 * @param Booking[] $bookings Bookings.
+	 * @return int
+	 */
+	public function insert_many( array $bookings ): int {
+		foreach ( $bookings as $booking ) {
+			$row                    = clone $booking;
+			$row->id                = $this->next++;
+			$this->rows[ $row->id ] = $row;
+		}
+		return count( $bookings );
+	}
+
+	/**
+	 * Delete many.
+	 *
+	 * @param int[] $ids IDs.
+	 * @return int
+	 */
+	public function delete_many( array $ids ): int {
+		$deleted = 0;
+		foreach ( $ids as $id ) {
+			if ( isset( $this->rows[ (int) $id ] ) ) {
+				unset( $this->rows[ (int) $id ] );
+				++$deleted;
+			}
+		}
+		return $deleted;
+	}
+
+	/**
+	 * No real transaction in memory: rows written before a failure stay.
+	 *
+	 * @param callable $callback Callback.
+	 * @return mixed
+	 */
+	public function transaction( callable $callback ) {
+		return $callback();
+	}
 }

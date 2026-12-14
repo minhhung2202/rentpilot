@@ -28,10 +28,10 @@ class BookingRepository {
 	/**
 	 * Column formats, in the order of to_row(). wpdb writes NULL for null values whatever the format.
 	 */
-	const FORMATS = array( '%d', '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
+	const FORMATS = array( '%d', '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
 
 	/**
-	 * Most rows a query for one shopper's cart holds reads.
+	 * Rows per statement or page for the bulk methods.
 	 */
 	const PAGE = 500;
 
@@ -112,8 +112,176 @@ class BookingRepository {
 	public function find_by_order( int $order_id ): array {
 		global $wpdb;
 
+		// Rows without an order (blocked dates) are never part of one.
+		if ( $order_id <= 0 ) {
+			return array();
+		}
+
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE order_id = %d ORDER BY id', Schema::bookings_table(), $order_id ), ARRAY_A );
 		return array_map( array( $this, 'from_row' ), (array) $rows );
+	}
+
+	/**
+	 * Rows of a source, such as the dates an imported calendar blocks, for one product or all.
+	 *
+	 * @param string $source     Source, such as `ical`.
+	 * @param int    $product_id Product ID, 0 for all.
+	 * @param int    $limit      Most rows.
+	 * @return Booking[]
+	 */
+	public function find_by_source( string $source, int $product_id = 0, int $limit = 5000 ): array {
+		global $wpdb;
+
+		if ( '' === $source ) {
+			return array();
+		}
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE source = %s AND ( %d = 0 OR product_id = %d ) ORDER BY product_id, start_gmt, id LIMIT %d',
+				Schema::bookings_table(),
+				$source,
+				(int) ( $product_id > 0 ),
+				$product_id,
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );
+	}
+
+	/**
+	 * Every row of a source for one product, in ID order, read in pages so no limit cuts the
+	 * list short (since 1.1.0).
+	 *
+	 * @param string $source     Source, such as `ical`.
+	 * @param int    $product_id Product ID.
+	 * @return Booking[]
+	 */
+	public function find_all_by_source( string $source, int $product_id ): array {
+		global $wpdb;
+
+		if ( '' === $source || $product_id <= 0 ) {
+			return array();
+		}
+		$found = array();
+		$after = 0;
+		do {
+			$rows = (array) $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE source = %s AND product_id = %d AND id > %d ORDER BY id LIMIT %d',
+					Schema::bookings_table(),
+					$source,
+					$product_id,
+					$after,
+					self::PAGE
+				),
+				ARRAY_A
+			);
+			foreach ( $rows as $row ) {
+				if ( is_array( $row ) ) {
+					$booking = $this->from_row( $row );
+					$found[] = $booking;
+					$after   = $booking->id;
+				}
+			}
+			$full = count( $rows ) === self::PAGE;
+		} while ( $full );
+		return $found;
+	}
+
+	/**
+	 * Insert many bookings with a few multi-row statements. The bookings get no ID: read them
+	 * again when the IDs are needed (since 1.1.0).
+	 *
+	 * @param Booking[] $bookings Bookings.
+	 * @return int Rows inserted.
+	 * @throws \RuntimeException When a statement fails; run it in transaction() to undo the rest.
+	 */
+	public function insert_many( array $bookings ): int {
+		global $wpdb;
+
+		$now      = $this->now();
+		$inserted = 0;
+		foreach ( array_chunk( $bookings, self::PAGE ) as $chunk ) {
+			$columns = array();
+			$tuples  = array();
+			$values  = array();
+			foreach ( $chunk as $booking ) {
+				$booking->created = $now;
+				$booking->updated = $now;
+				$row              = $this->to_row( $booking );
+				$columns          = array_keys( $row );
+				$placeholders     = array();
+				foreach ( array_values( $row ) as $index => $value ) {
+					// NULL is written as a keyword: prepare() would turn null into '' or 0.
+					if ( null === $value ) {
+						$placeholders[] = 'NULL';
+					} else {
+						$placeholders[] = self::FORMATS[ $index ];
+						$values[]       = $value;
+					}
+				}
+				$tuples[] = '( ' . implode( ', ', $placeholders ) . ' )';
+			}
+			// The column list and the tuples hold only %i, %d, %s and NULL: every value is a placeholder.
+			$sql    = 'INSERT INTO %i ( ' . implode( ', ', array_fill( 0, count( $columns ), '%i' ) ) . ' ) VALUES ' . implode( ', ', $tuples );
+			$result = $wpdb->query( $wpdb->prepare( $sql, array_merge( array( Schema::bookings_table() ), $columns, $values ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Built from placeholders only, see above.
+			if ( false === $result ) {
+				throw new \RuntimeException( 'Could not insert the bookings.' );
+			}
+			$inserted += (int) $result;
+		}
+		return $inserted;
+	}
+
+	/**
+	 * Delete many bookings by ID, a page of IDs per statement (since 1.1.0).
+	 *
+	 * @param int[] $ids Booking IDs.
+	 * @return int Rows deleted.
+	 * @throws \RuntimeException When a statement fails; run it in transaction() to undo the rest.
+	 */
+	public function delete_many( array $ids ): int {
+		global $wpdb;
+
+		$ids     = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		$deleted = 0;
+		foreach ( array_chunk( $ids, self::PAGE ) as $chunk ) {
+			$result = $wpdb->query(
+				$wpdb->prepare(
+					'DELETE FROM %i WHERE id IN ( ' . implode( ', ', array_fill( 0, count( $chunk ), '%d' ) ) . ' )',
+					array_merge( array( Schema::bookings_table() ), $chunk )
+				)
+			);
+			if ( false === $result ) {
+				throw new \RuntimeException( 'Could not delete the bookings.' );
+			}
+			$deleted += (int) $result;
+		}
+		return $deleted;
+	}
+
+	/**
+	 * Run a callback in a database transaction: committed when it returns, rolled back when it
+	 * throws. Tables whose engine has no transactions write each statement at once (since 1.1.0).
+	 *
+	 * @template T
+	 * @param callable(): T $callback Work to do.
+	 * @return T
+	 * @throws \Throwable What the callback threw, after the rollback.
+	 */
+	public function transaction( callable $callback ) {
+		global $wpdb;
+
+		$wpdb->query( 'START TRANSACTION' );
+		try {
+			$result = $callback();
+		} catch ( \Throwable $e ) {
+			$wpdb->query( 'ROLLBACK' );
+			throw $e;
+		}
+		$wpdb->query( 'COMMIT' );
+		return $result;
 	}
 
 	/**
@@ -142,6 +310,30 @@ class BookingRepository {
 			ARRAY_A
 		);
 		return array_map( array( $this, 'from_row' ), array_values( array_filter( (array) $rows, 'is_array' ) ) );
+	}
+
+	/**
+	 * Delete the rows of a source, for one product or all.
+	 *
+	 * @param string $source     Source, such as `ical`.
+	 * @param int    $product_id Product ID, 0 for all.
+	 * @return int Rows deleted.
+	 */
+	public function delete_by_source( string $source, int $product_id = 0 ): int {
+		global $wpdb;
+
+		if ( '' === $source ) {
+			return 0;
+		}
+		return (int) $wpdb->query(
+			$wpdb->prepare(
+				'DELETE FROM %i WHERE source = %s AND ( %d = 0 OR product_id = %d )',
+				Schema::bookings_table(),
+				$source,
+				(int) ( $product_id > 0 ),
+				$product_id
+			)
+		);
 	}
 
 	/**
@@ -677,6 +869,7 @@ class BookingRepository {
 		$booking->returned      = empty( $row['returned_gmt'] ) ? null : $this->parse( (string) $row['returned_gmt'] );
 		$booking->created       = $this->parse( (string) $row['created_gmt'] );
 		$booking->updated       = $this->parse( (string) $row['updated_gmt'] );
+		$booking->extras        = self::extras( $row['extras'] ?? null );
 		$booking->source        = (string) ( $row['source'] ?? '' );
 		$booking->source_uid    = (string) ( $row['source_uid'] ?? '' );
 		return $booking;
@@ -705,9 +898,23 @@ class BookingRepository {
 			'returned_gmt'      => null === $booking->returned ? null : $this->format( $booking->returned ),
 			'created_gmt'       => $this->format( $booking->created ?? $this->now() ),
 			'updated_gmt'       => $this->format( $booking->updated ?? $this->now() ),
+			'extras'            => array() === $booking->extras ? null : (string) wp_json_encode( $booking->extras ),
 			'source'            => $booking->source,
 			'source_uid'        => $booking->source_uid,
 		);
+	}
+
+	/**
+	 * Extra keys stored in a row: a JSON list, or null for none.
+	 *
+	 * @param mixed $value Column value.
+	 * @return list<string>
+	 */
+	private static function extras( $value ): array {
+		if ( ! is_string( $value ) || '' === $value ) {
+			return array();
+		}
+		return Extras::keys( json_decode( $value, true ) );
 	}
 
 	/**

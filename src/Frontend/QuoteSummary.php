@@ -20,6 +20,11 @@ defined( 'ABSPATH' ) || exit;
 final class QuoteSummary {
 
 	/**
+	 * Units a rate is converted for, to read its shown price with 4 decimals (see exact_text()).
+	 */
+	const PRECISION = 10000;
+
+	/**
 	 * Shown amount of a price (for example with or without tax).
 	 *
 	 * @var callable(float): float
@@ -27,9 +32,9 @@ final class QuoteSummary {
 	private $display;
 
 	/**
-	 * Formatted text of an amount.
+	 * Formatted text of an amount, with the store's decimals or, when given, that many.
 	 *
-	 * @var callable(float): string
+	 * @var callable(float, int=): string
 	 */
 	private $format;
 
@@ -43,9 +48,10 @@ final class QuoteSummary {
 	/**
 	 * Create the summary builder.
 	 *
-	 * @param callable(float): float  $display  Shown amount of a price.
-	 * @param callable(float): string $format   Formatted text of an amount.
-	 * @param int                     $decimals Decimals shown amounts are rounded to.
+	 * @param callable(float): float        $display  Shown amount of a price.
+	 * @param callable(float, int=): string $format   Formatted text of an amount; a second argument, when
+	 *                                              given, is the number of decimals to show.
+	 * @param int                           $decimals Decimals shown amounts are rounded to.
 	 */
 	public function __construct( callable $display, callable $format, int $decimals = 2 ) {
 		$this->display  = $display;
@@ -91,12 +97,16 @@ final class QuoteSummary {
 	}
 
 	/**
-	 * Price lines of a quote; their amounts add up to the shown rental price.
+	 * Price lines of a quote. The lines other than extras add up to the shown rental price. Each
+	 * line has a `type`: `unit` (the package and each unit), `discount` (the long rental
+	 * discount), `adjustment` (an adjustment for the dates rented), `rest` (any other change) or
+	 * `extra` (an extra chosen with the rental, such as a helmet; these come last and carry the
+	 * `key` of the extra).
 	 *
 	 * @param Quote  $quote     Quote.
 	 * @param string $base_unit Base unit.
 	 * @param int    $quantity  Items rented.
-	 * @return list<array{label: string, amount: array{amount: float, formatted: string}}>
+	 * @return list<array{label: string, amount: array{amount: float, formatted: string}, type: string, key?: string}>
 	 */
 	public function lines( Quote $quote, string $base_unit, int $quantity ): array {
 		$breakdown = $quote->breakdown();
@@ -105,7 +115,7 @@ final class QuoteSummary {
 		if ( null !== $breakdown['package'] ) {
 			$lines[] = $this->line(
 				/* translators: %s: package length, such as "3 hours". */
-				sprintf( __( 'Starting package (first %s)', 'rentpilot' ), UnitLabels::count( 'hour', $breakdown['package']['hours'] ) ),
+				self::times( sprintf( __( 'Starting package (first %s)', 'rentpilot' ), UnitLabels::count( 'hour', $breakdown['package']['hours'] ) ), $quantity ),
 				$breakdown['package']['price'],
 				$quantity
 			);
@@ -113,30 +123,106 @@ final class QuoteSummary {
 
 		foreach ( $breakdown['units'] as $part ) {
 			$extra   = null !== $breakdown['package'] && $base_unit === $part['unit'];
-			$lines[] = $this->line( $this->unit_label( $part, $extra ), $part['count'] * $part['rate'], $quantity );
+			$lines[] = $this->line( self::times( $this->unit_label( $part, $extra ), $quantity ), $part['count'] * $part['rate'], $quantity );
+		}
+
+		$adjusted = array();
+		foreach ( $quote->adjustments() as $adjustment ) {
+			$label      = isset( $adjustment['rate'] ) ? str_replace( '{rate}', $this->text( (float) $adjustment['rate'] ), $adjustment['label'] ) : $adjustment['label'];
+			$adjusted[] = $this->line( $label, $adjustment['amount'], $quantity, 'adjustment' );
 		}
 
 		// Whatever is left between the lines and the shown price: the discount, cents lost to
 		// rounding each line, or a filter's change.
+		$all   = array_merge( $lines, $adjusted );
 		$shown = $this->money( $this->money( ( $this->display )( $quote->rental() / max( 1, $quantity ) ) ) * $quantity );
-		$rest  = round( $shown - array_sum( array_column( array_column( $lines, 'amount' ), 'amount' ) ), 6 );
-		$cent  = count( $lines ) * $quantity * pow( 10, -$this->decimals ) + 1e-9;
-		if ( $quote->discount() <= 0 && 0.0 !== $rest && abs( $rest ) <= $cent && array() !== $lines ) {
-			$last                     = count( $lines ) - 1;
-			$lines[ $last ]['amount'] = $this->shown_line( '', $lines[ $last ]['amount']['amount'] + $rest )['amount'];
-			$rest                     = 0.0;
+		$rest  = round( $shown - array_sum( array_column( array_column( $all, 'amount' ), 'amount' ) ), 6 );
+		$cent  = count( $all ) * $quantity * pow( 10, -$this->decimals ) + 1e-9;
+		if ( $quote->discount() <= 0 && 0.0 !== $rest && abs( $rest ) <= $cent && array() !== $all ) {
+			if ( array() !== $adjusted ) {
+				$last                        = count( $adjusted ) - 1;
+				$adjusted[ $last ]['amount'] = $this->shown_line( '', $adjusted[ $last ]['amount']['amount'] + $rest )['amount'];
+			} else {
+				$last                     = count( $lines ) - 1;
+				$lines[ $last ]['amount'] = $this->shown_line( '', $lines[ $last ]['amount']['amount'] + $rest )['amount'];
+			}
+			$rest = 0.0;
 		}
 		if ( $quote->discount() > 0 ) {
 			$lines[] = $this->shown_line(
 				/* translators: %s: discount percentage. */
 				sprintf( __( 'Long rental discount (%s%%)', 'rentpilot' ), self::number( $quote->discount() ) ),
-				$rest
+				$rest,
+				'discount'
 			);
 		} elseif ( 0.0 !== $rest ) {
-			$lines[] = $this->shown_line( __( 'Price adjustment', 'rentpilot' ), $rest );
+			$adjusted[] = $this->shown_line( __( 'Price adjustment', 'rentpilot' ), $rest, 'rest' );
 		}
 
+		return array_merge( $lines, $adjusted, $this->extra_lines( $quote, $quantity ) );
+	}
+
+	/**
+	 * Lines of the extras of a quote, such as "Helmet (£2 / day × 3 days) × 2 items", each with
+	 * the `key` of its extra.
+	 *
+	 * @param Quote $quote    Quote.
+	 * @param int   $quantity Items rented.
+	 * @return list<array{label: string, amount: array{amount: float, formatted: string}, type: string, key: string}>
+	 */
+	public function extra_lines( Quote $quote, int $quantity ): array {
+		$lines = array();
+		foreach ( $quote->extras() as $extra ) {
+			$label       = isset( $extra['rate'] ) ? str_replace( '{rate}', $this->exact_text( (float) $extra['rate'] ), $extra['label'] ) : $extra['label'];
+			$line        = $this->line( self::times( $label, $quantity ), $extra['amount'], $quantity, 'extra' );
+			$line['key'] = (string) $extra['key'];
+			$lines[]     = $line;
+		}
 		return $lines;
+	}
+
+	/**
+	 * Shown amount of each extra for all items, keyed by extra key, from price lines of one item
+	 * (such as QuoteService::offered_extra_lines()). Rounded like the extra lines, so a chosen
+	 * extra shows the same amount as its line.
+	 *
+	 * @param list<array{key: string, amount: float}> $lines    Extra price lines for one item.
+	 * @param int                                     $quantity Items rented.
+	 * @return array<string, array{amount: float, formatted: string}>
+	 */
+	public function extra_amounts( array $lines, int $quantity ): array {
+		$amounts = array();
+		foreach ( $lines as $line ) {
+			$amounts[ (string) $line['key'] ] = $this->line( '', (float) $line['amount'], max( 1, $quantity ), 'extra' )['amount'];
+		}
+		return $amounts;
+	}
+
+	/**
+	 * Shown price of the extras of a quote: the sum of their lines.
+	 *
+	 * @param Quote $quote    Quote.
+	 * @param int   $quantity Items rented.
+	 * @return float
+	 */
+	public function extras_amount( Quote $quote, int $quantity ): float {
+		return $this->money( array_sum( array_column( array_column( $this->extra_lines( $quote, $quantity ), 'amount' ), 'amount' ) ) );
+	}
+
+	/**
+	 * A per-item label with the number of items added when there is more than one, such as
+	 * "Days: 5 × £30 × 2 items", so the label adds up to the line's amount.
+	 *
+	 * @param string $label    Label for one item.
+	 * @param int    $quantity Items rented.
+	 * @return string
+	 */
+	private static function times( string $label, int $quantity ): string {
+		if ( $quantity <= 1 ) {
+			return $label;
+		}
+		/* translators: 1: price line for one item, such as "Days: 5 × £30", 2: number of items. */
+		return sprintf( _n( '%1$s × %2$d item', '%1$s × %2$d items', $quantity, 'rentpilot' ), $label, $quantity );
 	}
 
 	/**
@@ -145,10 +231,23 @@ final class QuoteSummary {
 	 * @param string $label    Label.
 	 * @param float  $price    Price of one item.
 	 * @param int    $quantity Items rented.
-	 * @return array{label: string, amount: array{amount: float, formatted: string}}
+	 * @param string $type     Line type (see lines()).
+	 * @return array{label: string, amount: array{amount: float, formatted: string}, type: string}
 	 */
-	private function line( string $label, float $price, int $quantity ): array {
-		return $this->shown_line( $label, $this->money( $this->money( ( $this->display )( $price ) ) * $quantity ) );
+	private function line( string $label, float $price, int $quantity, string $type = 'unit' ): array {
+		return $this->shown_line( $label, $this->money( $this->money( $this->shown( $price ) ) * $quantity ), $type );
+	}
+
+	/**
+	 * Shown amount of a price. A negative price (such as a low-season adjustment) is converted
+	 * as a positive one and keeps its sign, because WooCommerce's display functions turn
+	 * negative prices into 0.
+	 *
+	 * @param float $price Price.
+	 * @return float
+	 */
+	private function shown( float $price ): float {
+		return $price < 0 ? -( $this->display )( -$price ) : ( $this->display )( $price );
 	}
 
 	/**
@@ -166,15 +265,17 @@ final class QuoteSummary {
 	 *
 	 * @param string $label  Label.
 	 * @param float  $amount Shown amount.
-	 * @return array{label: string, amount: array{amount: float, formatted: string}}
+	 * @param string $type   Line type (see lines()).
+	 * @return array{label: string, amount: array{amount: float, formatted: string}, type: string}
 	 */
-	private function shown_line( string $label, float $amount ): array {
+	private function shown_line( string $label, float $amount, string $type = 'unit' ): array {
 		return array(
 			'label'  => $label,
 			'amount' => array(
 				'amount'    => $amount,
 				'formatted' => ( $this->format )( $amount ),
 			),
+			'type'   => $type,
 		);
 	}
 
@@ -185,7 +286,27 @@ final class QuoteSummary {
 	 * @return string
 	 */
 	private function text( float $rate ): string {
-		return ( $this->format )( ( $this->display )( $rate ) );
+		return ( $this->format )( $this->shown( $rate ) );
+	}
+
+	/**
+	 * Formatted shown amount of a rate with every decimal it has (at least 2, at most 4) when the
+	 * store's decimals would round it, such as £2.40 (£2 with 20% tax) in a store without
+	 * decimals, so the rate times the days matches the amount of the line.
+	 *
+	 * @param float $rate Rate.
+	 * @return string
+	 */
+	private function exact_text( float $rate ): string {
+		// Shown prices come rounded to the store's decimals (WooCommerce rounds the price with
+		// tax), so the rate is converted for 10000 units and divided back.
+		$shown = round( $this->shown( $rate * self::PRECISION ) / self::PRECISION, 4 );
+		for ( $decimals = $this->decimals; $decimals < 4; $decimals++ ) {
+			if ( abs( round( $shown, $decimals ) - $shown ) < 1e-9 ) {
+				break;
+			}
+		}
+		return $decimals <= $this->decimals ? ( $this->format )( $shown ) : ( $this->format )( $shown, max( 2, $decimals ) );
 	}
 
 	/**

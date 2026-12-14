@@ -2,6 +2,7 @@
  * Rental booking form: pickup and return dates (and times), quantity and price.
  */
 import {
+	createInterpolateElement,
 	createPortal,
 	useEffect,
 	useMemo,
@@ -11,9 +12,11 @@ import {
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 import Calendar from './Calendar';
+import Extras from './Extras';
 import Step from './Step';
 import Summary from './Summary';
 import {
+	ConfirmBar,
 	LengthPicker,
 	TimePicker,
 	UNIT_MINUTES,
@@ -38,6 +41,7 @@ import {
 	fromMinutes,
 	toMinutes,
 } from './dates';
+import { returnPoint } from './return-point';
 
 /**
  * Day statuses a rental can start on.
@@ -143,7 +147,40 @@ export default function BookingForm( { config, form } ) {
 
 	const [ quote, setQuote ] = useState( null );
 	const [ loadingQuote, setLoadingQuote ] = useState( false );
+	// Most items that can be rented for a quoted period ("start|end"), required extras included.
+	const [ periodFree, setPeriodFree ] = useState( { key: '', free: null } );
 	const [ quoteError, setQuoteError ] = useState( '' );
+
+	// Extras the product offers; required ones are always chosen.
+	const offeredExtras = useMemo(
+		() => ( Array.isArray( config.extras ) ? config.extras : [] ),
+		[ config.extras ]
+	);
+	const [ chosenExtras, setChosenExtras ] = useState( [] );
+	const selectedExtras = offeredExtras
+		.filter(
+			( extra ) => extra.required || chosenExtras.includes( extra.key )
+		)
+		.map( ( extra ) => extra.key );
+	// Extras get their own step only when the customer has something to choose; required ones
+	// alone are shown in the price summary.
+	const extrasStep = offeredExtras.some( ( extra ) => ! extra.required );
+	const requiredExtras = extrasStep
+		? []
+		: offeredExtras
+				.filter( ( extra ) => extra.required )
+				.map( ( extra ) => extra.key );
+	// With an Extras step, the rental length step stays open (to compare lengths) until the
+	// customer confirms the length; then the Extras step opens. Like the pickup time step.
+	const [ lengthDone, setLengthDone ] = useState( false );
+	// Whether the Extras step was opened, so it shows what was chosen once closed again.
+	const [ extrasSeen, setExtrasSeen ] = useState( false );
+	const toggleExtra = ( key, on ) =>
+		setChosenExtras( ( previous ) =>
+			on
+				? [ ...previous.filter( ( item ) => item !== key ), key ]
+				: previous.filter( ( item ) => item !== key )
+		);
 
 	// Availability of the month shown, fetched once per month.
 	useEffect( () => {
@@ -530,10 +567,7 @@ export default function BookingForm( { config, form } ) {
 		// Daily lists without a longest rental end where the list was cut: not a key length.
 		longest: hourly || !! config.maxDays,
 	} );
-	const endStamp = ( minutes ) =>
-		1440 === minutes
-			? `${ addDays( end, 1 ) } 00:00`
-			: `${ end } ${ fromMinutes( minutes ) }`;
+	const endStamp = ( minutes ) => returnPoint( end, minutes ).stamp;
 	const priceEnds = positions.map( ( position ) =>
 		hourly ? endStamp( ends[ position ] ) : returnDays[ position ]
 	);
@@ -647,14 +681,15 @@ export default function BookingForm( { config, form } ) {
 		endTime &&
 		ends.includes( toMinutes( endTime ) )
 	) {
-		const atMidnight = 1440 === toMinutes( endTime );
 		request = {
 			start: `${ start } ${ startTime }`,
-			end: `${ atMidnight ? addDays( end, 1 ) : end } ${ atMidnight ? '00:00' : endTime }`,
+			end: endStamp( toMinutes( endTime ) ),
 		};
 	}
 	const requestKey = request
-		? `${ request.start }|${ request.end }|${ qty }`
+		? `${ request.start }|${ request.end }|${ qty }|${ selectedExtras.join(
+				','
+			) }`
 		: '';
 
 	// Price of the chosen period, debounced; older requests are cancelled.
@@ -665,18 +700,29 @@ export default function BookingForm( { config, form } ) {
 			setLoadingQuote( false );
 			return undefined;
 		}
-		const [ quoteStart, quoteEnd ] = requestKey.split( '|' );
+		const [ quoteStart, quoteEnd, , quoteExtras ] = requestKey.split( '|' );
 		const controller = new window.AbortController();
 		setLoadingQuote( true );
 		const timer = setTimeout( () => {
 			fetchQuote(
 				config.productId,
-				{ start: quoteStart, end: quoteEnd, qty },
+				{
+					start: quoteStart,
+					end: quoteEnd,
+					qty,
+					extras: quoteExtras ? quoteExtras.split( ',' ) : [],
+				},
 				controller.signal
 			)
 				.then( ( response ) => {
 					setQuote( response );
 					setQuoteError( '' );
+					setPeriodFree( {
+						key: `${ quoteStart }|${ quoteEnd }`,
+						free: Number.isInteger( response.free )
+							? response.free
+							: null,
+					} );
 					if (
 						( response.errors || [] ).some(
 							( item ) => 'unavailable' === item.code
@@ -699,8 +745,14 @@ export default function BookingForm( { config, form } ) {
 			clearTimeout( timer );
 			controller.abort();
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- requestKey holds start, end and qty.
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- requestKey holds start, end, qty and extras.
 	}, [ requestKey, config.productId ] );
+
+	// Whether each extra is free for the chosen period, from the last quote.
+	const extraStates = {};
+	if ( quote && Array.isArray( quote.extras ) ) {
+		quote.extras.forEach( ( item ) => ( extraStates[ item.key ] = item ) );
+	}
 
 	// The add-to-cart button works only for a bookable period, and only once the cart accepts rentals.
 	useEffect( () => {
@@ -726,6 +778,45 @@ export default function BookingForm( { config, form } ) {
 		next = 'time';
 	}
 	const openStep = editing || next;
+
+	// The rental length step, and the Extras step after it once a length is chosen and
+	// confirmed. Without an Extras step the length step never needs confirming.
+	const lengthReady = hourly
+		? 'date' !== openStep && !! startTime && timeDone && 'time' !== editing
+		: !! start && 'date' !== openStep;
+	const lengthChosen = index >= 0 && ( ! hourly || timeDone );
+	const lengthConfirmed = extrasStep && lengthDone && lengthChosen;
+	const lengthOpen = lengthReady && ! lengthConfirmed;
+	const extrasOpen = lengthReady && lengthConfirmed;
+	// A new pickup (day or time) or a length no longer free asks for a new confirmation.
+	useEffect( () => {
+		if ( ! lengthChosen ) {
+			setLengthDone( false );
+			setExtrasSeen( false );
+		}
+	}, [ lengthChosen ] );
+	const confirmLength = () => {
+		setLengthDone( true );
+		setExtrasSeen( true );
+		focusStep( 'extras' );
+	};
+	// Closed after it was opened (an earlier step is open again): what was chosen.
+	let extrasSummary = '';
+	if ( ! extrasOpen && lengthChosen && extrasSeen ) {
+		const names = offeredExtras
+			.filter( ( extra ) => selectedExtras.includes( extra.key ) )
+			.map( ( extra ) => extra.label );
+		extrasSummary = names.length
+			? names.reduce( ( list, name ) =>
+					sprintf(
+						/* translators: 1: extras listed so far, 2: next extra, such as "Helmet". */
+						_x( '%1$s, %2$s', 'list of extras', 'rentpilot' ),
+						list,
+						name
+					)
+				)
+			: __( 'None', 'rentpilot' );
+	}
 
 	let dateSummary = '';
 	if ( start && end && hourly ) {
@@ -841,11 +932,19 @@ export default function BookingForm( { config, form } ) {
 			time,
 			weekdayText( date )
 		);
+	// A return time on the return day, with that day when it is not the pickup day. Times of
+	// 24:00 or later fall on the next day (see returnPoint()).
+	const returnAtText = ( minutes, always = false ) => {
+		const point = returnPoint( end, minutes );
+		return always || point.day !== start
+			? timeAndDay( timeText( point.minutes ), point.day )
+			: timeText( point.minutes );
+	};
 	let pickupText = '';
 	let returnText = '';
 	if ( request && hourly ) {
 		pickupText = timeAndDay( timeText( toMinutes( startTime ) ), start );
-		returnText = timeAndDay( timeText( toMinutes( endTime ) ), end );
+		returnText = returnAtText( toMinutes( endTime ), true );
 	} else if ( request ) {
 		pickupText = weekdayText( start );
 		returnText = returnDay;
@@ -873,11 +972,24 @@ export default function BookingForm( { config, form } ) {
 		idPrefix,
 	};
 
+	// Most items rented at once: every item needs one of each required extra, so a required
+	// extra with a smaller stock lowers it. Once a period is quoted, what is free for it.
+	const capacity = Number.isInteger( config.capacity )
+		? config.capacity
+		: config.units;
+	const quotedFree =
+		request &&
+		periodFree.key === `${ request.start }|${ request.end }` &&
+		null !== periodFree.free
+			? periodFree.free
+			: capacity;
+	const maxQty = Math.max( 1, Math.min( capacity, quotedFree ) );
+
 	// Quantity sits next to Add to cart, in WooCommerce's own quantity markup.
 	const [ qtySlot, setQtySlot ] = useState( null );
 	useEffect( () => {
 		const button =
-			config.units > 1 &&
+			capacity > 1 &&
 			form &&
 			form.querySelector( '.rentpilot-booking-form__submit' );
 		if ( ! button ) {
@@ -888,7 +1000,30 @@ export default function BookingForm( { config, form } ) {
 		button.parentNode.insertBefore( slot, button );
 		setQtySlot( slot );
 		return () => slot.remove();
-	}, [ form, config.units ] );
+	}, [ form, capacity ] );
+
+	// The chosen length and its Confirm button, closing the length step (with an Extras step).
+	let returnWhen = '';
+	if ( lengthChosen && hourly ) {
+		returnWhen = returnAtText( toMinutes( endTime ) );
+	} else if ( lengthChosen ) {
+		returnWhen = weekdayText( end );
+	}
+	const confirmBar = extrasStep && lengthChosen && (
+		<ConfirmBar onConfirm={ confirmLength }>
+			{ createInterpolateElement(
+				sprintf(
+					/* translators: 1: return day or time, 2: rental length, such as "3 days". */
+					__( 'Return by <strong>%1$s</strong> · %2$s', 'rentpilot' ),
+					returnWhen,
+					hourly
+						? lengthText( lengths[ index ] )
+						: lengthText( lengths[ index ], unit )
+				),
+				{ strong: <strong /> }
+			) }
+		</ConfirmBar>
+	);
 
 	const calendar = (
 		<>
@@ -995,12 +1130,7 @@ export default function BookingForm( { config, form } ) {
 					id="length"
 					number={ 3 }
 					title={ __( 'Rental length', 'rentpilot' ) }
-					open={
-						'date' !== openStep &&
-						!! startTime &&
-						timeDone &&
-						'time' !== editing
-					}
+					open={ lengthOpen }
 					summary={
 						timeDone && index >= 0
 							? lengthText( lengths[ index ] )
@@ -1008,6 +1138,7 @@ export default function BookingForm( { config, form } ) {
 					}
 					onEdit={ () => {
 						setTimeDone( true );
+						setLengthDone( false );
 						setEditing( null );
 						focusStep( 'length' );
 					} }
@@ -1022,23 +1153,14 @@ export default function BookingForm( { config, form } ) {
 						} }
 						notice={ lengthLost && ! endTime ? message : '' }
 						until={ ( position ) =>
-							lengthOffset
-								? sprintf(
-										/* translators: 1: return time, 2: return day. */
-										__( 'until %1$s, %2$s', 'rentpilot' ),
-										timeText( ends[ position ] ),
-										returnDay
-									)
-								: sprintf(
-										/* translators: %s: return time or day. */
-										__( 'until %s', 'rentpilot' ),
-										timeText( ends[ position ] )
-									)
+							sprintf(
+								/* translators: %s: return time or day. */
+								__( 'until %s', 'rentpilot' ),
+								returnAtText( ends[ position ] )
+							)
 						}
 						optionText={ ( position ) =>
-							lengthOffset
-								? `${ timeText( ends[ position ] ) }, ${ returnDay }`
-								: timeText( ends[ position ] )
+							returnAtText( ends[ position ] )
 						}
 						unit="hour"
 						selectLabel={ __( 'Or return at', 'rentpilot' ) }
@@ -1048,6 +1170,7 @@ export default function BookingForm( { config, form } ) {
 						) }
 						onLaterDay={ laterDayAllowed ? pickLaterDay : null }
 					/>
+					{ confirmBar }
 				</Step>
 			) }
 
@@ -1056,11 +1179,12 @@ export default function BookingForm( { config, form } ) {
 					id="length"
 					number={ 2 }
 					title={ __( 'Rental length', 'rentpilot' ) }
-					open={ !! start && 'date' !== openStep }
+					open={ lengthOpen }
 					summary={
 						index >= 0 ? lengthText( lengths[ index ], unit ) : ''
 					}
 					onEdit={ () => {
+						setLengthDone( false );
 						setEditing( null );
 						focusStep( 'length' );
 					} }
@@ -1102,6 +1226,7 @@ export default function BookingForm( { config, form } ) {
 						}
 						onLaterDay={ null }
 					/>
+					{ confirmBar }
 				</Step>
 			) }
 
@@ -1120,13 +1245,13 @@ export default function BookingForm( { config, form } ) {
 							type="number"
 							name="quantity"
 							min="1"
-							max={ config.units }
+							max={ maxQty }
 							step="1"
 							value={ qty }
 							onChange={ ( event ) =>
 								setQty(
 									Math.min(
-										config.units,
+										maxQty,
 										Math.max(
 											1,
 											parseInt(
@@ -1141,14 +1266,54 @@ export default function BookingForm( { config, form } ) {
 					</>,
 					qtySlot
 				) }
-			{ config.units <= 1 && (
+			{ capacity <= 1 && (
 				<input type="hidden" name="quantity" value="1" />
 			) }
+
+			{ extrasStep && (
+				<Step
+					id="extras"
+					number={ hourly ? 4 : 3 }
+					title={ __( 'Extras', 'rentpilot' ) }
+					open={ extrasOpen }
+					summary={ extrasSummary }
+					onEdit={ () => {
+						if ( hourly ) {
+							setTimeDone( true );
+						}
+						setLengthDone( true );
+						setEditing( null );
+						focusStep( 'extras' );
+					} }
+					idPrefix={ idPrefix }
+					focus={ focusFor( 'extras' ) }
+				>
+					<Extras
+						extras={ offeredExtras }
+						selected={ selectedExtras }
+						states={ request ? extraStates : {} }
+						qty={ qty }
+						loading={ loadingQuote }
+						onToggle={ toggleExtra }
+						idPrefix={ idPrefix }
+					/>
+				</Step>
+			) }
+			{ /* Sent from here, so the chosen extras are kept while their step is closed. */ }
+			{ selectedExtras.map( ( key ) => (
+				<input
+					key={ key }
+					type="hidden"
+					name="rentpilot_extras[]"
+					value={ key }
+				/>
+			) ) }
 
 			<Summary
 				pickup={ pickupText }
 				returnBy={ returnText }
 				quote={ quote }
+				requiredExtras={ requiredExtras }
 				loading={ loadingQuote }
 				error={ quoteError }
 			/>

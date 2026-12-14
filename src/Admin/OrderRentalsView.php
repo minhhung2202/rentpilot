@@ -54,6 +54,7 @@ final class OrderRentalsView {
 			Booking::STATUS_RETURNED  => __( 'Returned', 'rentpilot' ),
 			Booking::STATUS_COMPLETED => __( 'Completed', 'rentpilot' ),
 			Booking::STATUS_CANCELLED => __( 'Cancelled', 'rentpilot' ),
+			Booking::STATUS_BLOCKED   => __( 'Blocked', 'rentpilot' ),
 		);
 	}
 
@@ -120,6 +121,7 @@ final class OrderRentalsView {
 			Booking::STATUS_RETURNED  => 'pending',
 			Booking::STATUS_COMPLETED => 'completed',
 			Booking::STATUS_CANCELLED => 'cancelled',
+			Booking::STATUS_BLOCKED   => 'refunded',
 		);
 	}
 

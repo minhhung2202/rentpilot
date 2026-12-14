@@ -15,6 +15,7 @@ use RentPilot\Product\RentalSettings;
 use RentPilot\Rental\Booking;
 use RentPilot\Rental\BookingRepository;
 use RentPilot\Rental\BookingRules;
+use RentPilot\Rental\Extras;
 use RentPilot\Rental\HoldService;
 use RentPilot\Rental\PeriodFactory;
 
@@ -71,6 +72,24 @@ final class OrderBookings {
 	const META_LINE = '_rentpilot_line';
 
 	/**
+	 * Line item meta: price rows shown at checkout (long rental discount, adjustments for the
+	 * dates rented), as a list of `key` / `value` texts.
+	 */
+	const META_PRICE_ROWS = '_rentpilot_price_rows';
+
+	/**
+	 * Line item meta: the extras ordered with the rental (since 1.1.0), as a list of `key`,
+	 * `label`, `amount` (price of one), `qty`, `total` and the add-on's `meta`. A copy taken at
+	 * checkout, so later changes to the product do not change the order.
+	 */
+	const META_EXTRAS = '_rentpilot_extras';
+
+	/**
+	 * Key prefix of the price rows added to an item's formatted meta.
+	 */
+	const PRICE_DISPLAY_KEY = 'rentpilot_price_';
+
+	/**
 	 * Key prefix of the pickup and return rows added to an item's formatted meta.
 	 */
 	const DISPLAY_KEY = 'rentpilot_period_';
@@ -111,6 +130,14 @@ final class OrderBookings {
 	private $bookings;
 
 	/**
+	 * Order item being printed on the admin order screen, while its meta is printed; 0 otherwise.
+	 * Its price rows are then printed by admin_period(), under the rental period.
+	 *
+	 * @var int
+	 */
+	private $admin_item = 0;
+
+	/**
 	 * Create the order integration.
 	 *
 	 * @param HoldService       $holds    Holds and reservations.
@@ -141,6 +168,7 @@ final class OrderBookings {
 		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'formatted_meta' ), 10, 2 );
 		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'remove_internal_meta' ), 99 );
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_meta' ) );
+		add_action( 'woocommerce_before_order_itemmeta', array( $this, 'admin_item_start' ), 10, 2 );
 		add_action( 'woocommerce_after_order_itemmeta', array( $this, 'admin_period' ), 10, 2 );
 	}
 
@@ -305,13 +333,7 @@ final class OrderBookings {
 				}
 			}
 			if ( null === $reserved ) {
-				$order->add_order_note(
-					sprintf(
-						/* translators: %s: product name. */
-						__( '%s is no longer free for the rental period of this order. Please check the booking.', 'rentpilot' ),
-						$item->get_name()
-					)
-				);
+				$order->add_order_note( $this->not_free_note( $order, $item, $product, $now ) );
 				continue;
 			}
 
@@ -402,7 +424,79 @@ final class OrderBookings {
 				'display_value' => wpautop( esc_html( $row['value'] ) ),
 			);
 		}
+		// The admin order screen prints the price rows under the period (admin_period()).
+		$price_rows = $this->admin_item === $item->get_id() ? array() : self::price_rows( $item );
+		foreach ( $price_rows as $index => $row ) {
+			$formatted_meta[ self::PRICE_DISPLAY_KEY . $index ] = (object) array(
+				'key'           => self::PRICE_DISPLAY_KEY . $index,
+				'value'         => $row['value'],
+				'display_key'   => $row['key'],
+				'display_value' => wpautop( esc_html( $row['value'] ) ),
+			);
+		}
 		return $formatted_meta;
+	}
+
+	/**
+	 * Price rows kept on an order item at checkout (see CartItems::add_price_rows()).
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return list<array{key: string, value: string}>
+	 */
+	public static function price_rows( \WC_Order_Item_Product $item ): array {
+		$rows = array();
+		foreach ( (array) $item->get_meta( self::META_PRICE_ROWS ) as $row ) {
+			if ( is_array( $row ) && isset( $row['key'], $row['value'] ) && is_scalar( $row['key'] ) && is_scalar( $row['value'] ) ) {
+				$rows[] = array(
+					'key'   => (string) $row['key'],
+					'value' => (string) $row['value'],
+				);
+			}
+		}
+		return $rows;
+	}
+
+	/**
+	 * Extras kept on an order item at checkout (see META_EXTRAS); empty for none.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return list<array{key: string, label: string, amount: float, qty: int, total: float, meta: array<int|string, mixed>}>
+	 */
+	public static function extras( \WC_Order_Item_Product $item ): array {
+		$extras = array();
+		foreach ( (array) $item->get_meta( self::META_EXTRAS ) as $extra ) {
+			if ( ! is_array( $extra ) || array() === Extras::keys( array( $extra['key'] ?? null ) ) ) {
+				continue;
+			}
+			$extras[] = array(
+				'key'    => (string) $extra['key'],
+				'label'  => is_scalar( $extra['label'] ?? null ) ? (string) $extra['label'] : '',
+				'amount' => (float) ( $extra['amount'] ?? 0 ),
+				'qty'    => max( 1, (int) ( $extra['qty'] ?? 1 ) ),
+				'total'  => (float) ( $extra['total'] ?? 0 ),
+				'meta'   => (array) ( $extra['meta'] ?? array() ),
+			);
+		}
+		return $extras;
+	}
+
+	/**
+	 * Names of the extras saved on a rental order item (since 1.1.0), one of each per item.
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return list<string>
+	 */
+	public static function extra_names( \WC_Order_Item_Product $item ): array {
+		return array_values(
+			array_filter(
+				array_column( self::extras( $item ), 'label' ),
+				static function ( string $name ): bool {
+					return '' !== $name;
+				}
+			)
+		);
 	}
 
 	/**
@@ -447,6 +541,8 @@ final class OrderBookings {
 				self::META_HOLD_ID,
 				self::META_BOOKING_ID,
 				self::META_LINE,
+				self::META_PRICE_ROWS,
+				self::META_EXTRAS,
 				RentalItem::META_CANCELLED,
 				self::META_LEGACY_DEPOSIT,
 				self::DISPLAY_KEY . '0',
@@ -456,19 +552,38 @@ final class OrderBookings {
 	}
 
 	/**
-	 * Admin order screen: the pickup and return under the item, read-only.
+	 * Admin order screen: note which item's meta is about to be printed, so its price rows are
+	 * left out of the meta list and printed under the period instead (see admin_period()).
+	 *
+	 * @param int   $item_id Order item ID.
+	 * @param mixed $item    Order item.
+	 */
+	public function admin_item_start( $item_id, $item ): void {
+		$this->admin_item = $item instanceof \WC_Order_Item_Product ? (int) $item_id : 0;
+	}
+
+	/**
+	 * Admin order screen: the pickup and return under the item, then its price rows, read-only,
+	 * in the same order as the cart, checkout, emails and My Account.
 	 *
 	 * @param int   $item_id Order item ID.
 	 * @param mixed $item    Order item.
 	 */
 	public function admin_period( $item_id, $item ): void {
 		unset( $item_id );
+		$this->admin_item = 0;
 		if ( ! $item instanceof \WC_Order_Item_Product ) {
 			return;
 		}
 		$rows = $this->period_rows( $item );
 		if ( array() === $rows ) {
 			return;
+		}
+		foreach ( self::price_rows( $item ) as $row ) {
+			$rows[] = array(
+				'label' => $row['key'],
+				'value' => $row['value'],
+			);
 		}
 
 		echo '<table cellspacing="0" class="display_meta rentpilot-order-period">';
@@ -532,13 +647,75 @@ final class OrderBookings {
 			}
 
 			$order->add_order_note(
-				sprintf(
-					/* translators: %s: product name. */
-					__( '%s is no longer free for the rental period of this order. Please check the booking.', 'rentpilot' ),
-					$item->get_name()
-				)
+				$product instanceof RentalProduct
+					? $this->not_free_note( $order, $item, $product, $now, $booking->id )
+					: self::product_not_free_note( $item )
 			);
 		}
+	}
+
+	/**
+	 * Order note for a rental item that could not be reserved: names the extras that are taken
+	 * when the items themselves are free, else the product.
+	 *
+	 * @param \WC_Order              $order      Order.
+	 * @param \WC_Order_Item_Product $item       Order item.
+	 * @param RentalProduct          $product    Product.
+	 * @param \DateTimeImmutable     $now        Current time.
+	 * @param int|null               $exclude_id The rental's own booking to leave out; null to find it.
+	 * @return string
+	 */
+	private function not_free_note( \WC_Order $order, \WC_Order_Item_Product $item, RentalProduct $product, \DateTimeImmutable $now, ?int $exclude_id = null ): string {
+		$extras = self::extras( $item );
+		if ( array() === $extras ) {
+			return self::product_not_free_note( $item );
+		}
+		$settings = RentalSettings::get( $product );
+		try {
+			$period = PeriodFactory::for_store()->from_input( $settings, (string) $item->get_meta( self::META_START ), (string) $item->get_meta( self::META_END ) );
+		} catch ( \InvalidArgumentException $e ) {
+			return self::product_not_free_note( $item );
+		}
+		if ( null === $exclude_id ) {
+			$own        = $this->own_booking( $order, $item );
+			$exclude_id = null !== $own ? $own->id : absint( $item->get_meta( self::META_HOLD_ID ) );
+		}
+
+		$short  = $this->holds->short_extras( $product->get_id(), $settings, $period, array_column( $extras, 'key' ), max( 1, (int) $item->get_quantity() ), $now, $exclude_id );
+		$labels = array();
+		foreach ( $extras as $extra ) {
+			if ( in_array( $extra['key'], $short, true ) ) {
+				$labels[] = '' !== $extra['label'] ? $extra['label'] : $extra['key'];
+			}
+		}
+		if ( array() === $labels ) {
+			return self::product_not_free_note( $item );
+		}
+		return sprintf(
+			/* translators: 1: names of the extras, such as "Helmet, Lock", 2: product name. */
+			_n(
+				'%1$s (an extra of %2$s) is no longer free for the rental period of this order. Please check the booking.',
+				'%1$s (extras of %2$s) are no longer free for the rental period of this order. Please check the booking.',
+				count( $labels ),
+				'rentpilot'
+			),
+			implode( ', ', $labels ),
+			$item->get_name()
+		);
+	}
+
+	/**
+	 * Order note for a rental item whose items are no longer free.
+	 *
+	 * @param \WC_Order_Item_Product $item Order item.
+	 * @return string
+	 */
+	private static function product_not_free_note( \WC_Order_Item_Product $item ): string {
+		return sprintf(
+			/* translators: %s: product name. */
+			__( '%s is no longer free for the rental period of this order. Please check the booking.', 'rentpilot' ),
+			$item->get_name()
+		);
 	}
 
 	/**
@@ -632,7 +809,8 @@ final class OrderBookings {
 				$item->get_id(),
 				$now,
 				$origin,
-				$check_rules
+				$check_rules,
+				array_column( self::extras( $item ), 'key' )
 			);
 		} catch ( \RuntimeException $e ) {
 			return null;

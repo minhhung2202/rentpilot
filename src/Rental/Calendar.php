@@ -93,18 +93,20 @@ final class Calendar {
 	 * after the day is included, so the lowest `free` of the days of a range is what that
 	 * range has free.
 	 *
-	 * @param array<string, mixed>                        $settings  Rental settings.
-	 * @param string                                      $from      First day, `Y-m-d`.
-	 * @param string                                      $to        Last day, `Y-m-d`.
-	 * @param list<array{start: int, end: int, qty: int}> $intervals Bookings in window().
-	 * @param \DateTimeImmutable                          $now       Current time.
-	 * @param int                                         $step      Time slot length in minutes (hourly rentals).
+	 * @param array<string, mixed>                                           $settings  Rental settings.
+	 * @param string                                                         $from      First day, `Y-m-d`.
+	 * @param string                                                         $to        Last day, `Y-m-d`.
+	 * @param list<array{start: int, end: int, qty: int, extras?: string[]}> $intervals Bookings in window().
+	 * @param \DateTimeImmutable                                             $now       Current time.
+	 * @param int                                                            $step      Time slot length in minutes (hourly rentals).
 	 * @return array<string, array{status: string, free: int}>
 	 * @throws \InvalidArgumentException When a date is invalid.
 	 */
 	public function days( array $settings, string $from, string $to, array $intervals, \DateTimeImmutable $now, int $step = 60 ): array {
 		$hourly   = PeriodFactory::uses_time( $settings );
+		$required = Extras::required_stocks( $settings );
 		$units    = AvailabilityService::units( $settings );
+		$capacity = AvailabilityService::capacity( $units, $required );
 		$buffer   = $hourly ? 0 : AvailabilityService::buffer_minutes( $settings );
 		$earliest = $this->rules->earliest_start( $settings, $now )->setTime( 0, 0 );
 		$last     = $this->rules->last_start_day( $now );
@@ -115,7 +117,7 @@ final class Calendar {
 		$end  = $this->day( $to );
 		while ( $day <= $end ) {
 			$next = $day->modify( '+1 day' );
-			$free = max( 0, $units - AvailabilityService::peak_usage( $intervals, $day->getTimestamp(), $next->modify( '+' . $buffer . ' minutes' )->getTimestamp() ) );
+			$free = AvailabilityService::free_in( $units, $required, $intervals, $day->getTimestamp(), $next->modify( '+' . $buffer . ' minutes' )->getTimestamp() );
 
 			if ( $day < $earliest ) {
 				$status = self::PAST;
@@ -128,7 +130,7 @@ final class Calendar {
 			} elseif ( $day > $last ) {
 				$status = self::BEYOND;
 			} else {
-				$status = $free < $units ? self::PARTIAL : self::AVAILABLE;
+				$status = $free < $capacity ? self::PARTIAL : self::AVAILABLE;
 			}
 
 			$days[ $day->format( 'Y-m-d' ) ] = array(
@@ -147,11 +149,11 @@ final class Calendar {
 	 * `free` is the number of items free during the slot; `can_start` tells whether a rental
 	 * of the minimum length (plus buffer) may start then.
 	 *
-	 * @param array<string, mixed>                        $settings  Rental settings.
-	 * @param string                                      $date      Day, `Y-m-d`.
-	 * @param list<array{start: int, end: int, qty: int}> $intervals Bookings in window().
-	 * @param \DateTimeImmutable                          $now       Current time.
-	 * @param int                                         $step      Slot length in minutes.
+	 * @param array<string, mixed>                                           $settings  Rental settings.
+	 * @param string                                                         $date      Day, `Y-m-d`.
+	 * @param list<array{start: int, end: int, qty: int, extras?: string[]}> $intervals Bookings in window().
+	 * @param \DateTimeImmutable                                             $now       Current time.
+	 * @param int                                                            $step      Slot length in minutes.
 	 * @return list<array{time: string, free: int, can_start: bool}>
 	 * @throws \InvalidArgumentException When the date is invalid.
 	 */
@@ -162,16 +164,17 @@ final class Calendar {
 	/**
 	 * Slots of a day.
 	 *
-	 * @param array<string, mixed>                        $settings  Rental settings.
-	 * @param \DateTimeImmutable                          $day       Midnight of the day, store timezone.
-	 * @param list<array{start: int, end: int, qty: int}> $intervals Bookings.
-	 * @param \DateTimeImmutable                          $now       Current time.
-	 * @param int                                         $step      Slot length in minutes.
+	 * @param array<string, mixed>                                           $settings  Rental settings.
+	 * @param \DateTimeImmutable                                             $day       Midnight of the day, store timezone.
+	 * @param list<array{start: int, end: int, qty: int, extras?: string[]}> $intervals Bookings.
+	 * @param \DateTimeImmutable                                             $now       Current time.
+	 * @param int                                                            $step      Slot length in minutes.
 	 * @return list<array{time: string, free: int, can_start: bool}>
 	 */
 	private function day_slots( array $settings, \DateTimeImmutable $day, array $intervals, \DateTimeImmutable $now, int $step ): array {
 		$step     = max( 5, $step );
 		$schedule = $this->rules->schedule();
+		$required = Extras::required_stocks( $settings );
 		$units    = AvailabilityService::units( $settings );
 		$earliest = $this->rules->earliest_start( $settings, $now );
 		$bookable = ! $schedule->is_closed( $day ) && $day <= $this->rules->last_start_day( $now );
@@ -186,12 +189,12 @@ final class Calendar {
 			}
 
 			$start   = $time->getTimestamp();
-			$free    = max( 0, $units - AvailabilityService::peak_usage( $intervals, $start, $start + $step * 60 ) );
+			$free    = AvailabilityService::free_in( $units, $required, $intervals, $start, $start + $step * 60 );
 			$slots[] = array(
 				'time'      => $time->format( 'H:i' ),
 				'free'      => $free,
 				'can_start' => $bookable && $time >= $earliest
-					&& $units - AvailabilityService::peak_usage( $intervals, $start, $start + $needed ) > 0,
+					&& AvailabilityService::free_in( $units, $required, $intervals, $start, $start + $needed ) > 0,
 			);
 		}
 
@@ -201,15 +204,15 @@ final class Calendar {
 	/**
 	 * Status of an open day of an hourly rental, from its slots.
 	 *
-	 * @param array<string, mixed>                        $settings  Rental settings.
-	 * @param \DateTimeImmutable                          $day       Midnight of the day.
-	 * @param list<array{start: int, end: int, qty: int}> $intervals Bookings.
-	 * @param \DateTimeImmutable                          $now       Current time.
-	 * @param int                                         $step      Slot length in minutes.
+	 * @param array<string, mixed>                                           $settings  Rental settings.
+	 * @param \DateTimeImmutable                                             $day       Midnight of the day.
+	 * @param list<array{start: int, end: int, qty: int, extras?: string[]}> $intervals Bookings.
+	 * @param \DateTimeImmutable                                             $now       Current time.
+	 * @param int                                                            $step      Slot length in minutes.
 	 * @return string
 	 */
 	private function hourly_status( array $settings, \DateTimeImmutable $day, array $intervals, \DateTimeImmutable $now, int $step ): string {
-		$units    = AvailabilityService::units( $settings );
+		$units    = AvailabilityService::capacity( AvailabilityService::units( $settings ), Extras::required_stocks( $settings ) );
 		$slots    = $this->day_slots( $settings, $day, $intervals, $now, $step );
 		$earliest = $this->rules->earliest_start( $settings, $now );
 		$started  = false;
