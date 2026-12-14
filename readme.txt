@@ -30,11 +30,11 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 * Minimum and maximum rental length, minimum notice and how far ahead customers can book.
 * Store opening days and hours, and closed dates, under WooCommerce › Settings › Products › Rentals.
 * Items are held while they are in the cart and reserved when the order is placed, so the same item is never booked twice.
-* Add-ons can offer extras with a rental (such as a helmet or insurance); extras with limited stock are held and reserved with the rental.
+* Rental extras (such as a helmet or insurance) need an add-on such as RentPilot Pro: RentPilot provides the hooks, and holds and reserves extras with limited stock together with the rental.
 
 **Calendar sync**
 
-* Each rental product has a private calendar address (iCal) to add to Google Calendar, Outlook, Apple Calendar or another booking site such as Airbnb, so they show when the item is booked. It lists the booked dates and the product name only, never customer details. Dates blocked by an imported calendar are left out, so they are not sent back to the calendar they came from (the `rentpilot_ical_feed_include_blocked` filter adds them).
+* Each rental product has a private calendar address (iCal) to add to Google Calendar, Outlook, Apple Calendar or another booking site such as Airbnb, so they show when the item is booked. It lists the booked dates and the product name only, never customer details. This is an export feed only: blocking dates from other calendars (import) needs an add-on such as RentPilot Pro. Dates blocked by an imported calendar are left out of the feed, so they are not sent back to the calendar they came from (the `rentpilot_ical_feed_include_blocked` filter adds them).
 * The "Reset address" button in the product's Rental tab makes a new address at any time; the old one then stops working.
 
 **Pickup and return**
@@ -51,13 +51,13 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 * Booking form as a block and as the `[rentpilot_booking_form]` shortcode for classic themes; templates can be overridden in the theme.
 * Actions and filters to extend prices, settings, the product panel, the order screen and the rentals screen.
 
-**RentPilot Pro**
-
-RentPilot Pro is a separate add-on for stores that need more: long rental discounts, security deposits, late and damage fees with deposit refunds, a rentals calendar and dashboard widget, reminder and overdue emails, and orders completed automatically. RentPilot works on its own without it.
-
 **Source code**
 
 The booking form scripts in the `build/` folder are compiled from the JavaScript sources in the `client/` folder of the public repository: https://github.com/minhhung2202/rentpilot. To build them, run `npm ci` and then `npm run build` in the repository root (Node.js 20 or later).
+
+= RentPilot Pro =
+
+RentPilot works on its own. RentPilot Pro is a separate add-on for stores that need more: seasonal and weekend prices, long rental discounts, rental extras, security deposits, late and damage fees with deposit refunds, calendar import from Airbnb, Booking.com or Google Calendar, reminder and overdue emails, a rentals calendar and dashboard widget, and orders completed automatically.
 
 == Installation ==
 
@@ -118,6 +118,11 @@ Rental data is kept unless you enable "Remove data on deletion" under WooCommerc
 8. A missed pickup, with the choice to record it or cancel the rental.
 9. An overdue rental, ready to be marked as returned.
 10. The Rentals tab in My Account.
+
+== Upgrade Notice ==
+
+= 1.1.0 =
+Adds a database column for rental extras; backing up your site first is recommended.
 
 == Changelog ==
 
