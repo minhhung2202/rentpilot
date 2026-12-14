@@ -6,7 +6,7 @@ Tested up to: 7.2
 Requires PHP: 7.4
 WC requires at least: 11.2
 WC tested up to: 11.3
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -95,6 +95,14 @@ Hourly rentals are charged by the clock times shown in the booking, in your stor
 Rental data is kept unless you enable "Remove data on deletion" under WooCommerce › Settings › Products › Rentals. Then deleting the plugin removes all bookings, the rental settings of products, the rental details stored on orders and the RentPilot settings.
 
 == Changelog ==
+
+= 1.0.1 =
+* Security - A rental period far longer than the product can be rented for is refused at once with an error, before it is checked or priced.
+* Security - A cart holds at most 5 rentals at a time (`rentpilot_max_holds_per_session` filter), so one shopper cannot block a whole stock, also when one session adds rentals in parallel requests; holds no cart line refers to are released.
+* Fix - A rental period that breaks the booking rules is no longer priced.
+* Tweak - The Rentals list counts its rows from the status indexes, and the all-products calendar window no longer reads the whole booking history.
+* Tweak - The plugin folder has an index.php like its subfolders.
+* Dev - Bookings table schema 6: `source` and `source_uid` columns mark cart holds of a shopper's session.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.
