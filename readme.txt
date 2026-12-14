@@ -14,6 +14,8 @@ Rent products by the hour, day, week or month, with live prices, availability by
 
 == Description ==
 
+Run a rental shop on WooCommerce: cameras, bikes, tools, camping gear, party equipment or anything else you hire out by the hour, day, week or month.
+
 RentPilot turns WooCommerce products into rentable items. Customers pick a rental period, see the price update instantly and check out with the regular WooCommerce cart and checkout, including the Cart and Checkout blocks. The store then follows each rental from pickup to return in the order screen.
 
 **Pricing**
@@ -28,11 +30,11 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 * Minimum and maximum rental length, minimum notice and how far ahead customers can book.
 * Store opening days and hours, and closed dates, under WooCommerce › Settings › Products › Rentals.
 * Items are held while they are in the cart and reserved when the order is placed, so the same item is never booked twice.
-* Add-ons can offer extras with a rental (such as a helmet or insurance); extras with limited stock are held and reserved with the rental.
+* Rental extras (such as a helmet or insurance) need an add-on such as RentPilot Pro: RentPilot provides the hooks, and holds and reserves extras with limited stock together with the rental.
 
 **Calendar sync**
 
-* Each rental product has a private calendar address (iCal) to add to Google Calendar, Outlook, Apple Calendar or another booking site such as Airbnb, so they show when the item is booked. It lists the booked dates and the product name only, never customer details. Dates blocked by an imported calendar are left out, so they are not sent back to the calendar they came from (the `rentpilot_ical_feed_include_blocked` filter adds them).
+* Each rental product has a private calendar address (iCal) to add to Google Calendar, Outlook, Apple Calendar or another booking site such as Airbnb, so they show when the item is booked. It lists the booked dates and the product name only, never customer details. This is an export feed only: blocking dates from other calendars (import) needs an add-on such as RentPilot Pro. Dates blocked by an imported calendar are left out of the feed, so they are not sent back to the calendar they came from (the `rentpilot_ical_feed_include_blocked` filter adds them).
 * The "Reset address" button in the product's Rental tab makes a new address at any time; the old one then stops working.
 
 **Pickup and return**
@@ -49,13 +51,13 @@ RentPilot turns WooCommerce products into rentable items. Customers pick a renta
 * Booking form as a block and as the `[rentpilot_booking_form]` shortcode for classic themes; templates can be overridden in the theme.
 * Actions and filters to extend prices, settings, the product panel, the order screen and the rentals screen.
 
-**RentPilot Pro**
-
-RentPilot Pro is a separate add-on for stores that need more: long rental discounts, security deposits, late and damage fees with deposit refunds, a rentals calendar and dashboard widget, reminder and overdue emails, and orders completed automatically. RentPilot works on its own without it.
-
 **Source code**
 
 The booking form scripts in the `build/` folder are compiled from the JavaScript sources in the `client/` folder of the public repository: https://github.com/minhhung2202/rentpilot. To build them, run `npm ci` and then `npm run build` in the repository root (Node.js 20 or later).
+
+= RentPilot Pro =
+
+RentPilot works on its own. RentPilot Pro is a separate add-on for stores that need more: seasonal and weekend prices, long rental discounts, rental extras, security deposits, late and damage fees with deposit refunds, calendar import from Airbnb, Booking.com or Google Calendar, reminder and overdue emails, a rentals calendar and dashboard widget, and orders completed automatically.
 
 == Installation ==
 
@@ -104,6 +106,24 @@ Edit the rental product and copy the "Calendar address (iCal)" from the Calendar
 
 Rental data is kept unless you enable "Remove data on deletion" under WooCommerce › Settings › Products › Rentals. Then deleting the plugin removes all bookings, the rental settings of products, the rental details stored on orders and the RentPilot settings.
 
+== Screenshots ==
+
+1. Hourly rental: a starting package and the cheapest price for each length.
+2. Daily rental: pick the dates and see the price at once.
+3. The rental period in the cart; works with the Cart and Checkout blocks.
+4. Rental tab of the product: prices and booking rules.
+5. Store opening days, hours and closed dates.
+6. WooCommerce › Rentals: every rental with status filters and today's pickups and returns.
+7. Mark a rental as picked up from the order screen.
+8. A missed pickup, with the choice to record it or cancel the rental.
+9. An overdue rental, ready to be marked as returned.
+10. The Rentals tab in My Account.
+
+== Upgrade Notice ==
+
+= 1.1.0 =
+Adds a database column for rental extras; backing up your site first is recommended.
+
 == Changelog ==
 
 = 1.1.0 =
@@ -120,11 +140,17 @@ Rental data is kept unless you enable "Remove data on deletion" under WooCommerc
 * Added - Blocked dates without an order (status "Blocked", with a source) in the bookings table, shown in the Rentals list, and the `rentpilot_product_panel_calendar` action, `rentpilot_booking_source_label` and `rentpilot_ical_feed_events` filters.
 * Added - "Copy address" and "Reset address" buttons next to the product's calendar address in the Rental tab; a new address works right away, without updating the product.
 * Added - The calendar address leaves out dates blocked by imported calendars, so they are not sent back to where they came from (the `rentpilot_ical_feed_include_blocked` filter adds them), and answers "not found" while the product is in the trash.
-* Fix - A rental period that breaks the booking rules is no longer priced, and a period far longer than the product can be rented for is refused at once with an error, so a request with an absurd return date cannot tie up the server.
 * Fix - Imported calendar rows are read without a row limit and written in a few statements (`find_all_by_source()`, `insert_many()`, `delete_many()` and `transaction()` in the bookings repository).
 * Fix - A duplicated rental product gets its own calendar address instead of sharing the original's.
-* Fix - A cart holds at most 5 rentals at a time (`rentpilot_max_holds_per_session` filter), so one shopper cannot block a whole stock, also when one session adds rentals in parallel requests; holds no cart line refers to are released.
+* Dev - Bookings table schema 7 adds the `extras` column.
+
+= 1.0.1 =
+* Security - A rental period far longer than the product can be rented for is refused at once with an error, before it is checked or priced.
+* Security - A cart holds at most 5 rentals at a time (`rentpilot_max_holds_per_session` filter), so one shopper cannot block a whole stock, also when one session adds rentals in parallel requests; holds no cart line refers to are released.
+* Fix - A rental period that breaks the booking rules is no longer priced.
 * Tweak - The Rentals list counts its rows from the status indexes, and the all-products calendar window no longer reads the whole booking history.
+* Tweak - The plugin folder has an index.php like its subfolders.
+* Dev - Bookings table schema 6: `source` and `source_uid` columns mark cart holds of a shopper's session.
 
 = 1.0.0 =
 * Added - Rental product type with hourly, daily, weekly and monthly prices and a starting package.

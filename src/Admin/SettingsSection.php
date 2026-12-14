@@ -160,6 +160,18 @@ final class SettingsSection {
 			),
 		);
 
+		if ( ! ProLink::pro_active() ) {
+			$fields[] = array(
+				'type' => 'title',
+				'desc' => ProLink::settings_note(),
+				'id'   => 'rentpilot_pro',
+			);
+			$fields[] = array(
+				'type' => 'sectionend',
+				'id'   => 'rentpilot_pro',
+			);
+		}
+
 		/**
 		 * Filters the fields of the Rentals settings section.
 		 *

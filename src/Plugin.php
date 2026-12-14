@@ -62,6 +62,7 @@ final class Plugin {
 		if ( is_admin() ) {
 			( new Product\Admin\ProductPanel() )->register();
 			( new Admin\SettingsSection() )->register();
+			( new Admin\ProLink() )->register();
 		}
 
 		$bookings     = new Rental\BookingRepository();

@@ -29,7 +29,7 @@ final class PeriodFactory {
 
 	/**
 	 * Longest period read from input, in days (about five years), whatever the product allows:
-	 * longer input is refused before any work is done with it (since 1.1.0).
+	 * longer input is refused before any work is done with it (since 1.0.1).
 	 */
 	const MAX_DAYS = 1830;
 
@@ -75,7 +75,7 @@ final class PeriodFactory {
 	 * @param array<string, mixed> $settings    Rental settings.
 	 * @param string               $start       Start, `Y-m-d H:i` for hourly rentals, otherwise `Y-m-d`.
 	 * @param string               $end         End (hourly) or return date (inclusive), same format.
-	 * @param int                  $max_minutes Longest period accepted, in minutes; never more than MAX_DAYS (since 1.1.0).
+	 * @param int                  $max_minutes Longest period accepted, in minutes; never more than MAX_DAYS (since 1.0.1).
 	 * @return RentalPeriod
 	 * @throws PeriodTooLongException When the period is longer than the limit (an \InvalidArgumentException too).
 	 */

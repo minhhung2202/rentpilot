@@ -286,7 +286,7 @@ class BookingRepository {
 
 	/**
 	 * Cart holds of one shopper: holds whose source is `cart` and whose source UID is the owner key
-	 * HoldService wrote, expired or not (since 1.1.0).
+	 * HoldService wrote, expired or not (since 1.0.1).
 	 *
 	 * @param string $source Source of cart holds.
 	 * @param string $owner  Owner key.
@@ -779,7 +779,7 @@ class BookingRepository {
 	/**
 	 * Run a callback while holding a lock on the cart holds of one shopper (see
 	 * find_cart_holds()), waiting up to 10 seconds. Take it before a product lock, never inside
-	 * one, so two locks are always taken in the same order (since 1.1.0).
+	 * one, so two locks are always taken in the same order (since 1.0.1).
 	 *
 	 * @template T
 	 * @param string        $owner    Owner key of the holds.

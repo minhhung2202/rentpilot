@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-11T07:06:43+00:00\n"
+"POT-Creation-Date: 2026-12-14T08:25:56+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.6.0\n"
 "X-Domain: rentpilot\n"
@@ -238,6 +238,15 @@ msgstr ""
 msgid "Leave empty for now."
 msgstr ""
 
+#: src/Admin/ProLink.php:61
+msgid "RentPilot Pro"
+msgstr ""
+
+#. translators: %s: link to RentPilot Pro.
+#: src/Admin/ProLink.php:87
+msgid "Seasonal pricing, rental extras, deposits and calendar import are available in %s."
+msgstr ""
+
 #: src/Admin/RentalsListTable.php:59
 #: templates/myaccount/rentals.php:40
 #: templates/myaccount/rentals.php:69
@@ -420,19 +429,19 @@ msgid "Delete all bookings, rental settings and the rental details stored on ord
 msgstr ""
 
 #. translators: %s: list of invalid values.
-#: src/Admin/SettingsSection.php:190
+#: src/Admin/SettingsSection.php:202
 msgid "Closed dates were not saved. These are not dates in the YYYY-MM-DD format: %s"
 msgstr ""
 
-#: src/Admin/SettingsSection.php:254
+#: src/Admin/SettingsSection.php:266
 msgid "Opening and closing times were not saved: the store must close after it opens."
 msgstr ""
 
-#: src/Admin/SettingsSection.php:264
+#: src/Admin/SettingsSection.php:276
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/SettingsSection.php:298
+#: src/Admin/SettingsSection.php:310
 msgid "This time was not saved: enter it as HH:MM."
 msgstr ""
 
@@ -772,7 +781,7 @@ msgstr ""
 msgid "This rental is being changed by another request. Try again in a moment."
 msgstr ""
 
-#: src/Plugin.php:196
+#: src/Plugin.php:197
 msgid "RentPilot requires WooCommerce to be installed and active."
 msgstr ""
 

@@ -19,13 +19,13 @@ defined( 'ABSPATH' ) || exit;
 class HoldService {
 
 	/**
-	 * Source of cart holds; their source UID is the owner key of the shopper's session (since 1.1.0).
+	 * Source of cart holds; their source UID is the owner key of the shopper's session (since 1.0.1).
 	 */
 	const CART_SOURCE = 'cart';
 
 	/**
 	 * Seconds after its last change before a hold no cart line refers to is released: a request
-	 * that is still adding its line has that long to save the cart (since 1.1.0).
+	 * that is still adding its line has that long to save the cart (since 1.0.1).
 	 */
 	const ORPHAN_SECONDS = 300;
 
@@ -101,7 +101,7 @@ class HoldService {
 	 * @param int                  $booking_id The cart line's current booking, 0 for none.
 	 * @param \DateTimeImmutable   $now        Current time.
 	 * @param string[]             $extras     Extra keys of the line; required extras are always added (since 1.1.0).
-	 * @param string               $owner      Owner key of the shopper's cart, written on the hold; empty for none (since 1.1.0).
+	 * @param string               $owner      Owner key of the shopper's cart, written on the hold; empty for none (since 1.0.1).
 	 * @return HoldResult
 	 */
 	public function hold( int $product_id, array $settings, BookingRules $rules, string $start, string $end, int $qty, int $booking_id, \DateTimeImmutable $now, array $extras = array(), string $owner = '' ): HoldResult {
@@ -157,7 +157,7 @@ class HoldService {
 	 *
 	 * Without an owner key (no session), only the cart lines are counted.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.1
 	 *
 	 * @param string               $owner      Owner key of the shopper's cart, empty for none.
 	 * @param int                  $max        Most rentals the cart may hold.
@@ -212,7 +212,7 @@ class HoldService {
 	 * whose cart was overwritten by a parallel request of the same session. Holds changed in the
 	 * last ORPHAN_SECONDS are kept: their request may still be saving its cart line.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.1
 	 *
 	 * @param string             $owner Owner key of the shopper's cart.
 	 * @param int[]              $keep  Hold IDs the cart refers to.
@@ -236,7 +236,7 @@ class HoldService {
 
 	/**
 	 * Owner key of a shopper's session, written on their cart holds: a hash, so the session key
-	 * itself is not stored (since 1.1.0).
+	 * itself is not stored (since 1.0.1).
 	 *
 	 * @param string $session_key WooCommerce session (customer) key.
 	 * @return string Empty for an empty key.

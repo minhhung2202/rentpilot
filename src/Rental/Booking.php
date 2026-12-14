@@ -119,14 +119,16 @@ final class Booking {
 	public $extras = array();
 
 	/**
-	 * Where a row without an order comes from, such as `ical`; empty for rentals.
+	 * Where a row comes from when that is not an order, such as `cart` for a shopper's cart hold
+	 * or `ical` for dates blocked by an imported calendar; empty for rentals (since 1.0.1).
 	 *
 	 * @var string
 	 */
 	public $source = '';
 
 	/**
-	 * ID of the row in its source, so a later sync can find it; empty for rentals.
+	 * ID of the row in its source, such as the owner key of the shopper whose cart holds it, so
+	 * a later sync can find it; empty for rentals (since 1.0.1).
 	 *
 	 * @var string
 	 */

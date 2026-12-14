@@ -16,12 +16,13 @@ defined( 'ABSPATH' ) || exit;
  * run date-range overlap queries per product on every product page and add to cart,
  * which need a composite index on (product, start, end) that post meta cannot offer.
  *
- * The `extras` column (since schema 6) holds the keys of the rental extras booked with the items,
- * as a JSON list, so their stock is checked with the same overlap query.
+ * The `source` and `source_uid` columns (since schema 6, plugin 1.0.1) mark rows that do not come
+ * from an order: a cart hold has the source `cart` and the owner key of the shopper's session as
+ * its source UID, so the holds of one cart can be counted and released. Add-ons use them for other
+ * rows too, such as dates blocked by an imported calendar, so a later sync can update or remove them.
  *
- * The `source` and `source_uid` columns (since schema 7) mark rows that do not come from an order,
- * such as dates blocked by an imported calendar: the source names where the row comes from and
- * `source_uid` identifies it there, so a later sync can update or remove it.
+ * The `extras` column (since schema 7, plugin 1.1.0) holds the keys of the rental extras booked with
+ * the items, as a JSON list, so their stock is checked with the same overlap query.
  */
 final class Schema {
 
