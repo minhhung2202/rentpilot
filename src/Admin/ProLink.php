@@ -18,7 +18,7 @@ final class ProLink {
 	/**
 	 * Address of the RentPilot Pro page.
 	 */
-	const URL = 'https://wordpress.org/plugins/rentpilot/';
+	const URL = 'https://opalshelf.com/rentpilot/pro/';
 
 	/**
 	 * Hook into WordPress.

@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name:          RentPilot – Rental System for WooCommerce
- * Plugin URI:           https://github.com/minhhung2202/rentpilot
+ * Plugin URI:           https://opalshelf.com/rentpilot/
  * Description:          Rent products by the hour, day, week or month, with live prices, availability by units and pickup and return tracking.
  * Version:              1.1.0
- * Author:               Minh Hung
- * Author URI:           https://github.com/minhhung2202
+ * Author:               Opalshelf
+ * Author URI:           https://opalshelf.com
  * Developer:            Minh Hung
  * Developer URI:        https://github.com/minhhung2202
  * Text Domain:          rentpilot
