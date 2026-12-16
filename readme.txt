@@ -18,6 +18,8 @@ Run a rental shop on WooCommerce: cameras, bikes, tools, camping gear, party equ
 
 RentPilot turns WooCommerce products into rentable items. Customers pick a rental period, see the price update instantly and check out with the regular WooCommerce cart and checkout, including the Cart and Checkout blocks. The store then follows each rental from pickup to return in the order screen.
 
+Documentation: https://opalshelf.com/rentpilot/docs/
+
 **Pricing**
 
 * Hourly, daily, weekly and monthly prices in one product.
@@ -58,6 +60,8 @@ The booking form scripts in the `build/` folder are compiled from the JavaScript
 = RentPilot Pro =
 
 RentPilot works on its own. RentPilot Pro is a separate add-on for stores that need more: seasonal and weekend prices, long rental discounts, rental extras, security deposits, late and damage fees with deposit refunds, calendar import from Airbnb, Booking.com or Google Calendar, reminder and overdue emails, a rentals calendar and dashboard widget, and orders completed automatically.
+
+Features and pricing: https://opalshelf.com/rentpilot/pro/
 
 == Installation ==
 
@@ -105,6 +109,10 @@ Edit the rental product and copy the "Calendar address (iCal)" from the Calendar
 = What happens to my data if I delete the plugin? =
 
 Rental data is kept unless you enable "Remove data on deletion" under WooCommerce › Settings › Products › Rentals. Then deleting the plugin removes all bookings, the rental settings of products, the rental details stored on orders and the RentPilot settings.
+
+= Where can I get help? =
+
+Read the documentation at https://opalshelf.com/rentpilot/docs/ or ask in the RentPilot support forum on WordPress.org.
 
 == Screenshots ==
 
